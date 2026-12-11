@@ -1,0 +1,12 @@
+{
+  "name": "letterboxd-stats",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Analyse locale de ton journal Letterboxd, avec graphiques.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs --app",
+    "dev": "node server.mjs"
+  },
+  "engines": { "node": ">=18" }
+}

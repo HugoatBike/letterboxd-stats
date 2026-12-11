@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Letterboxd Stats</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script src="vendor/chart.umd.min.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="dots"><i></i><i></i><i></i></span>
+    <div>
+      <h1>Letterboxd Stats</h1>
+      <p id="who" class="muted"></p>
+    </div>
+  </div>
+  <div class="controls" id="controls" hidden>
+    <label class="select">
+      <span>Période</span>
+      <select id="yearSel"></select>
+    </label>
+    <button id="syncBtn" class="btn ghost" title="Récupère tes dernières entrées via le flux RSS">↻ Synchroniser</button>
+    <button id="menuBtn" class="btn ghost icon" title="Paramètres">⚙</button>
+    <div id="menu" class="menu" hidden>
+      <button data-act="import">Importer un nouvel export…</button>
+      <button data-act="retry">Relancer l'enrichissement des films</button>
+      <button data-act="reset" class="danger">Déconnecter / effacer mes données</button>
+    </div>
+  </div>
+</header>
+
+<div id="progress" class="progress" hidden>
+  <div class="bar"><div id="progFill"></div></div>
+  <span id="progText"></span>
+</div>
+<div id="toast" class="toast" hidden></div>
+
+<!-- ============ Connexion ============ -->
+<main id="onboard" class="onboard" hidden>
+  <section class="hero">
+    <h2>Connecte ton Letterboxd</h2>
+    <p class="muted">Tout reste sur ton PC. Letterboxd n'ouvre pas d'API publique : l'appli lit ton export officiel pour l'historique complet, puis ton flux RSS pour les nouveautés.</p>
+  </section>
+  <div class="cards2">
+    <div class="card step">
+      <span class="badge">Recommandé · historique complet</span>
+      <h3>1. Importer mon export</h3>
+      <ol>
+        <li>Ouvre <a href="https://letterboxd.com/settings/data/" target="_blank" rel="noopener">letterboxd.com/settings/data</a> (connecté à ton compte).</li>
+        <li>Clique sur <b>Export your data</b> : un fichier <code>.zip</code> se télécharge.</li>
+        <li>Dépose ce ZIP ici.</li>
+      </ol>
+      <label id="drop" class="drop">
+        <input type="file" id="zipInput" accept=".zip" hidden>
+        <strong>Glisse ton fichier ZIP ici</strong>
+        <span class="muted">ou clique pour le choisir</span>
+      </label>
+    </div>
+    <div class="card step">
+      <span class="badge alt">Rapide · 50 derniers films</span>
+      <h3>2. Ou juste mon pseudo</h3>
+      <p class="muted">Récupère les 50 dernières entrées de ton journal via ton flux public. Tu pourras importer l'export plus tard.</p>
+      <form id="rssForm" class="row">
+        <input id="userInput" placeholder="ton-pseudo" autocomplete="off" spellcheck="false">
+        <button class="btn">Connecter</button>
+      </form>
+    </div>
+  </div>
+</main>
+
+<!-- ============ Tableau de bord ============ -->
+<main id="dash" hidden>
+  <nav class="tabs" id="tabs">
+    <button data-tab="overview" class="on">Vue d'ensemble</button>
+    <button data-tab="reco">Pour toi ✦</button>
+    <button data-tab="wheel">Roue du Top 500</button>
+    <button data-tab="quiz">Quiz</button>
+    <button data-tab="wrapped">Mon année</button>
+    <button data-tab="habits">Habitudes</button>
+    <button data-tab="ratings">Notes</button>
+    <button data-tab="genres">Genres & thèmes</button>
+    <button data-tab="people">Cinéastes & acteurs</button>
+    <button data-tab="world">Monde & époques</button>
+    <button data-tab="diary">Journal</button>
+  </nav>
+
+  <section data-panel="overview">
+    <div class="kpis" id="kpis"></div>
+    <div class="grid">
+      <div class="card span2"><h3>Activité</h3><p class="sub" id="actSub"></p><div class="ch tall"><canvas id="cActivity"></canvas></div></div>
+      <div class="card"><h3>Mes notes</h3><p class="sub">Nombre de films par note</p><div class="ch"><canvas id="cRatingDist"></canvas></div></div>
+      <div class="card span3"><h3>Calendrier</h3><p class="sub" id="calSub"></p><div id="calendar" class="calendar"></div></div>
+      <div class="card span3"><h3>Temps forts</h3><div id="highlights" class="highlights"></div></div>
+    </div>
+  </section>
+
+  <section data-panel="reco" hidden>
+    <div class="grid">
+      <div class="card span3 recohead">
+        <h3>Films à voir, d'après tes notes</h3>
+        <p class="sub">L'appli apprend de tes notes ce que tu aimes plus (ou moins) que ta moyenne : genres, réalisateurs, acteurs, thèmes, pays, époques, et à quel point tu suis l'avis du public. Elle cherche ensuite des candidats parmi les films similaires à tes préférés, les filmographies de tes réalisateurs favoris et ta watchlist, puis prédit la note que tu leur mettrais.</p>
+        <div class="row">
+          <button id="recoBtn" class="btn">Trouver des films pour moi</button>
+          <span id="recoState" class="muted"></span>
+        </div>
+        <div id="recoProg" class="progress inline" hidden><div class="bar"><div id="recoFill"></div></div><span id="recoText"></span></div>
+        <div id="modelStats" class="minis"></div>
+      </div>
+      <div class="card span3"><h3>Ton profil de goût</h3><p class="sub">Ce qui fait monter ou baisser tes notes par rapport à ce qu'on attendrait (au moins 3 films notés)</p><div id="tasteProfile" class="taste"></div></div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <div class="row between filters">
+        <div class="seg" id="recoSrc">
+          <button data-v="all" class="on">Tout</button>
+          <button data-v="disc">Découvertes</button>
+          <button data-v="watchlist">Ma watchlist</button>
+        </div>
+        <div class="row wrap">
+          <select id="fGenre"><option value="">Tous les genres</option></select>
+          <select id="fDecade"><option value="">Toutes les époques</option></select>
+          <select id="fRuntime"><option value="">Toutes durées</option><option value="100">≤ 100 min</option><option value="120">≤ 2 h</option><option value="150">≤ 2 h 30</option></select>
+          <select id="fSort"><option value="pred">Tri : note prédite</option><option value="gem">Tri : pépites méconnues</option><option value="public">Tri : note du public</option><option value="recent">Tri : plus récents</option></select>
+        </div>
+      </div>
+      <div id="recoGrid" class="recogrid"></div>
+      <div id="recoMore" class="center"></div>
+    </div>
+  </section>
+
+  <section data-panel="wheel" hidden>
+    <div class="wheelwrap">
+      <div class="card wheelcard">
+        <div class="wheelstage">
+          <div class="pointer"></div>
+          <canvas id="wheel" width="600" height="600"></canvas>
+          <button id="spinHub" class="hub" title="Lancer la roue"><span class="dots"><i></i><i></i><i></i></span><b>Lancer</b></button>
+        </div>
+        <div id="ticker" class="ticker">&nbsp;</div>
+      </div>
+      <div class="wheelside">
+        <div class="card">
+          <h3>Letterboxd's Top 500 Films</h3>
+          <p class="sub" id="wheelSub">Chargement de la liste officielle…</p>
+          <div class="seg" id="wheelRange">
+            <button data-v="100">Top 100</button>
+            <button data-v="250">Top 250</button>
+            <button data-v="500" class="on">Top 500</button>
+          </div>
+          <label class="check"><input type="checkbox" id="wheelUnseen" checked> Seulement les films que je n'ai pas vus</label>
+          <label class="check"><input type="checkbox" id="wheelSound" checked> Son de la roue</label>
+          <button id="spinBtn" class="btn big">🎲 Lancer la roue</button>
+        </div>
+        <div id="wheelResult" class="card result" hidden></div>
+        <div class="card" id="wheelHistCard" hidden><h3>Derniers tirages</h3><div id="wheelHist" class="hist"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section data-panel="quiz" hidden>
+    <div id="quizSetup" class="quizwrap">
+      <div class="card quizintro">
+        <h3>Devine le film</h3>
+        <p class="sub">10 questions, 4 propositions à chaque fois. Plus tu réponds vite, plus tu gagnes de points (100 maximum par question). Raccourcis : touches 1 à 4 pour répondre, Entrée pour passer à la suite.</p>
+        <div class="qopt"><span>Indice</span>
+          <div class="seg" id="quizMode">
+            <button data-v="poster" class="on">Affiche floutée</button>
+            <button data-v="desc">Résumé</button>
+            <button data-v="mix">Mélange</button>
+          </div>
+        </div>
+        <div class="qopt"><span>Films</span>
+          <div class="seg" id="quizPool">
+            <button data-v="100" class="on">Top 100</button>
+            <button data-v="500">Top 500</button>
+            <button data-v="mine">Mes films vus</button>
+          </div>
+        </div>
+        <button id="quizStart" class="btn big">Commencer</button>
+        <p id="quizBest" class="muted qbest"></p>
+      </div>
+    </div>
+    <div id="quizGame" class="quizwrap" hidden>
+      <div class="card quizcard">
+        <div class="qhead">
+          <span id="qNum"></span>
+          <span id="qScore"></span>
+        </div>
+        <div class="qtimer"><div id="qTime"></div></div>
+        <div id="qClue" class="qclue"></div>
+        <div id="qChoices" class="qchoices"></div>
+        <div class="row between qfoot">
+          <button id="qHint" class="btn ghost">💡 Indice : le réalisateur (points ÷ 2)</button>
+          <span id="qHintText" class="muted"></span>
+          <button id="qNext" class="btn" hidden>Question suivante →</button>
+        </div>
+      </div>
+    </div>
+    <div id="quizEnd" class="quizwrap" hidden></div>
+  </section>
+
+  <section data-panel="wrapped" hidden>
+    <div class="wrapwrap">
+      <div class="card wrapcanvas"><canvas id="wrapCv" width="1080" height="1350"></canvas></div>
+      <div class="wheelside">
+        <div class="card">
+          <h3>Mon année en films</h3>
+          <p class="sub">Ton récap de l'année en une image, prête à partager (format 4:5, 1080 × 1350).</p>
+          <label class="select"><span>Année</span><select id="wrapYear"></select></label>
+          <button id="wrapDl" class="btn big">⬇ Télécharger l'image</button>
+          <button id="wrapCopy" class="btn ghost big">Copier l'image</button>
+          <p class="muted qbest">L'image est enregistrée dans ton dossier Téléchargements. Une fois copiée, tu peux la coller directement dans une conversation (Ctrl+V).</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section data-panel="habits" hidden>
+    <div class="grid">
+      <div class="card span2"><h3 id="perTitle">Films par année</h3><p class="sub">Premières vues et revisionnages</p><div class="ch tall"><canvas id="cPerPeriod"></canvas></div></div>
+      <div class="card"><h3>Jour de la semaine</h3><p class="sub">Visionnages par jour</p><div class="ch tall"><canvas id="cWeekday"></canvas></div></div>
+      <div class="card span2"><h3>Cumul</h3><p class="sub">Nombre total de visionnages au fil du temps</p><div class="ch"><canvas id="cCumul"></canvas></div></div>
+      <div class="card"><h3>Mois de l'année</h3><p class="sub">Quand tu regardes le plus</p><div class="ch"><canvas id="cMonth"></canvas></div></div>
+      <div class="card span2"><h3>Âge des films au visionnage</h3><p class="sub">Années écoulées entre la sortie et ton visionnage</p><div class="ch"><canvas id="cAge"></canvas></div></div>
+      <div class="card"><h3>Mes tags</h3><div id="tags" class="taglist"></div></div>
+    </div>
+  </section>
+
+  <section data-panel="ratings" hidden>
+    <div class="grid">
+      <div class="card span2"><h3>Toi contre le public</h3><p class="sub">Chaque point est un film : la note moyenne Letterboxd (horizontal) contre ta note (vertical)</p><div class="ch tall"><canvas id="cScatter"></canvas></div></div>
+      <div class="card"><h3>Ton profil de noteur</h3><div id="raterProfile" class="statlist"></div></div>
+      <div class="card"><h3>Tu les as préférés au public</h3><p class="sub">Plus gros écart positif</p><div id="overList" class="filmlist"></div></div>
+      <div class="card"><h3>Le public les a préférés</h3><p class="sub">Plus gros écart négatif</p><div id="underList" class="filmlist"></div></div>
+      <div class="card"><h3>Tes 5 étoiles</h3><p class="sub" id="fiveSub"></p><div id="fiveList" class="posters"></div></div>
+      <div class="card span2"><h3>Ta note moyenne dans le temps</h3><p class="sub">Moyenne des notes de ton journal, par période</p><div class="ch"><canvas id="cAvgTime"></canvas></div></div>
+      <div class="card"><h3>Note moyenne par décennie</h3><p class="sub">Décennie de sortie</p><div class="ch"><canvas id="cAvgDecade"></canvas></div></div>
+    </div>
+  </section>
+
+  <section data-panel="genres" hidden>
+    <div class="grid">
+      <div class="card"><h3>Genres</h3><p class="sub">Nombre de films vus</p><div class="ch xtall"><canvas id="cGenres"></canvas></div></div>
+      <div class="card"><h3>Note moyenne par genre</h3><p class="sub">Genres avec au moins 3 films notés</p><div class="ch xtall"><canvas id="cGenreAvg"></canvas></div></div>
+      <div class="card"><h3>Thèmes</h3><p class="sub">Les thèmes Letterboxd les plus fréquents</p><div class="ch xtall"><canvas id="cThemes"></canvas></div></div>
+      <div class="card span3"><h3>Évolution de tes goûts</h3><p class="sub">Part de chaque genre (top 6) dans tes visionnages, par période</p><div class="ch tall"><canvas id="cGenreEvo"></canvas></div></div>
+    </div>
+  </section>
+
+  <section data-panel="people" hidden>
+    <div class="grid">
+      <div class="card"><h3>Réalisateurs</h3><p class="sub">Les plus regardés</p><div class="ch xtall"><canvas id="cDirectors"></canvas></div></div>
+      <div class="card"><h3>Acteurs & actrices</h3><p class="sub">Les plus vus</p><div class="ch xtall"><canvas id="cActors"></canvas></div></div>
+      <div class="card"><h3>Réalisateurs les mieux notés</h3><p class="sub">Au moins 3 films notés</p><div id="topDirectors" class="rank"></div></div>
+      <div class="card span2"><h3>Studios</h3><p class="sub">Sociétés de production les plus présentes</p><div class="ch"><canvas id="cStudios"></canvas></div></div>
+      <div class="card"><h3>Découvertes</h3><div id="peopleStats" class="statlist"></div></div>
+    </div>
+  </section>
+
+  <section data-panel="world" hidden>
+    <div class="grid">
+      <div class="card"><h3>Pays</h3><p class="sub">Pays de production</p><div class="ch xtall"><canvas id="cCountries"></canvas></div></div>
+      <div class="card"><h3>Langues</h3><p class="sub">Langue principale</p><div class="ch xtall"><canvas id="cLanguages"></canvas></div></div>
+      <div class="card"><h3>Le monde en chiffres</h3><div id="worldStats" class="statlist"></div></div>
+      <div class="card span2"><h3>Décennies de sortie</h3><p class="sub">Films vus par décennie</p><div class="ch"><canvas id="cDecades"></canvas></div></div>
+      <div class="card"><h3>Durées</h3><p class="sub">Films par tranche de durée</p><div class="ch"><canvas id="cRuntime"></canvas></div></div>
+      <div class="card span3"><h3>Extrêmes</h3><div id="extremes" class="highlights"></div></div>
+    </div>
+  </section>
+
+  <section data-panel="diary" hidden>
+    <div class="card">
+      <div class="row between">
+        <h3>Journal <span id="diaryCount" class="muted"></span></h3>
+        <input id="diarySearch" class="search" placeholder="Rechercher un film, un réalisateur, un tag…">
+      </div>
+      <div class="tablewrap"><table class="diary"><thead><tr><th></th><th>Vu le</th><th>Film</th><th>Réalisation</th><th>Note</th><th>Public</th><th></th></tr></thead><tbody id="diaryBody"></tbody></table></div>
+    </div>
+  </section>
+
+  <footer id="foot" class="muted"></footer>
+</main>
+
+<div id="tip" class="tip" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

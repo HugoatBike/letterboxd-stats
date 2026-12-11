@@ -1,0 +1,6 @@
+# Données personnelles (journal, notes, cache des films, profil de la fenêtre) : ne jamais publier
+data/
+node_modules/
+*.log
+.DS_Store
+Thumbs.db

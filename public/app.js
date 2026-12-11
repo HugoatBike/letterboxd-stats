@@ -1,0 +1,1324 @@
+/* Letterboxd Stats — interface */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = n => n.toLocaleString('fr-FR');
+const avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
+const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const MONTHS_L = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const DAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+const stars = r => r == null ? '' : '★'.repeat(Math.floor(r)) + (r % 1 ? '½' : '');
+const dFR = iso => { const d = new Date(iso + 'T12:00:00'); return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`; };
+const poster = (m, cls = '') => m?.poster ? `<img loading="lazy" src="${esc(m.poster)}" alt="" class="${cls}">` : `<div class="ph ${cls}"></div>`;
+
+const S = { lib: null, meta: {}, status: {}, year: 'all', tab: 'overview', charts: {}, polling: null, rendered: {} };
+
+/* ---------- API ---------- */
+async function api(path, opts = {}) {
+  const r = await fetch('/api/' + path, opts);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Erreur ' + r.status);
+  return j;
+}
+function toast(msg, err = false, ms = 4500) {
+  const t = $('#toast'); t.textContent = msg; t.className = 'toast' + (err ? ' err' : ''); t.hidden = false;
+  clearTimeout(t._h); t._h = setTimeout(() => t.hidden = true, ms);
+}
+
+async function refresh() {
+  const s = await api('state');
+  S.lib = s.lib; S.meta = s.meta; S.status = s.status; S.reco = s.reco; S.recoStatus = s.recoStatus;
+  if (s.recoStatus?.running) pollReco();
+  const has = Object.keys(S.lib.films).length > 0;
+  $('#onboard').hidden = has; $('#dash').hidden = !has; $('#controls').hidden = !has;
+  if (has) { buildYearSel(); renderAll(); }
+  updateProgress(s.status);
+  if (s.status.running) startPolling();
+}
+
+function startPolling() {
+  if (S.polling) return;
+  let tick = 0;
+  S.polling = setInterval(async () => {
+    const st = await api('status').catch(() => null);
+    if (!st) return;
+    updateProgress(st);
+    if (!st.running) { clearInterval(S.polling); S.polling = null; await refresh(); if (st.failed) toast(`${st.failed} film(s) n'ont pas pu être enrichis. Menu ⚙ → Relancer.`); }
+    else if (++tick % 15 === 0) refresh(); // affiche les données au fur et à mesure
+  }, 1000);
+}
+function updateProgress(st) {
+  const p = $('#progress');
+  if (!st.running) { p.hidden = true; return; }
+  p.hidden = false;
+  $('#progFill').style.width = (st.total ? 100 * st.done / st.total : 0) + '%';
+  $('#progText').textContent = `Récupération des fiches film : ${st.done} / ${st.total}${st.current ? ' · ' + st.current : ''}`;
+}
+
+/* ---------- Données dérivées ---------- */
+function dataset() {
+  const L = S.lib, y = S.year;
+  const film = k => { const f = L.films[k]; return f ? { ...f, m: f.slug ? S.meta[f.slug] : null } : null; };
+  const entries = L.diary.filter(e => y === 'all' || e.watchedDate.startsWith(y)).map(e => ({ ...e, f: film(e.key) })).filter(e => e.f);
+  let films;
+  if (y === 'all') films = Object.values(L.films).filter(f => f.watched).map(f => film(f.key));
+  else films = [...new Set(entries.map(e => e.key))].map(film);
+  // note du film : note actuelle, sinon dernière note du journal
+  const lastRating = {};
+  for (const e of L.diary) if (e.rating) lastRating[e.key] = e.rating;
+  films.forEach(f => f.r = f.rating ?? lastRating[f.key] ?? null);
+  // visionnages : entrées du journal (+ films vus hors journal en mode "tout")
+  const inDiary = new Set(L.diary.map(e => e.key));
+  const views = entries.map(e => e.f);
+  if (y === 'all') films.forEach(f => { if (!inDiary.has(f.key)) views.push(f); });
+  const enriched = films.filter(f => f.m).length;
+  return { entries, films, views, enriched };
+}
+
+function countBy(list, getter) {
+  const m = new Map();
+  for (const it of list) for (const k of [].concat(getter(it) ?? [])) if (k != null && k !== '') m.set(k, (m.get(k) || 0) + 1);
+  return [...m.entries()].sort((a, b) => b[1] - a[1]);
+}
+
+/* ---------- Graphiques ---------- */
+function chartDefaults() {
+  Chart.defaults.color = css('--text-secondary');
+  Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+  Chart.defaults.font.size = 12;
+  Chart.defaults.borderColor = css('--line');
+  Chart.defaults.animation.duration = 450;
+  Chart.defaults.maintainAspectRatio = false;
+  const tt = Chart.defaults.plugins.tooltip;
+  Object.assign(tt, { backgroundColor: '#0b0e11', borderColor: css('--line'), borderWidth: 1, titleColor: css('--text-primary'), bodyColor: css('--text-primary'), padding: 10, cornerRadius: 8, displayColors: false, titleFont: { weight: '600' } });
+  Chart.defaults.plugins.legend.labels.boxWidth = 10;
+  Chart.defaults.plugins.legend.labels.boxHeight = 10;
+  Chart.defaults.plugins.legend.labels.useBorderRadius = true;
+  Chart.defaults.plugins.legend.labels.borderRadius = 3;
+  Chart.defaults.plugins.legend.labels.color = css('--text-primary');
+}
+const SER = i => css(`--series-${i}`);
+
+function mount(id, cfg, emptyMsg) {
+  S.charts[id]?.destroy(); delete S.charts[id];
+  const cv = document.getElementById(id), box = cv.parentElement;
+  box.querySelector('.empty')?.remove();
+  if (!cfg) { cv.hidden = true; box.insertAdjacentHTML('beforeend', `<div class="empty">${emptyMsg || 'Pas encore de données.'}</div>`); return; }
+  cv.hidden = false;
+  S.charts[id] = new Chart(cv, cfg);
+}
+const NEEDS_META = 'Ces infos arrivent pendant la récupération des fiches film…';
+
+const axis = (extra = {}) => ({ grid: { color: css('--line'), drawTicks: false }, border: { display: false }, ticks: { padding: 8 }, ...extra });
+const noGrid = (extra = {}) => ({ grid: { display: false }, border: { display: false }, ticks: { padding: 6 }, ...extra });
+
+function barCfg(labels, data, { color = SER(1), horizontal = false, label = 'Films', tip, max } = {}) {
+  return {
+    type: 'bar',
+    data: { labels, datasets: [{ label, data, backgroundColor: color, hoverBackgroundColor: color, borderRadius: 4, borderSkipped: 'start', maxBarThickness: horizontal ? 18 : 34, categoryPercentage: .86, barPercentage: .92 }] },
+    options: {
+      indexAxis: horizontal ? 'y' : 'x',
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: tip || (c => `${fmt(c.raw)} ${label.toLowerCase()}`) } } },
+      scales: horizontal
+        ? { x: axis({ beginAtZero: true, max, ticks: { precision: 0, padding: 6 } }), y: noGrid({ ticks: { color: css('--text-primary'), autoSkip: false } }) }
+        : { x: noGrid(), y: axis({ beginAtZero: true, max, ticks: { precision: 0, padding: 8 } }) },
+    },
+  };
+}
+
+/* ---------- Rendu ---------- */
+function renderAll() { S.rendered = {}; renderHeader(); renderTab(S.tab); }
+function renderTab(t) {
+  if (S.rendered[t]) return;
+  S.rendered[t] = true;
+  const D = dataset();
+  ({ overview, reco, wheel, quiz, wrapped, habits, ratings, genres, people, world, diary })[t](D);
+}
+
+function renderHeader() {
+  const L = S.lib;
+  const name = L.profile?.['Given Name'] ? `${L.profile['Given Name']} · @${L.username}` : L.username ? '@' + L.username : '';
+  $('#who').innerHTML = name ? `${esc(name)} · <a href="https://letterboxd.com/${esc(L.username)}/" target="_blank" rel="noopener">profil</a>` : '';
+  const parts = [];
+  if (L.importedAt) parts.push(`Export importé le ${new Date(L.importedAt).toLocaleDateString('fr-FR')}`);
+  if (L.rssSyncedAt) parts.push(`dernière synchro ${new Date(L.rssSyncedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}`);
+  if (!L.importedAt) parts.push('Mode RSS : seulement tes 50 dernières entrées. Importe ton export (⚙) pour tout ton historique');
+  $('#foot').textContent = parts.join(' · ');
+}
+
+function buildYearSel() {
+  const years = [...new Set(S.lib.diary.map(e => e.watchedDate.slice(0, 4)))].sort().reverse();
+  const sel = $('#yearSel'), cur = S.year;
+  sel.innerHTML = `<option value="all">Tout mon historique</option>` + years.map(y => `<option value="${y}">${y}</option>`).join('');
+  sel.value = years.includes(cur) || cur === 'all' ? cur : 'all';
+  S.year = sel.value;
+}
+
+/* ===== Vue d'ensemble ===== */
+function overview(D) {
+  const { entries, films, views } = D;
+  const mins = views.reduce((s, f) => s + (f.m?.runtime || 0), 0);
+  const rated = films.filter(f => f.r);
+  const dirs = new Set(films.flatMap(f => f.m?.directors || []));
+  const ctry = new Set(films.flatMap(f => f.m?.countries || []));
+  const rew = entries.filter(e => e.rewatch).length;
+  const reviews = entries.filter(e => e.review).length;
+  const likedInDiary = new Set(entries.filter(e => e.liked).map(e => e.key));
+  const k = (v, l, s = '') => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div>${s ? `<div class="s">${s}</div>` : ''}</div>`;
+  const days = mins / 60 / 24;
+  $('#kpis').innerHTML = [
+    k(fmt(films.length), 'films vus', S.year === 'all' && S.lib.watchlist.length ? `${fmt(S.lib.watchlist.length)} dans la watchlist` : ''),
+    k(fmt(Math.round(mins / 60)), 'heures de film', days >= 1 ? `soit ${days.toFixed(1).replace('.', ',')} jours` : ''),
+    k(fmt(entries.length), 'entrées au journal', rew ? `dont ${fmt(rew)} revisionnages` : ''),
+    k(rated.length ? avg(rated.map(f => f.r)).toFixed(2).replace('.', ',') : '–', 'note moyenne', `${fmt(rated.length)} films notés`),
+    k(fmt(films.filter(f => f.liked || likedInDiary.has(f.key)).length), 'coups de cœur ♥'),
+    k(fmt(reviews), 'critiques écrites'),
+    k(fmt(dirs.size), 'réalisateurs'),
+    k(fmt(ctry.size), 'pays'),
+  ].join('');
+
+  // activité
+  const byMonth = new Map();
+  for (const e of entries) byMonth.set(e.watchedDate.slice(0, 7), (byMonth.get(e.watchedDate.slice(0, 7)) || 0) + 1);
+  let keys = [];
+  if (S.year !== 'all') keys = MONTHS.map((_, i) => `${S.year}-${String(i + 1).padStart(2, '0')}`);
+  else if (byMonth.size) {
+    const all = [...byMonth.keys()].sort(); let [y, m] = all[0].split('-').map(Number); const end = all.at(-1);
+    while (true) { const kk = `${y}-${String(m).padStart(2, '0')}`; keys.push(kk); if (kk >= end) break; if (++m > 12) { m = 1; y++; } }
+  }
+  $('#actSub').textContent = S.year === 'all' ? 'Visionnages par mois' : `Visionnages par mois en ${S.year}`;
+  mount('cActivity', keys.length ? barCfg(keys.map(k => { const [y, m] = k.split('-'); return S.year === 'all' ? `${MONTHS[m - 1]} ${y}` : MONTHS[m - 1]; }), keys.map(k => byMonth.get(k) || 0), { label: 'Visionnages', tip: c => `${c.raw} visionnage${c.raw > 1 ? 's' : ''}` }) : null, 'Aucune entrée de journal sur cette période.');
+  if (S.charts.cActivity && S.year === 'all') S.charts.cActivity.options.scales.x.ticks = { maxRotation: 0, autoSkip: true, maxTicksLimit: 12, padding: 6 }, S.charts.cActivity.update();
+
+  // distribution des notes
+  const steps = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
+  mount('cRatingDist', rated.length ? barCfg(steps.map(s => String(s).replace('.', ',') + '★'), steps.map(s => rated.filter(f => f.r === s).length), { color: SER(6), tip: c => `${c.raw} film${c.raw > 1 ? 's' : ''} à ${String(steps[c.dataIndex]).replace('.', ',')} ★` }) : null, 'Aucune note.');
+
+  calendar(entries);
+  highlights(D);
+}
+
+function calendar(entries) {
+  const counts = new Map();
+  for (const e of entries) counts.set(e.watchedDate, (counts.get(e.watchedDate) || 0) + 1);
+  let start, end;
+  if (S.year === 'all') { end = new Date(); start = new Date(end); start.setDate(start.getDate() - 364); $('#calSub').textContent = '12 derniers mois — chaque case est un jour'; }
+  else { start = new Date(+S.year, 0, 1); end = new Date(+S.year, 11, 31); $('#calSub').textContent = `${S.year} — chaque case est un jour`; }
+  const ramp = ['#1a3a63', '#1b64be', '#338ced', '#84b9f3']; // séquentiel bleu
+  const col = n => n === 0 ? '' : `background:${ramp[Math.min(n, 4) - 1]}`;
+  const d = new Date(start); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); // lundi
+  let html = '<div class="cal">', lastMonth = -1, total = 0, active = 0;
+  while (d <= end) {
+    const m = d.getMonth();
+    html += `<div class="m">${m !== lastMonth && d.getDate() <= 7 ? MONTHS[m] : ''}</div>`;
+    if (m !== lastMonth && d.getDate() <= 7) lastMonth = m;
+    for (let i = 0; i < 7; i++) {
+      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const n = counts.get(iso) || 0;
+      if (d < start || d > end) html += '<div class="c out"></div>';
+      else { html += `<div class="c" style="${col(n)}" data-tip="${dFR(iso)} · ${n ? n + ' film' + (n > 1 ? 's' : '') : 'aucun film'}"></div>`; total += n; if (n) active++; }
+      d.setDate(d.getDate() + 1);
+    }
+  }
+  html += '</div>';
+  html += `<div class="legend">Moins <span class="c" style="background:var(--surface-2)"></span>${ramp.map(c => `<span class="c" style="background:${c}"></span>`).join('')} Plus (4+) <span style="margin-left:auto">${fmt(total)} visionnages · ${fmt(active)} jours actifs</span></div>`;
+  $('#calendar').innerHTML = html;
+}
+
+function longestStreak(dates) {
+  const ds = [...new Set(dates)].sort(); let best = 0, cur = 0, prev = null, bestEnd = null;
+  for (const x of ds) {
+    const t = new Date(x + 'T12:00:00').getTime();
+    cur = prev && Math.round((t - prev) / 864e5) === 1 ? cur + 1 : 1;
+    if (cur > best) { best = cur; bestEnd = x; }
+    prev = t;
+  }
+  return { best, bestEnd };
+}
+
+function hl(title, f, detail, big) {
+  return `<div class="hl ${big ? 'big' : ''}">${f === null ? '' : poster(f?.m)}<div style="min-width:0"><div class="t">${title}</div><div class="n">${big ?? esc(f?.name)}</div><div class="d">${detail}</div></div></div>`;
+}
+
+function highlights({ entries, films }) {
+  const out = [];
+  const rewatchCount = countBy(S.year === 'all' ? S.lib.diary : S.lib.diary.filter(e => e.watchedDate.startsWith(S.year)), e => e.key);
+  const fav = films.filter(f => f.r).sort((a, b) => b.r - a.r || (b.m?.avgRating || 0) - (a.m?.avgRating || 0))[0];
+  if (fav) out.push(hl('Mieux noté', fav, `${stars(fav.r)} · ${fav.year || ''}`));
+  if (rewatchCount[0]?.[1] > 1) { const f = films.find(x => x.key === rewatchCount[0][0]); if (f) out.push(hl('Le plus revu', f, `${rewatchCount[0][1]} visionnages`)); }
+  const st = longestStreak(entries.map(e => e.watchedDate));
+  if (st.best > 1) out.push(hl('Plus longue série', null, `jours d'affilée, jusqu'au ${dFR(st.bestEnd)}`, `${st.best} jours`));
+  const perDay = countBy(entries, e => e.watchedDate)[0];
+  if (perDay?.[1] > 1) out.push(hl('Journée marathon', null, dFR(perDay[0]), `${perDay[1]} films`));
+  const perMonth = countBy(entries, e => e.watchedDate.slice(0, 7))[0];
+  if (perMonth) { const [y, m] = perMonth[0].split('-'); out.push(hl('Mois le plus chargé', null, `${perMonth[1]} visionnages`, `${MONTHS_L[m - 1]} ${y}`)); }
+  if (entries.length) { const e = entries[0]; out.push(hl(S.year === 'all' ? 'Première entrée' : `Premier film de ${S.year}`, e.f, dFR(e.watchedDate))); }
+  if (entries.length) { const e = entries.at(-1); out.push(hl('Dernière entrée', e.f, `${dFR(e.watchedDate)}${e.rating ? ' · ' + stars(e.rating) : ''}`)); }
+  const old = films.filter(f => f.year).sort((a, b) => a.year - b.year)[0];
+  if (old) out.push(hl('Le plus ancien', old, String(old.year)));
+  $('#highlights').innerHTML = out.join('') || '<div class="empty">Pas encore de temps forts.</div>';
+}
+
+/* ===== Habitudes ===== */
+function habits({ entries, films }) {
+  const byYear = S.year === 'all';
+  $('#perTitle').textContent = byYear ? 'Films par année' : `Films par mois en ${S.year}`;
+  const key = e => byYear ? e.watchedDate.slice(0, 4) : e.watchedDate.slice(5, 7);
+  const periods = byYear ? [...new Set(entries.map(key))].sort() : MONTHS.map((_, i) => String(i + 1).padStart(2, '0'));
+  const first = periods.map(p => entries.filter(e => key(e) === p && !e.rewatch).length);
+  const re = periods.map(p => entries.filter(e => key(e) === p && e.rewatch).length);
+  const labels = byYear ? periods : MONTHS;
+  mount('cPerPeriod', entries.length ? {
+    type: 'bar',
+    data: { labels, datasets: [
+      { label: 'Première vue', data: first, backgroundColor: SER(1), borderRadius: 4, borderSkipped: 'start', maxBarThickness: 40, borderColor: css('--surface-1'), borderWidth: { top: 2 } },
+      { label: 'Revisionnage', data: re, backgroundColor: SER(2), borderRadius: 4, borderSkipped: 'start', maxBarThickness: 40 },
+    ] },
+    options: { plugins: { legend: { position: 'top', align: 'end' }, tooltip: { displayColors: true, mode: 'index', callbacks: { footer: it => `Total : ${it.reduce((s, x) => s + x.raw, 0)}` } } },
+      scales: { x: noGrid({ stacked: true }), y: axis({ stacked: true, beginAtZero: true, ticks: { precision: 0, padding: 8 } }) } },
+  } : null, 'Aucune entrée de journal.');
+
+  const wd = [0, 0, 0, 0, 0, 0, 0];
+  for (const e of entries) wd[(new Date(e.watchedDate + 'T12:00:00').getDay() + 6) % 7]++;
+  mount('cWeekday', entries.length ? barCfg(DAYS, wd, { label: 'Visionnages', tip: c => `${c.raw} visionnages le ${['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'][c.dataIndex]}` }) : null);
+
+  const mo = Array(12).fill(0);
+  for (const e of entries) mo[+e.watchedDate.slice(5, 7) - 1]++;
+  mount('cMonth', entries.length ? barCfg(MONTHS, mo, { label: 'Visionnages', tip: c => `${c.raw} visionnages en ${MONTHS_L[c.dataIndex]}` }) : null);
+
+  // cumul
+  const pts = []; let n = 0;
+  const ts = iso => new Date(iso + 'T12:00:00').getTime();
+  for (const e of entries) { n++; const x = ts(e.watchedDate); if (pts.length && pts.at(-1).x === x) pts.at(-1).y = n; else pts.push({ x, y: n, d: e.watchedDate }); }
+  const tickDate = v => { const d = new Date(v); return byYear && pts.length && (pts.at(-1).x - pts[0].x) > 2 * 365 * 864e5 ? String(d.getFullYear()) : `${MONTHS[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`; };
+  mount('cCumul', pts.length > 1 ? {
+    type: 'line',
+    data: { datasets: [{ data: pts, borderColor: SER(1), borderWidth: 2, pointRadius: 0, pointHoverRadius: 5, pointHoverBackgroundColor: SER(1), pointHoverBorderColor: css('--surface-1'), pointHoverBorderWidth: 2, fill: true, backgroundColor: 'rgba(51,140,237,.10)', stepped: 'after' }] },
+    options: { interaction: { mode: 'nearest', axis: 'x', intersect: false }, plugins: { legend: { display: false }, tooltip: { callbacks: { title: it => dFR(it[0].raw.d), label: c => `${fmt(c.raw.y)} visionnages au total` } } },
+      scales: { x: noGrid({ type: 'linear', min: pts[0].x, max: pts.at(-1).x, ticks: { maxTicksLimit: 8, maxRotation: 0, callback: tickDate } }), y: axis({ beginAtZero: true }) } },
+  } : null, 'Pas assez d’entrées.');
+
+  // âge du film au visionnage
+  const ages = entries.filter(e => e.f.year).map(e => Math.max(0, +e.watchedDate.slice(0, 4) - e.f.year));
+  const bins = [['Année même', 0, 0], ['1–2 ans', 1, 2], ['3–5', 3, 5], ['6–10', 6, 10], ['11–20', 11, 20], ['21–30', 21, 30], ['31–50', 31, 50], ['50+', 51, 999]];
+  mount('cAge', ages.length ? barCfg(bins.map(b => b[0]), bins.map(([, a, b]) => ages.filter(x => x >= a && x <= b).length), { color: SER(3), label: 'Visionnages', tip: c => `${c.raw} visionnages` }) : null);
+
+  const tags = countBy(entries, e => e.tags);
+  $('#tags').innerHTML = tags.length ? tags.slice(0, 40).map(([t, n]) => `<span class="tag">${esc(t)}<b>${n}</b></span>`).join('') : '<span class="muted">Tu n’utilises pas de tags dans ton journal (ou ils ne sont que dans l’export).</span>';
+}
+
+/* ===== Notes ===== */
+function ratings({ entries, films }) {
+  const both = films.filter(f => f.r && f.m?.avgRating);
+  mount('cScatter', both.length ? {
+    type: 'scatter',
+    data: { datasets: [
+      { label: 'Films', data: both.map(f => ({ x: f.m.avgRating, y: f.r, f })), backgroundColor: 'rgba(51,140,237,.55)', borderColor: css('--surface-1'), borderWidth: 1, pointRadius: 5, pointHoverRadius: 8, pointHoverBackgroundColor: SER(1) },
+      { type: 'line', label: 'Même note que le public', data: [{ x: .5, y: .5 }, { x: 5, y: 5 }], borderColor: css('--text-tertiary'), borderDash: [4, 4], borderWidth: 1, pointRadius: 0 },
+    ] },
+    options: {
+      plugins: { legend: { position: 'top', align: 'end' }, tooltip: { filter: i => i.datasetIndex === 0, callbacks: { title: it => `${it[0].raw.f.name} (${it[0].raw.f.year || '?'})`, label: c => [`Toi : ${String(c.raw.y).replace('.', ',')} ★`, `Public : ${c.raw.x.toFixed(2).replace('.', ',')} ★`] } } },
+      scales: { x: axis({ min: .5, max: 5, title: { display: true, text: 'Note moyenne Letterboxd' } }), y: axis({ min: 0, max: 5.3, afterBuildTicks: a => { a.ticks = [0, 1, 2, 3, 4, 5].map(value => ({ value })); }, title: { display: true, text: 'Ta note' } }) },
+    },
+  } : null, both.length ? '' : NEEDS_META);
+
+  const diff = both.map(f => ({ f, d: f.r - f.m.avgRating })).sort((a, b) => b.d - a.d);
+  const row = ({ f, d }) => `<div class="fl">${poster(f.m)}<div style="min-width:0"><div class="n">${esc(f.name)}</div><div class="d">Toi ${stars(f.r)} · public ${f.m.avgRating.toFixed(2).replace('.', ',')}</div></div><span class="delta">${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1).replace('.', ',')}</span></div>`;
+  $('#overList').innerHTML = diff.filter(x => x.d > 0).slice(0, 6).map(row).join('') || `<div class="empty">${both.length ? 'Aucun' : NEEDS_META}</div>`;
+  $('#underList').innerHTML = diff.filter(x => x.d < 0).reverse().slice(0, 6).map(row).join('') || `<div class="empty">${both.length ? 'Aucun' : NEEDS_META}</div>`;
+
+  const rated = films.filter(f => f.r).map(f => f.r);
+  const md = avg(diff.map(x => x.d));
+  const sd = rated.length > 1 ? Math.sqrt(avg(rated.map(r => (r - avg(rated)) ** 2))) : null;
+  const st = (a, b) => `<div class="st"><span>${a}</span><span>${b}</span></div>`;
+  const comma = (n, d = 2) => n.toFixed(d).replace('.', ',');
+  $('#raterProfile').innerHTML = [
+    st('Note moyenne', rated.length ? comma(avg(rated)) + ' ★' : '–'),
+    st('Note la plus fréquente', rated.length ? stars(countBy(rated, r => r)[0][0]) : '–'),
+    st('Écart avec le public', md == null ? '–' : `${md > 0 ? '+' : '−'}${comma(Math.abs(md))} ★ ${md > .15 ? '(généreux)' : md < -.15 ? '(exigeant)' : '(aligné)'}`),
+    st('Dispersion de tes notes', sd == null ? '–' : comma(sd) + ' ★'),
+    st('Films notés', `${fmt(rated.length)} / ${fmt(films.length)}`),
+    st('Notes ≥ 4 ★', rated.length ? Math.round(100 * rated.filter(r => r >= 4).length / rated.length) + ' %' : '–'),
+  ].join('');
+
+  const five = films.filter(f => f.r === 5);
+  $('#fiveSub').textContent = five.length ? `${five.length} film${five.length > 1 ? 's' : ''}` : 'Aucun 5 étoiles sur cette période';
+  $('#fiveList').innerHTML = five.slice(0, 24).map(f => `<a href="https://letterboxd.com/film/${esc(f.slug || '')}/" target="_blank" rel="noopener" data-tip="${esc(f.name)} (${f.year || ''})">${poster(f.m)}</a>`).join('');
+
+  // moyenne dans le temps
+  const byYear = S.year === 'all';
+  const g = new Map();
+  for (const e of entries) if (e.rating) { const k = byYear ? e.watchedDate.slice(0, 4) : e.watchedDate.slice(5, 7); (g.get(k) || g.set(k, []).get(k)).push(e.rating); }
+  const ks = [...g.keys()].sort();
+  mount('cAvgTime', ks.length > 1 ? {
+    type: 'line',
+    data: { labels: ks.map(k => byYear ? k : MONTHS[+k - 1]), datasets: [{ data: ks.map(k => +avg(g.get(k)).toFixed(2)), borderColor: SER(6), borderWidth: 2, pointRadius: 4, pointBackgroundColor: SER(6), pointBorderColor: css('--surface-1'), pointBorderWidth: 2, pointHoverRadius: 7, tension: .25 }] },
+    options: { interaction: { mode: 'index', intersect: false }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `${String(c.raw).replace('.', ',')} ★ de moyenne (${g.get(ks[c.dataIndex]).length} notes)` } } }, scales: { x: noGrid(), y: axis({ min: 0, max: 5, ticks: { stepSize: 1, padding: 8 } }) } },
+  } : null, 'Pas assez de notes datées.');
+
+  const dec = new Map();
+  for (const f of films) if (f.r && f.year) { const d = Math.floor(f.year / 10) * 10; (dec.get(d) || dec.set(d, []).get(d)).push(f.r); }
+  const dk = [...dec.keys()].sort();
+  mount('cAvgDecade', dk.length ? barCfg(dk.map(d => d + 's'), dk.map(d => +avg(dec.get(d)).toFixed(2)), { color: SER(6), max: 5, tip: c => `${String(c.raw).replace('.', ',')} ★ (${dec.get(dk[c.dataIndex]).length} films)` }) : null);
+}
+
+/* ===== Genres ===== */
+function genres({ films, entries }) {
+  const withMeta = films.filter(f => f.m);
+  const top = (list, n) => list.slice(0, n);
+  const g = countBy(withMeta, f => f.m.genres);
+  mount('cGenres', g.length ? barCfg(g.map(x => x[0]), g.map(x => x[1]), { horizontal: true, tip: c => `${c.raw} films` }) : null, NEEDS_META);
+
+  const ga = g.map(([name]) => { const rs = withMeta.filter(f => f.r && f.m.genres.includes(name)).map(f => f.r); return [name, rs.length >= 3 ? avg(rs) : null, rs.length]; }).filter(x => x[1] != null).sort((a, b) => b[1] - a[1]);
+  mount('cGenreAvg', ga.length ? barCfg(ga.map(x => x[0]), ga.map(x => +x[1].toFixed(2)), { horizontal: true, color: SER(6), max: 5, tip: c => `${String(c.raw).replace('.', ',')} ★ sur ${ga[c.dataIndex][2]} films` }) : null, withMeta.length ? 'Pas assez de films notés.' : NEEDS_META);
+
+  const th = top(countBy(withMeta, f => f.m.themes), 18);
+  mount('cThemes', th.length ? barCfg(th.map(x => x[0].length > 34 ? x[0].slice(0, 32) + '…' : x[0]), th.map(x => x[1]), { horizontal: true, color: SER(3), tip: c => [th[c.dataIndex][0], `${c.raw} films`] }) : null, NEEDS_META);
+
+  // évolution (100 %)
+  const byYear = S.year === 'all';
+  const ents = entries.filter(e => e.f.m);
+  const pk = e => byYear ? e.watchedDate.slice(0, 4) : e.watchedDate.slice(5, 7);
+  const periods = [...new Set(ents.map(pk))].sort();
+  const top6 = g.slice(0, 6).map(x => x[0]);
+  if (periods.length < 2 || !top6.length) return mount('cGenreEvo', null, withMeta.length ? 'Il faut au moins deux périodes avec des entrées de journal.' : NEEDS_META);
+  const series = [...top6, 'Autres'].map((name, i) => {
+    const data = periods.map(p => {
+      const pe = ents.filter(e => pk(e) === p);
+      const tot = pe.reduce((s, e) => s + Math.max(1, e.f.m.genres.length), 0);
+      const n = name === 'Autres'
+        ? pe.reduce((s, e) => s + (e.f.m.genres.length ? e.f.m.genres.filter(x => !top6.includes(x)).length : 1), 0)
+        : pe.filter(e => e.f.m.genres.includes(name)).length;
+      return tot ? +(100 * n / tot).toFixed(1) : 0;
+    });
+    return { label: name, data, backgroundColor: name === 'Autres' ? '#4a535d' : SER(i + 1), borderColor: css('--surface-1'), borderWidth: { top: 2 }, borderSkipped: false, maxBarThickness: 56 };
+  });
+  mount('cGenreEvo', {
+    type: 'bar',
+    data: { labels: periods.map(p => byYear ? p : MONTHS[+p - 1]), datasets: series },
+    options: { plugins: { legend: { position: 'right' }, tooltip: { displayColors: true, mode: 'index', callbacks: { label: c => `${c.dataset.label} : ${String(c.raw).replace('.', ',')} %` } } },
+      scales: { x: noGrid({ stacked: true }), y: axis({ stacked: true, max: 100, ticks: { callback: v => v + ' %', padding: 8 } }) } },
+  });
+}
+
+/* ===== Personnes ===== */
+function people({ films }) {
+  const withMeta = films.filter(f => f.m);
+  const d = countBy(withMeta, f => f.m.directors).slice(0, 15);
+  const avgFor = (name, field) => { const rs = withMeta.filter(f => f.r && f.m[field].includes(name)).map(f => f.r); return rs.length ? ` · ${avg(rs).toFixed(1).replace('.', ',')} ★ en moyenne` : ''; };
+  mount('cDirectors', d.length ? barCfg(d.map(x => x[0]), d.map(x => x[1]), { horizontal: true, color: SER(2), tip: c => `${c.raw} films${avgFor(d[c.dataIndex][0], 'directors')}` }) : null, NEEDS_META);
+  const a = countBy(withMeta, f => f.m.actors).slice(0, 15);
+  mount('cActors', a.length ? barCfg(a.map(x => x[0]), a.map(x => x[1]), { horizontal: true, color: SER(7), tip: c => `${c.raw} films${avgFor(a[c.dataIndex][0], 'actors')}` }) : null, NEEDS_META);
+  const s = countBy(withMeta, f => f.m.studios).slice(0, 12);
+  mount('cStudios', s.length ? barCfg(s.map(x => x[0].length > 22 ? x[0].slice(0, 20) + '…' : x[0]), s.map(x => x[1]), { color: SER(3), tip: c => [s[c.dataIndex][0], `${c.raw} films`] }) : null, NEEDS_META);
+  if (S.charts.cStudios) { S.charts.cStudios.options.scales.x.ticks = { autoSkip: false, maxRotation: 40, minRotation: 30, padding: 4 }; S.charts.cStudios.update(); }
+
+  const best = countBy(withMeta, f => f.m.directors).map(([n]) => { const fs = withMeta.filter(f => f.r && f.m.directors.includes(n)); return { n, c: fs.length, a: avg(fs.map(f => f.r)) }; }).filter(x => x.c >= 3).sort((x, y) => y.a - x.a || y.c - x.c).slice(0, 10);
+  $('#topDirectors').innerHTML = best.length ? best.map((x, i) => `<div class="rk"><span class="i">${i + 1}</span><div><div>${esc(x.n)}</div><div class="d">${x.c} films notés</div></div><span class="v">${x.a.toFixed(2).replace('.', ',')} ★</span></div>`).join('') : `<div class="empty">${withMeta.length ? 'Aucun réalisateur avec 3 films notés.' : NEEDS_META}</div>`;
+
+  const dirs = countBy(withMeta, f => f.m.directors), acts = countBy(withMeta, f => f.m.actors);
+  const st = (a, b) => `<div class="st"><span>${a}</span><span>${b}</span></div>`;
+  $('#peopleStats').innerHTML = withMeta.length ? [
+    st('Réalisateurs différents', fmt(dirs.length)),
+    st('Vus une seule fois', `${Math.round(100 * dirs.filter(x => x[1] === 1).length / (dirs.length || 1))} %`),
+    st('Réalisateur fétiche', dirs[0] ? `${esc(dirs[0][0])} (${dirs[0][1]})` : '–'),
+    st('Acteurs différents (têtes d’affiche)', fmt(acts.length)),
+    st('Acteur le plus croisé', acts[0] ? `${esc(acts[0][0])} (${acts[0][1]})` : '–'),
+  ].join('') : `<div class="empty">${NEEDS_META}</div>`;
+}
+
+/* ===== Monde & époques ===== */
+function world({ films }) {
+  const withMeta = films.filter(f => f.m);
+  const c = countBy(withMeta, f => f.m.countries).slice(0, 18);
+  mount('cCountries', c.length ? barCfg(c.map(x => x[0]), c.map(x => x[1]), { horizontal: true, color: SER(3), tip: x => `${x.raw} films` }) : null, NEEDS_META);
+  const l = countBy(withMeta, f => f.m.language).slice(0, 18);
+  mount('cLanguages', l.length ? barCfg(l.map(x => x[0]), l.map(x => x[1]), { horizontal: true, color: SER(7), tip: x => `${x.raw} films` }) : null, NEEDS_META);
+
+  const dec = countBy(films.filter(f => f.year), f => Math.floor(f.year / 10) * 10).sort((a, b) => a[0] - b[0]);
+  mount('cDecades', dec.length ? barCfg(dec.map(x => x[0] + 's'), dec.map(x => x[1]), { tip: x => `${x.raw} films` }) : null);
+
+  const rts = withMeta.map(f => f.m.runtime).filter(Boolean);
+  const bins = [['< 80', 0, 79], ['80–89', 80, 89], ['90–99', 90, 99], ['100–109', 100, 109], ['110–119', 110, 119], ['120–139', 120, 139], ['140–159', 140, 159], ['160–179', 160, 179], ['180+', 180, 9999]];
+  mount('cRuntime', rts.length ? barCfg(bins.map(b => b[0] + ' min'), bins.map(([, a, b]) => rts.filter(r => r >= a && r <= b).length), { color: SER(4), tip: x => `${x.raw} films` }) : null, NEEDS_META);
+
+  const fr = withMeta.filter(f => f.m.countries.includes('France')).length;
+  const en = withMeta.filter(f => f.m.language === 'English').length;
+  const st = (a, b) => `<div class="st"><span>${a}</span><span>${b}</span></div>`;
+  const pct = n => withMeta.length ? Math.round(100 * n / withMeta.length) + ' %' : '–';
+  $('#worldStats').innerHTML = withMeta.length ? [
+    st('Pays différents', fmt(countBy(withMeta, f => f.m.countries).length)),
+    st('Langues différentes', fmt(countBy(withMeta, f => f.m.language).length)),
+    st('Films français', pct(fr)),
+    st('Films en anglais', pct(en)),
+    st('Hors anglais', pct(withMeta.filter(f => f.m.language && f.m.language !== 'English').length)),
+    st('Durée moyenne', rts.length ? `${Math.round(avg(rts))} min` : '–'),
+    st('Année de sortie moyenne', films.some(f => f.year) ? String(Math.round(avg(films.filter(f => f.year).map(f => f.year)))) : '–'),
+  ].join('') : `<div class="empty">${NEEDS_META}</div>`;
+
+  const out = [];
+  const byRt = withMeta.filter(f => f.m.runtime).sort((a, b) => b.m.runtime - a.m.runtime);
+  if (byRt[0]) out.push(hl('Le plus long', byRt[0], `${byRt[0].m.runtime} min`));
+  if (byRt.at(-1)) out.push(hl('Le plus court', byRt.at(-1), `${byRt.at(-1).m.runtime} min`));
+  const byPop = withMeta.filter(f => f.m.ratingCount).sort((a, b) => a.m.ratingCount - b.m.ratingCount);
+  if (byPop[0]) out.push(hl('Le plus confidentiel', byPop[0], `${fmt(byPop[0].m.ratingCount)} notes sur Letterboxd`));
+  if (byPop.at(-1)) out.push(hl('Le plus populaire', byPop.at(-1), `${fmt(byPop.at(-1).m.ratingCount)} notes sur Letterboxd`));
+  const byAvg = withMeta.filter(f => f.m.avgRating).sort((a, b) => b.m.avgRating - a.m.avgRating);
+  if (byAvg[0]) out.push(hl('Le mieux noté par le public', byAvg[0], `${byAvg[0].m.avgRating.toFixed(2).replace('.', ',')} ★`));
+  if (byAvg.at(-1)) out.push(hl('Le moins bien noté par le public', byAvg.at(-1), `${byAvg.at(-1).m.avgRating.toFixed(2).replace('.', ',')} ★`));
+  const newest = films.filter(f => f.year).sort((a, b) => b.year - a.year)[0];
+  if (newest) out.push(hl('Le plus récent', newest, String(newest.year)));
+  $('#extremes').innerHTML = out.join('') || `<div class="empty">${NEEDS_META}</div>`;
+}
+
+/* ===== Journal ===== */
+function diary({ entries }) {
+  const q = $('#diarySearch').value.trim().toLowerCase();
+  const list = entries.slice().reverse().filter(e => !q || [e.f.name, e.f.year, ...(e.f.m?.directors || []), ...e.tags, ...(e.f.m?.genres || [])].join(' ').toLowerCase().includes(q));
+  $('#diaryCount').textContent = `· ${fmt(list.length)} entrée${list.length > 1 ? 's' : ''}`;
+  $('#diaryBody').innerHTML = list.slice(0, 500).map(e => {
+    const m = e.f.m;
+    return `<tr>
+      <td>${poster(m)}</td>
+      <td class="when">${dFR(e.watchedDate)}</td>
+      <td><a href="https://letterboxd.com/film/${esc(e.f.slug || '')}/" target="_blank" rel="noopener" style="color:inherit;text-decoration:none"><b>${esc(e.f.name)}</b></a><span class="y">${e.f.year || ''}</span>${e.review ? `<div class="rev" title="${esc(e.review)}">“${esc(e.review)}”</div>` : ''}</td>
+      <td class="muted">${esc((m?.directors || []).join(', '))}</td>
+      <td class="stars">${stars(e.rating)}</td>
+      <td class="muted">${m?.avgRating ? m.avgRating.toFixed(1).replace('.', ',') : ''}</td>
+      <td class="flags">${e.rewatch ? '<span title="Revisionnage">↻</span> ' : ''}${e.liked || e.f.liked ? '<span title="Aimé" style="color:var(--lb-orange)">♥</span>' : ''}</td>
+    </tr>`;
+  }).join('') + (list.length > 500 ? `<tr><td colspan="7" class="muted" style="text-align:center;padding:14px">… ${fmt(list.length - 500)} entrées de plus, affine ta recherche.</td></tr>` : '');
+}
+
+/* ===== Pour toi : modèle de goût & recommandations ===== */
+const GROUPS = {
+  d: { w: 1, label: 'Réalisation' }, g: { w: .6, label: 'Genre' }, t: { w: .5, label: 'Thème' },
+  a: { w: .4, label: 'Casting' }, c: { w: .35, label: 'Pays' }, l: { w: .3, label: 'Langue' }, e: { w: .3, label: 'Époque' },
+};
+const SHRINK = 3; // un trait vu sur peu de films pèse peu
+const featsOf = m => ({
+  d: m.directors || [], g: m.genres || [], t: m.themes || [], a: (m.actors || []).slice(0, 6),
+  c: m.countries || [], l: m.language ? [m.language] : [], e: m.year ? [Math.floor(m.year / 10) * 10 + 's'] : [],
+});
+const comma = (n, d = 1) => n.toFixed(d).replace('.', ',');
+const fmtK = n => n >= 1e6 ? comma(n / 1e6, 1) + ' M' : n >= 1e4 ? Math.round(n / 1e3) + ' k' : fmt(n);
+const signed =(n, d = 1) => (n >= 0 ? '+' : '−') + comma(Math.abs(n), d);
+
+function ratedRows() {
+  const last = {};
+  for (const e of S.lib.diary) if (e.rating) last[e.key] = e.rating;
+  return Object.values(S.lib.films)
+    .filter(f => f.watched && f.slug && S.meta[f.slug])
+    .map(f => ({ f, m: S.meta[f.slug], r: f.rating ?? last[f.key] ?? null }))
+    .filter(x => x.r);
+}
+
+function trainModel(rows) {
+  const mean = avg(rows.map(x => x.r));
+  const wp = rows.filter(x => x.m.avgRating);
+  const pubMean = wp.length ? avg(wp.map(x => x.m.avgRating)) : 3.5;
+  let beta = .6;
+  if (wp.length >= 10) {
+    const mr = avg(wp.map(x => x.r));
+    const cov = avg(wp.map(x => (x.m.avgRating - pubMean) * (x.r - mr)));
+    const v = avg(wp.map(x => (x.m.avgRating - pubMean) ** 2));
+    if (v > 0) beta = Math.min(1.3, Math.max(0, cov / v));
+  }
+  const base = m => mean + beta * ((m.avgRating ?? pubMean) - pubMean);
+  const stats = Object.fromEntries(Object.keys(GROUPS).map(g => [g, new Map()]));
+  for (const x of rows) {
+    const res = x.r - base(x.m), fs = featsOf(x.m);
+    for (const g in GROUPS) for (const f of fs[g]) {
+      const st = stats[g].get(f) || stats[g].set(f, { s: 0, n: 0, sr: 0 }).get(f);
+      st.s += res; st.n++; st.sr += x.r;
+    }
+  }
+  return { mean, pubMean, beta, base, stats, lambda: 1, n: rows.length };
+}
+
+function predict(model, m) {
+  const b = model.base(m), fs = featsOf(m), contrib = [];
+  let adj = 0;
+  for (const g in GROUPS) {
+    const vals = fs[g].map(f => { const st = model.stats[g].get(f); return st ? { f, v: st.s / (st.n + SHRINK), st } : null; }).filter(Boolean);
+    if (!vals.length) continue;
+    adj += GROUPS[g].w * avg(vals.map(x => x.v));
+    for (const x of vals) contrib.push({ g, f: x.f, c: model.lambda * GROUPS[g].w * x.v / vals.length, st: x.st });
+  }
+  return { p: Math.min(5, Math.max(.5, b + model.lambda * adj)), base: b, contrib: contrib.sort((a, b) => b.c - a.c) };
+}
+
+// validation croisée en 5 blocs : choisit la force de personnalisation et mesure l'erreur réelle
+function fitModel() {
+  const rows = ratedRows();
+  if (rows.length < 5) return null;
+  const lambdas = [0, .5, 1, 1.5, 2, 2.5];
+  const err = Object.fromEntries(lambdas.map(l => [l, 0]));
+  let errMean = 0;
+  const K = Math.min(5, rows.length);
+  for (let k = 0; k < K; k++) {
+    const train = rows.filter((_, i) => i % K !== k), test = rows.filter((_, i) => i % K === k);
+    const mdl = trainModel(train);
+    for (const l of lambdas) { mdl.lambda = l; for (const x of test) err[l] += Math.abs(predict(mdl, x.m).p - x.r); }
+    for (const x of test) errMean += Math.abs(mdl.mean - x.r);
+  }
+  const best = lambdas.reduce((a, b) => err[b] < err[a] ? b : a);
+  const model = trainModel(rows);
+  model.lambda = best;
+  model.mae = err[best] / rows.length;
+  model.maePublic = err[0] / rows.length;
+  model.maeMean = errMean / rows.length;
+  return model;
+}
+
+const hiddenSet = () => new Set(JSON.parse(localStorage.getItem('lbx-hidden') || '[]'));
+const RS = { src: 'all', limit: 48, model: null, list: [] };
+
+function reco() {
+  const R = S.reco || { candidates: [] };
+  const st = S.recoStatus || {};
+  $('#recoBtn').textContent = R.builtAt ? '↻ Actualiser les propositions' : 'Trouver des films pour moi';
+  $('#recoBtn').disabled = !!st.running;
+  $('#recoState').textContent = R.builtAt ? `Dernière recherche le ${new Date(R.builtAt).toLocaleDateString('fr-FR')} · ${fmt(R.candidates.length)} films analysés` : '';
+
+  const model = RS.model = fitModel();
+  const ms = (a, b) => `<div class="mini"><div class="v">${b}</div><div class="l">${a}</div></div>`;
+  if (!model) {
+    $('#modelStats').innerHTML = `<div class="empty">Il faut au moins 5 films notés (et leurs fiches récupérées).</div>`;
+    $('#tasteProfile').innerHTML = ''; $('#recoGrid').innerHTML = ''; return;
+  }
+  const gain = model.maePublic - model.mae;
+  $('#modelStats').innerHTML = [
+    ms('films notés appris', fmt(model.n)),
+    ms('erreur moyenne de prédiction*', `± ${comma(model.mae, 2)} ★`),
+    ms('avec la seule note du public', `± ${comma(model.maePublic, 2)} ★`),
+    ms('gain de la personnalisation', gain > 0.005 ? `${Math.round(100 * gain / model.maePublic)} %` : 'faible'),
+    ms('tu suis l’avis du public à', `${Math.round(Math.min(1, model.beta) * 100)} %`),
+  ].join('') + `<p class="sub" style="flex-basis:100%;margin:0">* Mesurée honnêtement : chaque note est prédite sans que le modèle l’ait vue.${model.n < 150 ? ' Plus tu notes de films, plus la personnalisation devient précise.' : ''}</p>`;
+
+  // profil de goût
+  const feats = [];
+  for (const g in GROUPS) for (const [f, s] of model.stats[g]) if (s.n >= 3) feats.push({ g, f, v: s.s / (s.n + SHRINK), n: s.n, avg: s.sr / s.n });
+  const pos = feats.filter(x => x.v > 0.03).sort((a, b) => b.v - a.v).slice(0, 10);
+  const neg = feats.filter(x => x.v < -0.03).sort((a, b) => a.v - b.v).slice(0, 10);
+  const mx = Math.max(.1, ...feats.map(x => Math.abs(x.v)));
+  const tf = (x, col) => `<div class="tf" data-tip="${esc(GROUPS[x.g].label)} · ${x.n} films notés · ta moyenne ${comma(x.avg, 2)} ★"><span class="nm">${esc(x.f)}<small>${GROUPS[x.g].label}</small></span><span class="track"><span class="fill" style="width:${100 * Math.abs(x.v) / mx}%;background:${col}"></span></span><span class="v">${signed(x.v, 2)}</span></div>`;
+  $('#tasteProfile').innerHTML = feats.length
+    ? `<div><h4>Ce qui te plaît plus que prévu</h4>${pos.map(x => tf(x, SER(1))).join('') || '<span class="muted">Rien de marquant pour l’instant.</span>'}</div>
+       <div><h4>Ce qui te plaît moins que prévu</h4>${neg.map(x => tf(x, SER(8))).join('') || '<span class="muted">Rien de marquant pour l’instant.</span>'}</div>`
+    : '<div class="empty">Pas encore assez de films notés par trait.</div>';
+
+  // candidats notés par le modèle
+  const watchedSlugs = new Set(Object.values(S.lib.films).filter(f => f.watched).map(f => f.slug));
+  const hidden = hiddenSet();
+  RS.list = R.candidates
+    .map(c => ({ ...c, m: S.meta[c.slug] }))
+    .filter(c => c.m && c.m.avgRating && !watchedSlugs.has(c.slug) && !hidden.has(c.slug))
+    .map(c => ({ ...c, pr: predict(model, c.m), wl: c.sources.some(s => s.type === 'watchlist') }));
+
+  const gSel = $('#fGenre'), dSel = $('#fDecade'), gv = gSel.value, dv = dSel.value;
+  gSel.innerHTML = '<option value="">Tous les genres</option>' + countBy(RS.list, c => c.m.genres).map(([g, n]) => `<option value="${esc(g)}">${esc(g)} (${n})</option>`).join('');
+  dSel.innerHTML = '<option value="">Toutes les époques</option>' + countBy(RS.list.filter(c => c.m.year), c => Math.floor(c.m.year / 10) * 10).sort((a, b) => b[0] - a[0]).map(([d, n]) => `<option value="${d}">Années ${d} (${n})</option>`).join('');
+  gSel.value = gv; dSel.value = dv;
+  if (hidden.size) $('#recoState').innerHTML += ` · <a href="#" id="unhide">réafficher ${hidden.size} film${hidden.size > 1 ? 's' : ''} écarté${hidden.size > 1 ? 's' : ''}</a>`;
+  RS.limit = 48;
+  recoGrid();
+}
+
+function reasons(c) {
+  const out = [], m = c.m;
+  const sims = c.sources.filter(s => s.type === 'similar').sort((a, b) => b.rating - a.rating);
+  if (sims.length) out.push(`Proche de ${sims.slice(0, 2).map(s => `<b>${esc(s.name)}</b> (${stars(s.rating)})`).join(' et ')}${sims.length > 2 ? ` et ${sims.length - 2} autre${sims.length > 3 ? 's' : ''}` : ''}`);
+  const dir = c.sources.find(s => s.type === 'director');
+  if (dir) out.push(`De <b>${esc(dir.name)}</b>, que tu notes ${comma(dir.avg, 1)} ★ en moyenne (${dir.n} films)`);
+  for (const x of c.pr.contrib) {
+    if (out.length >= 3 || x.c < 0.04) break;
+    if (x.g === 'd' && dir) continue;
+    const txt = {
+      d: `Réalisé par <b>${esc(x.f)}</b>, que tu notes ${comma(x.st.sr / x.st.n, 1)} ★ en moyenne`,
+      g: `Tu apprécies le genre <b>${esc(x.f)}</b>`,
+      t: `Thème qui te réussit : <b>${esc(x.f)}</b>`,
+      a: `Avec <b>${esc(x.f)}</b>, que tu notes bien`,
+      c: `Le cinéma de ce pays te plaît : <b>${esc(x.f)}</b>`,
+      l: `Tu notes bien les films en <b>${esc(x.f)}</b>`,
+      e: `Tu aimes les films des <b>${esc(x.f)}</b>`,
+    }[x.g];
+    out.push(txt);
+  }
+  if (out.length < 3 && m.avgRating >= 4) out.push(`Très bien noté par le public (${comma(m.avgRating, 2)} ★)`);
+  const worst = c.pr.contrib.at(-1);
+  if (worst && worst.c < -0.08) {
+    const what = { d: 'les films de', a: 'les films avec', g: 'le genre', t: 'le thème', c: 'les films du pays :', l: 'les films en', e: 'les films des' }[worst.g];
+    out.push(`<span style="color:var(--series-8)">Bémol :</span> tu notes souvent moins bien ${what} <b>${esc(worst.f)}</b>`);
+  }
+  return out;
+}
+
+function recoGrid() {
+  const g = $('#fGenre').value, d = $('#fDecade').value, rt = +$('#fRuntime').value, sort = $('#fSort').value;
+  let L = RS.list.filter(c =>
+    (RS.src === 'all' || (RS.src === 'watchlist' ? c.wl : !c.wl)) &&
+    (!g || c.m.genres.includes(g)) &&
+    (!d || (c.m.year && Math.floor(c.m.year / 10) * 10 === +d)) &&
+    (!rt || (c.m.runtime && c.m.runtime <= rt)));
+  if (sort === 'gem') L = L.filter(c => (c.m.ratingCount || 0) < 30000);
+  const key = { pred: c => c.pr.p + c.m.avgRating / 100, gem: c => c.pr.p, public: c => c.m.avgRating, recent: c => (c.m.year || 0) * 10 + c.pr.p }[sort];
+  L.sort((a, b) => key(b) - key(a));
+  if (!S.reco?.builtAt) { $('#recoGrid').innerHTML = `<div class="empty" style="grid-column:1/-1;padding:40px">Clique sur « Trouver des films pour moi » : l’appli va explorer Letterboxd à partir de tes films préférés (1 à 3 minutes la première fois).</div>`; $('#recoMore').innerHTML = ''; return; }
+  $('#recoGrid').innerHTML = L.slice(0, RS.limit).map(c => {
+    const m = c.m;
+    return `<div class="rc">
+      <a href="https://letterboxd.com/film/${esc(c.slug)}/" target="_blank" rel="noopener">${poster(m)}</a>
+      <div style="min-width:0">
+        <div class="tt"><a href="https://letterboxd.com/film/${esc(c.slug)}/" target="_blank" rel="noopener">${esc(m.title)}</a><span>${m.year || ''}</span>${c.wl ? '<i class="wl">watchlist</i>' : ''}</div>
+        <div class="meta">${esc((m.directors || []).slice(0, 2).join(', '))}${m.runtime ? ` · ${m.runtime} min` : ''}${m.genres?.length ? ' · ' + esc(m.genres.slice(0, 2).join(', ')) : ''}</div>
+        <div class="scores"><span class="pred" data-tip="Note que tu mettrais probablement (± ${comma(RS.model.mae, 1)})">${comma(c.pr.p, 1)}<small>★ pour toi</small></span><span class="pub">public ${comma(m.avgRating, 2)} ★ · ${fmtK(m.ratingCount || 0)} notes</span></div>
+        <ul>${reasons(c).map(r => `<li>${r}</li>`).join('')}</ul>
+      </div>
+      <button class="hide" data-hide="${esc(c.slug)}" data-tip="Pas pour moi : ne plus proposer">✕</button>
+    </div>`;
+  }).join('') || '<div class="empty" style="grid-column:1/-1">Aucun film ne correspond à ces filtres.</div>';
+  $('#recoMore').innerHTML = L.length > RS.limit ? `<button class="btn ghost" id="moreBtn">Afficher plus (${fmt(L.length - RS.limit)} restants)</button>` : '';
+}
+
+let recoPoll = null;
+function pollReco() {
+  if (recoPoll) return;
+  $('#recoProg').hidden = false; $('#recoBtn').disabled = true;
+  recoPoll = setInterval(async () => {
+    const st = await api('status').catch(() => null);
+    if (!st) return;
+    const r = st.reco;
+    $('#recoFill').style.width = (r.total ? 100 * r.done / r.total : 5) + '%';
+    $('#recoText').textContent = r.phase ? `${r.phase} : ${r.done} / ${r.total}` : 'Préparation…';
+    if (!r.running) {
+      clearInterval(recoPoll); recoPoll = null; $('#recoProg').hidden = true;
+      if (r.error) toast(r.error, true, 7000);
+      await refresh();
+    }
+  }, 1000);
+}
+
+/* ===== Roue du Top 500 ===== */
+const W = { top: null, list: [], rot: 0, spinning: false, img: null, n: 500, audio: null, lastTick: 0, idx: -1 };
+const WHEEL_COLORS = ['#ff8000', '#00e054', '#40bcf4'];
+function gradColor(t, k = 1) {
+  const st = [[255, 128, 0], [0, 224, 84], [64, 188, 244], [255, 128, 0]]; // boucle pour raccorder début et fin
+  const x = t * (st.length - 1), j = Math.min(st.length - 2, Math.floor(x)), u = x - j;
+  const c = st[j].map((v, q) => Math.round((v + (st[j + 1][q] - v) * u) * k));
+  return `rgb(${c})`;
+}
+const rnd = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+const TAU = Math.PI * 2;
+
+async function wheel() {
+  if (W.spinning) return;
+  if (!W.top) {
+    try { W.top = await api('top500'); }
+    catch (e) { $('#wheelSub').textContent = e.message; return; }
+  }
+  buildWheel();
+  renderHistory();
+}
+
+function wheelLibrary() {
+  const seen = new Map(), last = {};
+  for (const e of S.lib.diary) if (e.rating) last[e.key] = e.rating;
+  for (const f of Object.values(S.lib.films)) if (f.watched && f.slug) seen.set(f.slug, f.rating ?? last[f.key] ?? null);
+  const wl = new Set(S.lib.watchlist.flatMap(w => [w.slug, w.key]).filter(Boolean));
+  return { seen, wl };
+}
+
+function buildWheel() {
+  const { seen } = wheelLibrary();
+  const unseen = $('#wheelUnseen').checked;
+  W.list = W.top.films.filter(f => f.rank <= W.n && !(unseen && seen.has(f.slug)));
+  const seenIn = W.top.films.filter(f => f.rank <= W.n && seen.has(f.slug)).length;
+  $('#wheelSub').textContent = `${fmt(W.list.length)} films dans la roue · tu en as vu ${seenIn} sur ${W.n}` + (W.list.length ? '' : ' : bravo, tu as tout vu !');
+  $('#spinBtn').disabled = $('#spinHub').disabled = !W.list.length;
+
+  // pré-rendu de la roue (une image qu'on fait ensuite tourner)
+  const cv = $('#wheel'), dpr = Math.max(1, devicePixelRatio || 1), S0 = 600 * dpr;
+  cv.width = cv.height = S0;
+  const img = document.createElement('canvas'); img.width = img.height = S0;
+  const g = img.getContext('2d'), c = S0 / 2, R = c - 8 * dpr, n = W.list.length || 1, a = TAU / n;
+  g.translate(c, c);
+  // anneau extérieur
+  g.beginPath(); g.arc(0, 0, R, 0, TAU); g.fillStyle = '#0b0e11'; g.fill();
+  const r1 = R - 26 * dpr;
+  W.list.forEach((f, i) => {
+    const s = -Math.PI / 2 + i * a;
+    g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, r1, s, s + a + (n > 150 ? 0.002 : 0)); g.closePath();
+    // peu de parts : couleurs alternées ; beaucoup : dégradé continu orange → vert → bleu selon le rang
+    g.fillStyle = n <= 150 ? WHEEL_COLORS[i % 3] : gradColor(i / (n - 1), i % 2 ? 0.88 : 1);
+    g.fill();
+    if (n <= 150) { g.strokeStyle = '#14181c'; g.lineWidth = 1.5 * dpr; g.stroke(); }
+  });
+  // titres sur les parts quand il y a de la place
+  if (n <= 150) {
+    g.fillStyle = '#0b0e11'; g.textBaseline = 'middle'; g.textAlign = 'right';
+    const fs = Math.max(7, Math.min(13, 900 / n)) * dpr;
+    g.font = `600 ${fs}px "Segoe UI", system-ui, sans-serif`;
+    W.list.forEach((f, i) => {
+      g.save(); g.rotate(-Math.PI / 2 + (i + .5) * a);
+      let t = f.name; const max = r1 * 0.62;
+      while (g.measureText(t).width > max && t.length > 3) t = t.slice(0, -2);
+      if (t !== f.name) t = t.trimEnd() + '…';
+      g.fillText(t, r1 - 8 * dpr, 0); g.restore();
+    });
+  }
+  // rangs sur l'anneau
+  const step = Math.max(1, Math.round(n / (n <= 100 ? 20 : 25)));
+  g.fillStyle = '#95a3b1'; g.font = `600 ${10 * dpr}px "Segoe UI", system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  W.list.forEach((f, i) => {
+    if (i % step) return;
+    const ang = -Math.PI / 2 + (i + .5) * a;
+    g.save(); g.rotate(ang); g.translate(R - 13 * dpr, 0); g.rotate(Math.PI / 2); g.fillText('#' + f.rank, 0, 0); g.restore();
+  });
+  // centre
+  g.beginPath(); g.arc(0, 0, R * 0.29, 0, TAU); g.fillStyle = '#14181c'; g.fill();
+  W.img = img;
+  drawWheel();
+}
+
+function drawWheel() {
+  const cv = $('#wheel'), ctx = cv.getContext('2d'), c = cv.width / 2;
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.save(); ctx.translate(c, c); ctx.rotate(W.rot); ctx.drawImage(W.img, -c, -c); ctx.restore();
+}
+
+const underPointer = () => { const n = W.list.length; return Math.floor((((-W.rot) % TAU + TAU) % TAU) / (TAU / n)) % n; };
+
+function tick() {
+  if (!$('#wheelSound').checked || !W.audio) return;
+  const now = performance.now(); if (now - W.lastTick < 28) return; W.lastTick = now;
+  const o = W.audio.createOscillator(), gn = W.audio.createGain();
+  o.type = 'square'; o.frequency.value = 1400 + rnd() * 300;
+  gn.gain.setValueAtTime(0.05, W.audio.currentTime); gn.gain.exponentialRampToValueAtTime(0.0001, W.audio.currentTime + 0.03);
+  o.connect(gn).connect(W.audio.destination); o.start(); o.stop(W.audio.currentTime + 0.035);
+}
+
+function setTicker(f, final) {
+  $('#ticker').innerHTML = `<span class="tk">#${f.rank}</span>${esc(f.name)} <span class="muted">${f.year || ''}</span>`;
+  $('#ticker').style.color = final ? 'var(--lb-green)' : '';
+}
+
+async function spin() {
+  if (W.spinning || !W.list.length) return;
+  W.spinning = true;
+  $('#spinBtn').disabled = $('#spinHub').disabled = true;
+  if ($('#wheelSound').checked && !W.audio) { try { W.audio = new AudioContext(); } catch { } }
+  const n = W.list.length, a = TAU / n;
+  const i = Math.floor(rnd() * n), film = W.list[i];
+  const info = api('film?slug=' + encodeURIComponent(film.slug)).catch(() => null); // on charge la fiche pendant que ça tourne
+  const target = (i + 0.15 + 0.7 * rnd()) * a;
+  const start = W.rot, turns = 6 + Math.floor(rnd() * 3);
+  let end = -target;
+  end += TAU * Math.ceil((start + turns * TAU - end) / TAU);
+  const dur = 5600 + rnd() * 1400, t0 = performance.now();
+  const ease = t => 1 - Math.pow(1 - t, 4);
+  await new Promise(done => {
+    const frame = now => {
+      const t = Math.min(1, (now - t0) / dur);
+      W.rot = start + (end - start) * ease(t);
+      drawWheel();
+      const k = underPointer();
+      if (k !== W.idx) { W.idx = k; setTicker(W.list[k]); tick(); }
+      t < 1 ? requestAnimationFrame(frame) : done();
+    };
+    requestAnimationFrame(frame);
+  });
+  W.rot %= TAU;
+  setTicker(film, true);
+  showWheelResult(film, await info);
+  const hist = JSON.parse(localStorage.getItem('lbx-wheel-hist') || '[]').filter(h => h.slug !== film.slug);
+  hist.unshift({ slug: film.slug, rank: film.rank, name: film.name, year: film.year });
+  localStorage.setItem('lbx-wheel-hist', JSON.stringify(hist.slice(0, 8)));
+  renderHistory();
+  W.spinning = false;
+  $('#spinBtn').disabled = $('#spinHub').disabled = false;
+}
+
+function shortDesc(s) {
+  if (!s) return 'Pas de résumé disponible pour ce film.';
+  // coupe seulement entre deux phrases (ponctuation + espace + majuscule) : « U.S. prisons » reste entier
+  const sents = s.split(/(?<=[.!?]["”’)]?)\s+(?=[A-Z0-9"“‘(À-Ý])/);
+  let out = '';
+  for (const x of sents) { if (out && (out + ' ' + x).length > 260) break; out += (out ? ' ' : '') + x; }
+  if (out.length > 320) out = out.slice(0, 300).replace(/\s\S*$/, '') + '…';
+  return out.trim();
+}
+
+function showWheelResult(f, m) {
+  const { seen, wl } = wheelLibrary();
+  const chips = [];
+  if (seen.has(f.slug)) chips.push(`<span class="chip seen">✓ Déjà vu${seen.get(f.slug) ? ' · ' + stars(seen.get(f.slug)) : ''}</span>`);
+  if (wl.has(f.slug) || wl.has(`${f.name.toLowerCase()}|${f.year || ''}`)) chips.push('<span class="chip wl">Dans ta watchlist</span>');
+  if (m?.avgRating) chips.push(`<span class="chip">Public ${comma(m.avgRating, 2)} ★</span>`);
+  if (m && !seen.has(f.slug)) {
+    RS.model ||= fitModel();
+    if (RS.model) chips.push(`<span class="chip" style="color:var(--lb-green)" data-tip="Prédiction d'après tes notes (onglet Pour toi)">Pour toi ≈ ${comma(predict(RS.model, m).p, 1)} ★</span>`);
+  }
+  const el = $('#wheelResult');
+  el.hidden = false;
+  el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+  el.innerHTML = `
+    <a href="https://letterboxd.com/film/${esc(f.slug)}/" target="_blank" rel="noopener">${poster(m)}</a>
+    <div style="min-width:0">
+      <div class="rank">N° ${f.rank} du Top 500</div>
+      <h2>${esc(m?.title || f.name)}<span>${f.year || ''}</span></h2>
+      <div class="meta">${m ? [m.directors?.length ? 'de ' + esc(m.directors.join(', ')) : '', m.runtime ? m.runtime + ' min' : '', esc((m.genres || []).slice(0, 3).join(', ')), esc((m.countries || [])[0] || '')].filter(Boolean).join(' · ') : 'Fiche indisponible pour le moment.'}</div>
+      <p class="desc">${esc(shortDesc(m?.description))}</p>
+      <div class="chips">${chips.join('')}</div>
+      <div class="row"><a class="btn" href="https://letterboxd.com/film/${esc(f.slug)}/" target="_blank" rel="noopener">Voir sur Letterboxd</a><button class="btn ghost" data-respin>🎲 Relancer</button></div>
+    </div>`;
+}
+
+function renderHistory() {
+  const hist = JSON.parse(localStorage.getItem('lbx-wheel-hist') || '[]');
+  $('#wheelHistCard').hidden = !hist.length;
+  $('#wheelHist').innerHTML = hist.map(h => `<button data-hist="${esc(h.slug)}"><span class="r">#${h.rank}</span><span>${esc(h.name)}</span><span class="y">${h.year || ''}</span></button>`).join('');
+}
+
+/* ===== Quiz ===== */
+const Q = { mode: 'poster', pool: '100', all: [], order: [], cursor: 0, qs: [], i: 0, score: 0, streak: 0, results: [], t0: 0, raf: 0, answered: true, hint: false, cur: null, DUR: 20000, N: 10 };
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const quizKey = () => `${Q.mode}-${Q.pool}`;
+const quizBests = () => JSON.parse(localStorage.getItem('lbx-quiz-best') || '{}');
+
+function quiz() {
+  const b = quizBests()[quizKey()];
+  $('#quizBest').textContent = b != null ? `Ton record dans ce mode : ${b} points sur ${Q.N * 100}.` : 'Pas encore de record dans ce mode.';
+}
+
+async function quizPool() {
+  if (Q.pool === 'mine') {
+    return Object.values(S.lib.films).filter(f => f.watched && f.slug).map(f => ({ slug: f.slug, name: f.name, year: f.year }));
+  }
+  if (!W.top) W.top = await api('top500');
+  return W.top.films.filter(f => f.rank <= +Q.pool);
+}
+
+function quizChoices(f) {
+  const others = shuffle(Q.all.filter(x => x.slug !== f.slug && x.name !== f.name));
+  const near = others.filter(x => f.year && x.year && Math.abs(x.year - f.year) <= 8); // même époque : plus dur
+  const pick = [];
+  for (const x of [...near, ...others]) { if (pick.length === 3) break; if (!pick.some(p => p.name === x.name)) pick.push(x); }
+  return shuffle([f, ...pick]);
+}
+
+// tire le prochain film exploitable (fiche avec affiche ou résumé) et précharge l'affiche
+async function makeQ(k) {
+  const kind = Q.mode === 'mix' ? (rnd() < .5 ? 'poster' : 'desc') : Q.mode;
+  for (let tries = 0; tries < 6; tries++) {
+    const film = Q.order[Q.cursor++];
+    if (!film) return null;
+    const m = await api('film?slug=' + encodeURIComponent(film.slug)).catch(() => null);
+    if (!m || !m.poster || (kind === 'desc' && !(m.description?.length > 40))) continue;
+    await new Promise(ok => { const im = new Image(); im.onload = im.onerror = ok; im.src = m.poster; setTimeout(ok, 6000); });
+    return { k, kind, film, m, choices: quizChoices(film) };
+  }
+  return null;
+}
+const ensureQ = k => { if (k < Q.N && !Q.qs[k]) Q.qs[k] = makeQ(k); };
+
+const STOP = new Set(['the', 'and', 'for', 'with', 'from', 'les', 'des', 'une', 'aux', 'del', 'der', 'die', 'das', 'und', 'von', 'los', 'las']);
+function maskTitle(text, q) {
+  const words = new Set([q.m.title, q.film.name].filter(Boolean).join(' ').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 3 && !STOP.has(w)));
+  return text.split(/([\p{L}\p{N}]+)/u).map(t => words.has(t.toLowerCase()) ? `<span class="mask">${esc(t)}</span>` : esc(t)).join('');
+}
+
+async function startQuiz() {
+  const btn = $('#quizStart'); btn.disabled = true; btn.textContent = 'Préparation…';
+  try {
+    Q.all = await quizPool();
+    if (Q.all.length < 8) throw new Error('Pas assez de films pour un quiz (il en faut au moins 8).');
+    Object.assign(Q, { order: shuffle([...Q.all]), cursor: 0, qs: [], i: 0, score: 0, streak: 0, results: [] });
+    ensureQ(0); ensureQ(1);
+    $('#quizSetup').hidden = true; $('#quizEnd').hidden = true; $('#quizGame').hidden = false;
+    await showQ();
+  } catch (e) { toast(e.message, true); }
+  btn.disabled = false; btn.textContent = 'Commencer';
+}
+
+function quizScoreLine() {
+  $('#qScore').innerHTML = `${Q.score} pts${Q.streak >= 2 ? `<span class="streak">🔥 ${Q.streak} d'affilée</span>` : ''}`;
+}
+
+async function showQ() {
+  cancelAnimationFrame(Q.raf);
+  $('#qNum').textContent = `Question ${Q.i + 1} / ${Q.N}`;
+  $('#qClue').innerHTML = '<div class="muted">Chargement du film…</div>';
+  $('#qChoices').innerHTML = ''; $('#qNext').hidden = true; $('#qHint').hidden = true; $('#qHintText').textContent = '';
+  $('#qTime').style.transform = 'scaleX(1)'; $('#qTime').style.background = '';
+  quizScoreLine();
+  ensureQ(Q.i);
+  const q = await Q.qs[Q.i];
+  ensureQ(Q.i + 1); ensureQ(Q.i + 2);
+  if (!q) return endQuiz();
+  Q.cur = q; Q.answered = false; Q.hint = false;
+  $('#qClue').innerHTML = q.kind === 'poster'
+    ? `<div class="qposter"><img id="qImg" src="${esc(q.m.poster)}" alt="" style="filter:blur(28px)"></div>`
+    : `<p class="qdesc">${maskTitle(shortDesc(q.m.description), q)}</p>`;
+  $('#qChoices').innerHTML = q.choices.map((c, i) => `<button data-a="${i}"><kbd>${i + 1}</kbd><span>${esc(c.name)}</span><span class="y">${c.year || ''}</span></button>`).join('');
+  $('#qHint').hidden = false; $('#qHint').disabled = !q.m.directors?.length;
+  Q.t0 = performance.now();
+  const img = $('#qImg'), bar = $('#qTime');
+  const frame = now => {
+    if (Q.answered) return;
+    const t = Math.min(1, (now - Q.t0) / Q.DUR);
+    bar.style.transform = `scaleX(${1 - t})`;
+    bar.style.background = t > .75 ? 'var(--lb-orange)' : '';
+    if (img) img.style.filter = `blur(${(28 * Math.pow(1 - t, 1.6)).toFixed(1)}px)`; // l'affiche se précise avec le temps
+    if (t >= 1) return answer(-1);
+    Q.raf = requestAnimationFrame(frame);
+  };
+  Q.raf = requestAnimationFrame(frame);
+}
+
+function answer(idx) {
+  if (Q.answered || !Q.cur) return;
+  Q.answered = true; cancelAnimationFrame(Q.raf);
+  const q = Q.cur, t = Math.min(1, (performance.now() - Q.t0) / Q.DUR);
+  const ok = idx >= 0 && q.choices[idx].slug === q.film.slug;
+  const pts = ok ? Math.round((100 - 70 * t) * (Q.hint ? .5 : 1)) : 0;
+  Q.score += pts; Q.streak = ok ? Q.streak + 1 : 0;
+  Q.results.push({ film: q.film, m: q.m, ok, pts });
+  $$('#qChoices button').forEach((b, i) => {
+    b.disabled = true;
+    const good = q.choices[i].slug === q.film.slug;
+    b.classList.add(good ? 'ok' : i === idx ? 'ko' : 'dim');
+  });
+  const m = q.m, meta = [m.directors?.length ? 'de ' + m.directors.join(', ') : '', m.runtime ? m.runtime + ' min' : '', (m.genres || []).slice(0, 3).join(', ')].filter(Boolean).join(' · ');
+  $('#qClue').innerHTML = `<div class="qreveal">${poster(m)}<div style="min-width:0">
+    <div class="verdict ${ok ? 'ok' : 'ko'}">${ok ? `Bravo ! +${pts} points` : idx < 0 ? 'Temps écoulé !' : 'Raté !'}</div>
+    <h2>${esc(m.title || q.film.name)}<span>${m.year || q.film.year || ''}</span></h2>
+    <div class="muted">${esc(meta)}</div>
+    ${q.kind === 'poster' ? `<p>${esc(shortDesc(m.description))}</p>` : ''}
+    <a href="https://letterboxd.com/film/${esc(q.film.slug)}/" target="_blank" rel="noopener">Voir sur Letterboxd ↗</a></div></div>`;
+  $('#qHint').hidden = true; $('#qHintText').textContent = '';
+  $('#qNext').hidden = false; $('#qNext').textContent = Q.i >= Q.N - 1 ? 'Voir mon score →' : 'Question suivante →';
+  quizScoreLine();
+}
+
+function nextQ() {
+  if (!Q.answered) return;
+  if (++Q.i >= Q.N) return endQuiz();
+  showQ();
+}
+
+function endQuiz() {
+  cancelAnimationFrame(Q.raf); Q.answered = true; Q.cur = null;
+  const n = Q.results.length, good = Q.results.filter(r => r.ok).length, max = n * 100;
+  const bests = quizBests(), key = quizKey(), prev = bests[key];
+  const record = n === Q.N && (prev == null || Q.score > prev);
+  if (record) { bests[key] = Q.score; localStorage.setItem('lbx-quiz-best', JSON.stringify(bests)); }
+  const ratio = n ? good / n : 0;
+  const verdict = ratio === 1 ? 'Sans faute. Cinéphile confirmé·e.' : ratio >= .8 ? 'Très fort, tu connais tes classiques.' : ratio >= .5 ? 'Pas mal du tout !' : ratio >= .3 ? 'Il reste quelques classiques à découvrir…' : 'La roue du Top 500 a du boulot pour toi !';
+  $('#quizGame').hidden = true;
+  const el = $('#quizEnd'); el.hidden = false;
+  el.innerHTML = `<div class="card qend">
+    <h3>Partie terminée</h3>
+    <div class="big">${Q.score}<small> / ${max}</small></div>
+    <p>${good} bonne${good > 1 ? 's' : ''} réponse${good > 1 ? 's' : ''} sur ${n} · ${verdict}</p>
+    ${record ? `<p class="rec">🏆 Nouveau record${prev != null ? ` (ancien : ${prev})` : ''} !</p>` : prev != null ? `<p class="muted">Ton record dans ce mode : ${Math.max(prev, Q.score)} points</p>` : ''}
+    <div class="qlist">${Q.results.map(r => `<a class="${r.ok ? 'ok' : 'ko'}" href="https://letterboxd.com/film/${esc(r.film.slug)}/" target="_blank" rel="noopener">${poster(r.m)}<b>${r.ok ? '✓ +' + r.pts : '✗'}</b> ${esc(r.m?.title || r.film.name)}</a>`).join('')}</div>
+    <div class="row" style="justify-content:center"><button class="btn" data-q="again">Rejouer</button><button class="btn ghost" data-q="setup">Changer de mode</button></div>
+  </div>`;
+}
+
+/* ===== Mon année ===== */
+const WR = { year: null, imgs: new Map(), token: null };
+
+function wrapped() {
+  const years = [...new Set(S.lib.diary.map(e => e.watchedDate.slice(0, 4)))].sort().reverse();
+  const sel = $('#wrapYear');
+  sel.innerHTML = years.map(y => `<option>${y}</option>`).join('');
+  WR.year = years.includes(WR.year) ? WR.year : years.includes(S.year) ? S.year : years[0];
+  sel.value = WR.year || '';
+  $('#wrapDl').disabled = $('#wrapCopy').disabled = !years.length;
+  drawWrapped();
+}
+
+function wrapStats(y) {
+  const L = S.lib, entries = L.diary.filter(e => e.watchedDate.startsWith(y)), byKey = new Map();
+  for (const e of entries) {
+    const f = L.films[e.key]; if (!f) continue;
+    const o = byKey.get(e.key) || { f, m: f.slug ? S.meta[f.slug] : null, n: 0, r: null, liked: !!f.liked };
+    o.n++; if (e.rating) o.r = e.rating; if (e.liked) o.liked = true;
+    byKey.set(e.key, o);
+  }
+  const films = [...byKey.values()];
+  films.forEach(o => { o.r ??= o.f.rating ?? null; });
+  const rated = films.filter(o => o.r);
+  const ranked = [...rated].sort((a, b) => b.r - a.r || b.liked - a.liked || b.n - a.n || (b.m?.avgRating || 0) - (a.m?.avgRating || 0));
+  const months = Array(12).fill(0); entries.forEach(e => months[+e.watchedDate.slice(5, 7) - 1]++);
+  let dir = countBy(films, o => o.m?.directors || [])[0];
+  if (dir && dir[1] < 2 && ranked[0]?.m?.directors?.length) dir = [ranked[0].m.directors[0], 1];
+  const gen = countBy(films, o => o.m?.genres || [])[0];
+  const take = films.filter(o => o.r && o.m?.avgRating).map(o => ({ o, d: o.r - o.m.avgRating })).sort((a, b) => Math.abs(b.d) - Math.abs(a.d))[0];
+  return {
+    entries, films, rated, ranked, months, dir, gen, take,
+    withMeta: films.filter(o => o.m).length,
+    mins: entries.reduce((s, e) => s + (byKey.get(e.key)?.m?.runtime || 0), 0),
+    days: new Set(entries.map(e => e.watchedDate)).size,
+    avg: rated.length ? avg(rated.map(o => o.r)) : null,
+  };
+}
+
+function loadImg(url) {
+  if (!url) return Promise.resolve(null);
+  if (!WR.imgs.has(url)) WR.imgs.set(url, new Promise(ok => {
+    const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null);
+    im.src = '/api/img?u=' + encodeURIComponent(url); // même origine : l'image reste exportable
+  }));
+  return WR.imgs.get(url);
+}
+
+async function drawWrapped() {
+  const y = WR.year, cv = $('#wrapCv'), g = cv.getContext('2d'), token = WR.token = {};
+  const st = y ? wrapStats(y) : null;
+  const top = st?.ranked[0], rest = st?.ranked.slice(1, 6) || [];
+  const imgs = await Promise.all([top, ...rest].map(o => loadImg(o?.m?.poster)));
+  if (WR.token !== token) return; // un autre dessin a été demandé entre-temps
+  const FW = 1080, FH = 1350, P = 60, FF = '"Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif';
+  const C = { bg: '#14181c', tile: '#20262d', text: '#e8ecef', sub: '#95a3b1', ter: '#6b7886', o: '#ff8000', g: '#00e054', b: '#40bcf4' };
+  const font = (w, s) => g.font = `${w} ${s}px ${FF}`;
+  const txt = (s, x, yy, color, align = 'left') => { g.fillStyle = color; g.textAlign = align; g.fillText(s, x, yy); };
+  const fit = (s, w) => { s = String(s); if (g.measureText(s).width <= w) return s; while (s.length > 1 && g.measureText(s + '…').width > w) s = s.slice(0, -1); return s.trimEnd() + '…'; };
+  const label = (s, x, yy, color = C.o) => { font(700, 20); g.letterSpacing = '3px'; txt(s, x, yy, color); g.letterSpacing = '0px'; };
+  const cover = (im, x, yy, w, h, r) => {
+    g.save(); g.beginPath(); g.roundRect(x, yy, w, h, r); g.clip();
+    g.fillStyle = C.tile; g.fillRect(x, yy, w, h);
+    if (im) { const s = Math.max(w / im.width, h / im.height); g.drawImage(im, x + (w - im.width * s) / 2, yy + (h - im.height * s) / 2, im.width * s, im.height * s); }
+    g.restore();
+  };
+  g.textBaseline = 'alphabetic';
+  // fond + halos aux couleurs Letterboxd
+  g.fillStyle = C.bg; g.fillRect(0, 0, FW, FH);
+  for (const [x, yy, c] of [[120, 60, '255,128,0'], [980, 220, '64,188,244'], [540, 1420, '0,224,84']]) {
+    const gr = g.createRadialGradient(x, yy, 0, x, yy, 560); gr.addColorStop(0, `rgba(${c},.16)`); gr.addColorStop(1, `rgba(${c},0)`);
+    g.fillStyle = gr; g.fillRect(0, 0, FW, FH);
+  }
+  // en-tête
+  [C.o, C.g, C.b].forEach((c, i) => { g.beginPath(); g.arc(P + 12 + i * 22, 74, 12, 0, TAU); g.fillStyle = c; g.globalAlpha = i ? .92 : 1; g.fill(); g.globalAlpha = 1; });
+  label('LETTERBOXD STATS', P + 82, 81, C.sub);
+  font(800, 88); txt(`Mon année ${y || ''}`, P, 186, C.text);
+  font(500, 30); txt(`en films${S.lib.username ? ' · @' + S.lib.username : ''}`, P, 230, C.sub);
+  if (!st || !st.entries.length) { font(500, 32); txt('Aucune entrée de journal pour cette année.', P, 400, C.sub); return; }
+
+  // chiffres clés
+  const kp = [[fmt(st.films.length), 'films vus', C.o], [fmt(Math.round(st.mins / 60)), 'heures de film', C.g], [st.avg ? comma(st.avg, 2) + ' ★' : '–', 'note moyenne', C.b], [fmt(st.days), 'jours de ciné', '#9887ef']];
+  const kw = (FW - 2 * P - 3 * 20) / 4;
+  kp.forEach(([v, l, c], i) => {
+    const x = P + i * (kw + 20);
+    g.fillStyle = C.tile; g.beginPath(); g.roundRect(x, 270, kw, 122, 18); g.fill();
+    g.fillStyle = c; g.beginPath(); g.roundRect(x + 24, 288, 34, 6, 3); g.fill();
+    font(700, 48); txt(fit(v, kw - 48), x + 24, 348, C.text);
+    font(500, 22); txt(l, x + 24, 377, C.sub);
+  });
+
+  // film de l'année
+  label("MON FILM DE L'ANNÉE", P, 448);
+  g.save(); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 30; g.shadowOffsetY = 12; g.fillStyle = C.tile; g.beginPath(); g.roundRect(P, 470, 220, 330, 14); g.fill(); g.restore();
+  cover(imgs[0], P, 470, 220, 330, 14);
+  const X = P + 220 + 44, TW = FW - P - X;
+  if (top) {
+    font(800, 50);
+    const words = String(top.m?.title || top.f.name).split(' '), lines = [];
+    for (const w of words) { const cand = lines.length ? lines.at(-1) + ' ' + w : w; if (lines.length && g.measureText(cand).width <= TW) lines[lines.length - 1] = cand; else lines.push(w); }
+    if (lines.length > 2) { lines[1] = lines.slice(1).join(' '); lines.length = 2; }
+    lines.forEach((l, i) => txt(fit(l, TW), X, 516 + i * 56, C.text));
+    let yy = 516 + (lines.length - 1) * 56 + 42;
+    font(500, 25); txt(fit([top.m?.year || top.f.year, top.m?.directors?.length ? 'de ' + top.m.directors.join(', ') : ''].filter(Boolean).join(' · '), TW), X, yy, C.sub);
+    yy += 50; font(700, 40); txt(stars(top.r), X, yy, C.g);
+    let sx = X + g.measureText(stars(top.r)).width + 16;
+    if (top.liked) { txt('♥', sx, yy, C.o); sx += g.measureText('♥').width + 18; }
+    if (top.m?.avgRating) { font(500, 22); txt(`public : ${comma(top.m.avgRating, 2)} ★`, sx, yy - 4, C.sub); }
+  }
+  // films par mois
+  label('FILMS PAR MOIS', X, 706, C.sub);
+  const mx = Math.max(...st.months, 1), bw = (TW - 11 * 10) / 12, by = 778, bh = 46, mi = st.months.indexOf(mx);
+  st.months.forEach((n, i) => {
+    const x = X + i * (bw + 10), h = n ? Math.max(6, bh * n / mx) : 3;
+    g.fillStyle = n ? (i === mi ? C.g : C.b) : '#2a323b'; g.beginPath(); g.roundRect(x, by - h, bw, h, n ? [6, 6, 0, 0] : 2); g.fill();
+    font(600, 18); txt('JFMAMJJASOND'[i], x + bw / 2, by + 22, C.ter, 'center');
+    if (i === mi) { font(700, 18); txt(String(n), x + bw / 2, by - h - 6, C.text, 'center'); }
+  });
+
+  // le reste du top
+  if (rest.length) {
+    label('AUSSI DANS MON TOP', P, 868);
+    const pw = 160, gap = (FW - 2 * P - 5 * pw) / 4;
+    rest.forEach((o, i) => {
+      const x = P + i * (pw + gap);
+      cover(imgs[i + 1], x, 890, pw, 240, 10);
+      if (!imgs[i + 1]) { font(600, 20); txt(fit(o.m?.title || o.f.name, pw - 20), x + pw / 2, 1015, C.sub, 'center'); }
+      font(700, 24); txt(stars(o.r), x, 1164, C.g);
+    });
+  }
+
+  // faits marquants
+  const facts = [];
+  if (st.dir) facts.push(['RÉALISATION', st.dir[0], st.dir[1] > 1 ? `${st.dir[1]} films vus` : 'derrière ton film préféré']);
+  if (st.gen) facts.push(['GENRE N°1', st.gen[0], `${Math.round(100 * st.gen[1] / Math.max(1, st.withMeta))} % de tes films`]);
+  if (st.take && Math.abs(st.take.d) >= .5) facts.push([st.take.d > 0 ? 'TU AS ADORÉ, PAS EUX' : 'EUX OUI, TOI NON', st.take.o.m?.title || st.take.o.f.name, `${signed(st.take.d)} ★ par rapport au public`]);
+  const fw = (FW - 2 * P - 2 * 20) / 3;
+    facts.slice(0, 3).forEach(([l, v, s], i) => {
+    const x = P + i * (fw + 20), yy = rest.length ? 1222 : 880;
+    font(700, 16); g.letterSpacing = '2px'; txt(l, x, yy, C.sub); g.letterSpacing = '0px';
+    font(700, 26); txt(fit(v, fw - 6), x, yy + 32, C.text);
+    font(500, 18); txt(fit(s, fw - 6), x, yy + 58, C.ter);
+  });
+  font(500, 17); txt(S.lib.username ? `letterboxd.com/${S.lib.username}` : '', P, FH - 30, C.ter); txt('Fait avec Letterboxd Stats', FW - P, FH - 30, C.ter, 'right');
+}
+
+function showTab(t, initial) {
+  S.tab = t;
+  $$('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === t));
+  $$('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== t);
+  history.replaceState(null, '', '#' + t);
+  if (!initial && S.lib) renderTab(t);
+}
+
+/* ---------- Événements ---------- */
+async function uploadZip(file) {
+  if (!file) return;
+  if (!/\.zip$/i.test(file.name)) return toast('Choisis le fichier .zip exporté depuis Letterboxd.', true);
+  toast('Import en cours…');
+  try {
+    const r = await api('import', { method: 'POST', body: await file.arrayBuffer(), headers: { 'Content-Type': 'application/zip' } });
+    toast(`Importé : ${fmt(r.films)} films, ${fmt(r.diary)} entrées de journal, ${fmt(r.watchlist)} en watchlist. Récupération des détails des films…`, false, 7000);
+    await refresh(); startPolling();
+    if (S.lib.username) syncRSS(true);
+  } catch (e) { toast(e.message, true, 8000); }
+}
+
+async function syncRSS(silent) {
+  const btn = $('#syncBtn'); btn.disabled = true;
+  try {
+    const r = await api('rss', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: S.lib?.username || $('#userInput').value }) });
+    if (!silent || r.added) toast(r.added ? `${r.added} nouvelle${r.added > 1 ? 's' : ''} entrée${r.added > 1 ? 's' : ''} récupérée${r.added > 1 ? 's' : ''}.` : 'Tout est à jour.');
+    await refresh(); startPolling();
+  } catch (e) { if (!silent) toast(e.message, true, 7000); }
+  btn.disabled = false;
+}
+
+function wire() {
+  const drop = $('#drop'), input = $('#zipInput');
+  input.onchange = () => uploadZip(input.files[0]);
+  ['dragenter', 'dragover'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); if (ev === 'drop' || e.target === drop) drop.classList.remove('over'); }));
+  document.addEventListener('drop', e => uploadZip(e.dataTransfer.files[0]));
+
+  $('#rssForm').onsubmit = async e => {
+    e.preventDefault();
+    if (!$('#userInput').value.trim()) return toast('Entre ton pseudo Letterboxd.', true);
+    S.lib = S.lib || {}; S.lib.username = null;
+    await syncRSS(false);
+  };
+  $('#syncBtn').onclick = () => syncRSS(false);
+  $('#yearSel').onchange = e => { S.year = e.target.value; renderAll(); };
+  $('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); };
+  const fromHash = location.hash.slice(1);
+  if ($(`#tabs [data-tab="${fromHash}"]`)) showTab(fromHash, true);
+  $('#recoBtn').onclick = async () => {
+    if (S.status?.running) return toast('Attends la fin de la récupération des fiches film : le modèle a besoin de toutes tes notes.', true);
+    $('#recoBtn').disabled = true;
+    try { await api('reco', { method: 'POST' }); pollReco(); }
+    catch (e) {
+      $('#recoBtn').disabled = false;
+      toast(e.message === 'inconnu' ? 'Le serveur de l’appli est une ancienne version : ferme la fenêtre et relance le raccourci.' : e.message, true, 8000);
+    }
+  };
+  $('#recoSrc').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    RS.src = b.dataset.v; RS.limit = 48;
+    $$('#recoSrc button').forEach(x => x.classList.toggle('on', x === b));
+    recoGrid();
+  };
+  ['#fGenre', '#fDecade', '#fRuntime', '#fSort'].forEach(id => $(id).onchange = () => { RS.limit = 48; recoGrid(); });
+  $('[data-panel="reco"]').addEventListener('click', e => {
+    const h = e.target.closest('[data-hide]');
+    if (h) {
+      const set = hiddenSet(); set.add(h.dataset.hide);
+      localStorage.setItem('lbx-hidden', JSON.stringify([...set]));
+      RS.list = RS.list.filter(c => c.slug !== h.dataset.hide); $('#tip').hidden = true; recoGrid();
+    }
+    if (e.target.id === 'moreBtn') { RS.limit += 48; recoGrid(); }
+    if (e.target.id === 'unhide') { e.preventDefault(); localStorage.removeItem('lbx-hidden'); S.rendered.reco = false; renderTab('reco'); }
+  });
+  $('#spinBtn').onclick = $('#spinHub').onclick = () => spin();
+  $('#wheelRange').onclick = e => {
+    const b = e.target.closest('button'); if (!b || W.spinning) return;
+    W.n = +b.dataset.v; $$('#wheelRange button').forEach(x => x.classList.toggle('on', x === b));
+    if (W.top) buildWheel();
+  };
+  $('#wheelUnseen').onchange = () => { if (W.top && !W.spinning) buildWheel(); };
+  $('[data-panel="wheel"]').addEventListener('click', async e => {
+    if (e.target.closest('[data-respin]')) return spin();
+    const h = e.target.closest('[data-hist]');
+    if (h && !W.spinning) {
+      const f = W.top.films.find(x => x.slug === h.dataset.hist);
+      if (f) { setTicker(f, true); showWheelResult(f, await api('film?slug=' + encodeURIComponent(f.slug)).catch(() => null)); }
+    }
+  });
+  // quiz
+  const segPick = (sel, fn) => $(sel).onclick = e => { const b = e.target.closest('button'); if (!b) return; $$(sel + ' button').forEach(x => x.classList.toggle('on', x === b)); fn(b.dataset.v); };
+  segPick('#quizMode', v => { Q.mode = v; quiz(); });
+  segPick('#quizPool', v => { Q.pool = v; quiz(); });
+  $('#quizStart').onclick = startQuiz;
+  $('#qChoices').onclick = e => { const b = e.target.closest('[data-a]'); if (b) answer(+b.dataset.a); };
+  $('#qNext').onclick = nextQ;
+  $('#qHint').onclick = () => { if (Q.answered || !Q.cur) return; Q.hint = true; $('#qHint').disabled = true; $('#qHintText').textContent = 'Réalisé par ' + Q.cur.m.directors.join(', '); };
+  $('#quizEnd').onclick = e => {
+    const a = e.target.closest('[data-q]')?.dataset.q;
+    if (a === 'again') startQuiz();
+    if (a === 'setup') { $('#quizEnd').hidden = true; $('#quizSetup').hidden = false; quiz(); }
+  };
+  document.addEventListener('keydown', e => {
+    if (S.tab !== 'quiz' || $('#quizGame').hidden || e.target.matches?.('input, select, textarea')) return;
+    if (/^[1-4]$/.test(e.key) && !Q.answered) answer(+e.key - 1);
+    else if (e.key === 'Enter' && Q.answered) { e.preventDefault(); nextQ(); }
+  });
+  // mon année
+  $('#wrapYear').onchange = e => { WR.year = e.target.value; drawWrapped(); };
+  const wrapBlob = () => new Promise(ok => $('#wrapCv').toBlob(ok, 'image/png'));
+  $('#wrapDl').onclick = async () => {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(await wrapBlob());
+    a.download = `mon-annee-${WR.year}-letterboxd.png`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    toast('Image enregistrée dans ton dossier Téléchargements.');
+  };
+  $('#wrapCopy').onclick = async () => {
+    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': wrapBlob() })]); toast('Image copiée : colle-la où tu veux avec Ctrl+V.'); }
+    catch (err) { toast('Copie impossible : ' + err.message, true); }
+  };
+  let t; $('#diarySearch').oninput = () => { clearTimeout(t); t = setTimeout(() => diary(dataset()), 150); };
+
+  $('#menuBtn').onclick = e => { e.stopPropagation(); $('#menu').hidden = !$('#menu').hidden; };
+  document.addEventListener('click', () => $('#menu').hidden = true);
+  $('#menu').onclick = async e => {
+    const act = e.target.dataset.act;
+    if (act === 'import') input.click();
+    if (act === 'retry') { await api('enrich?retry=1', { method: 'POST' }); startPolling(); toast('Enrichissement relancé.'); }
+    if (act === 'reset' && confirm('Effacer ton journal importé de cette appli ? (Ton compte Letterboxd n’est pas touché.)')) {
+      try { await api('reset', { method: 'POST' }); S.year = 'all'; await refresh(); } catch (err) { toast(err.message, true); }
+    }
+  };
+
+  // infobulles du calendrier et des affiches
+  const tip = $('#tip');
+  document.addEventListener('mouseover', e => { const el = e.target.closest('[data-tip]'); if (!el) return tip.hidden = true; tip.textContent = el.dataset.tip; tip.hidden = false; });
+  document.addEventListener('mousemove', e => { if (!tip.hidden) { tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + 'px'; tip.style.top = (e.clientY + 16) + 'px'; } });
+
+  setInterval(() => fetch('/api/ping').catch(() => { }), 15000); // garde l'appli en vie tant que la fenêtre est ouverte
+}
+
+chartDefaults();
+wire();
+refresh().then(() => {
+  if (S.lib?.username) syncRSS(true);
+  if (location.search.includes('autospin')) setTimeout(spin, 800); // lancement auto (tests)
+}).catch(e => toast(e.message, true));
