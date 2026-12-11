@@ -1,23 +1,307 @@
-# Letterboxd Stats
+<p align="center">
+  <img src="public/icon.svg" width="72" alt="">
+</p>
 
-Application locale pour analyser ton journal Letterboxd avec des graphiques.
+<h1 align="center">Letterboxd Stats</h1>
 
-## Lancer
-- Double-clic sur le raccourci **Letterboxd Stats** (Bureau ou menu Démarrer), ou sur `Letterboxd Stats.vbs`.
-- Pour recréer le raccourci : clic droit sur `Installer le raccourci.ps1` → *Exécuter avec PowerShell*.
-- En mode développement : `npm run dev`, puis ouvre http://localhost:4178
+<p align="center">
+  Une application Windows pour analyser ton compte Letterboxd : statistiques, graphiques,<br>
+  recommandations calculées d'après tes notes, roue du Top 500, quiz cinéma et récap de l'année.
+</p>
 
-Nécessite Node.js 18 ou plus récent. Aucune autre dépendance.
+<p align="center">
+  <img src="docs/captures/overview.png" width="900" alt="Vue d'ensemble : chiffres clés, activité, notes, calendrier et temps forts">
+</p>
 
-## Connexion à Letterboxd
-Letterboxd n'a pas d'API publique, donc :
-1. **Export officiel** (historique complet) : letterboxd.com/settings/data → *Export your data*, puis dépose le ZIP dans l'appli.
-2. **Flux RSS** (pseudo) : récupère tes 50 dernières entrées. L'appli se synchronise toute seule à chaque ouverture.
+- **100 % local** : tes données restent sur ton PC, dans le dossier `data/`. Il n'y a ni compte à créer ni serveur distant.
+- **Aucune dépendance** : il suffit de Node.js. Chart.js est fourni dans le dépôt, donc pas de `npm install`.
+- **S'ouvre comme une vraie application**, dans une fenêtre dédiée, depuis un raccourci sur le Bureau.
 
-Chaque film est ensuite complété depuis sa fiche Letterboxd (genres, pays, langue, réalisateurs, acteurs, studios, durée, note moyenne, thèmes) et mis en cache dans `data/films.json`.
+---
 
-## Fichiers
-- `server.mjs` : serveur local (import, RSS, enrichissement)
-- `lib/parsers.mjs` : lecture du ZIP, du CSV, des pages film et du RSS
-- `public/` : interface (Chart.js inclus en local)
-- `data/` : tes données (restent sur ton PC)
+## Sommaire
+
+- [Installation](#installation)
+- [Connecter son compte Letterboxd](#connecter-son-compte-letterboxd)
+- [Fonctionnalités](#fonctionnalités)
+  - [Vue d'ensemble](#vue-densemble)
+  - [Pour toi ✦ : recommandations](#pour-toi---recommandations)
+  - [Roue du Top 500](#roue-du-top-500)
+  - [Quiz](#quiz)
+  - [Mon année](#mon-année)
+  - [Habitudes](#habitudes)
+  - [Notes](#notes)
+  - [Genres & thèmes](#genres--thèmes)
+  - [Cinéastes & acteurs](#cinéastes--acteurs)
+  - [Monde & époques](#monde--époques)
+  - [Journal](#journal)
+- [Comment ça marche](#comment-ça-marche)
+- [Confidentialité](#confidentialité)
+- [Dépannage](#dépannage)
+- [Pour les développeurs](#pour-les-développeurs)
+- [Limites connues](#limites-connues)
+
+---
+
+## Installation
+
+**Ce qu'il faut :**
+- **Windows 10 ou 11**, avec Microsoft Edge (déjà installé sur Windows) ou Google Chrome. L'application s'affiche dans une fenêtre de l'un de ces deux navigateurs.
+- **[Node.js](https://nodejs.org/) 18 ou plus récent.** Prends la version « LTS » et garde les options par défaut pendant l'installation.
+
+**Étapes :**
+
+1. Récupère le projet :
+   ```powershell
+   git clone https://github.com/HugoatBike/letterboxd-stats.git
+   ```
+   Sans git, tu peux aussi passer par le bouton **Code → Download ZIP** en haut de cette page, puis décompresser le fichier.
+2. Dans le dossier du projet, fais un clic droit sur **`Installer le raccourci.ps1`**, puis **Exécuter avec PowerShell**. Un raccourci **Letterboxd Stats** est créé sur le Bureau et dans le menu Démarrer.
+3. Double-clique sur le raccourci. L'application s'ouvre dans sa propre fenêtre.
+
+> Si Windows bloque le script PowerShell, double-clique directement sur **`Letterboxd Stats.vbs`** : ça lance l'application de la même façon.
+
+**Fermer l'application :** ferme simplement la fenêtre. Le serveur local s'arrête tout seul environ une minute après, sauf si un téléchargement de fiches films est en cours.
+
+**Mettre à jour :** récupère la nouvelle version (`git pull`), puis relance le raccourci. Si l'ancienne version tourne encore, elle est arrêtée et remplacée automatiquement.
+
+---
+
+## Connecter son compte Letterboxd
+
+Letterboxd ne propose pas d'API publique, donc il n'y a pas d'identifiant ni de mot de passe à saisir. Au premier lancement, deux méthodes sont proposées, et tu peux combiner les deux.
+
+| Méthode | Ce que ça récupère | Comment faire |
+|---|---|---|
+| **Export officiel** (recommandé) | Tout ton historique : journal, films vus, notes, critiques, likes, watchlist, profil | Sur [letterboxd.com/settings/data](https://letterboxd.com/settings/data/), clique sur **Export your data**, puis dépose le fichier `.zip` téléchargé dans l'application |
+| **Pseudo** (flux RSS) | Les 50 dernières entrées de ton journal | Tape ton pseudo Letterboxd |
+
+Une fois le compte connecté, l'application relit ton flux RSS **à chaque ouverture** pour ajouter tes derniers films. Le bouton **↻ Synchroniser** fait la même chose à la demande. Si tu changes de méthode, ou si tu veux tout reprendre de zéro, le menu **⚙** permet de réimporter un export ou d'effacer les données.
+
+Après l'import, l'application lit la fiche Letterboxd de chaque film : genres, thèmes, pays, langue, réalisateurs, acteurs, studios, durée, note moyenne du public, affiche et résumé. Une barre de progression s'affiche en haut de la fenêtre. Ces fiches sont gardées en mémoire sur ton PC : la deuxième fois, tout est instantané.
+
+---
+
+## Fonctionnalités
+
+Le menu **Période**, en haut à droite, filtre presque tous les onglets : tout ton historique, ou une seule année.
+
+### Vue d'ensemble
+
+*(capture en haut de cette page)*
+
+- **Chiffres clés :** films vus, heures de film, entrées au journal et revisionnages, note moyenne, coups de cœur, critiques, nombre de réalisateurs et de pays.
+- **Activité :** nombre de visionnages par mois, et répartition de tes notes de 0,5 à 5 ★.
+- **Calendrier :** un an de visionnages, une case par jour. Passe la souris sur une case pour voir le détail.
+- **Temps forts :** film le mieux noté, le plus revu, plus longue série de jours d'affilée, journée marathon, mois le plus chargé, première et dernière entrée, film le plus ancien.
+
+### Pour toi ✦ : recommandations
+
+<img src="docs/captures/reco.png" width="900" alt="Recommandations personnalisées et profil de goût">
+
+Clique sur **Trouver des films pour moi**. L'application te propose des films pas encore vus et prédit la note que tu leur mettrais.
+
+- **Ton profil de goût :** ce qui fait monter ou baisser tes notes par rapport à ce qu'on attendrait (genres, thèmes, réalisateurs, acteurs, pays, langues, époques). Un trait n'est pris en compte que s'il apparaît dans au moins 3 films notés.
+- **Des cartes de films :** pour chaque film, la note prédite pour toi, la note du public et les **raisons** de la proposition. Par exemple : « De Quentin Tarantino, que tu notes 4,5 ★ en moyenne », « Proche de Harakiri (★★★★★) ».
+- **Filtres :** découvertes ou watchlist seulement, genre, époque, durée maximale. Tri par note prédite, par « pépites méconnues », par note du public ou par date de sortie.
+- **Masquer un film :** le bouton ✕ retire une proposition qui ne t'intéresse pas.
+- **Fiabilité du modèle, affichée honnêtement :** l'application indique son erreur moyenne de prédiction, comparée à ce qu'on obtiendrait avec la seule note du public. Plus tu notes de films, plus les propositions sont personnelles.
+
+### Roue du Top 500
+
+<img src="docs/captures/wheel.png" width="900" alt="Roue du Top 500 avec le film tiré">
+
+Une roue avec les 500 films du classement officiel *Letterboxd's Top 500 Films*. Lance-la : elle tourne, ralentit et s'arrête sur un film.
+
+- **Taille de la roue :** Top 100, Top 250 ou Top 500.
+- **Option « Seulement les films que je n'ai pas vus »**, cochée par défaut.
+- **Son de cliquet** pendant la rotation, que tu peux couper.
+- **Tirage vraiment aléatoire :** chaque film a exactement la même chance de tomber.
+- **La fiche du film tiré :** affiche, rang, réalisateur, durée, genres, un **résumé court**, la note du public et la note **« Pour toi ≈ »** prédite d'après tes goûts. Elle indique aussi si tu as déjà vu le film ou s'il est dans ta watchlist.
+- **Historique des 8 derniers tirages :** clique sur un film pour revoir sa fiche.
+
+### Quiz
+
+<p>
+  <img src="docs/captures/quiz.png" width="445" alt="Question du quiz avec une affiche floutée">
+  <img src="docs/captures/quiz-answer.png" width="445" alt="Réponse du quiz">
+</p>
+
+Devine le film en 10 questions, avec 4 propositions à chaque fois.
+
+- **Type d'indice :**
+  - **affiche floutée**, qui devient de plus en plus nette ;
+  - **résumé**, avec les mots du titre cachés ;
+  - **mélange** des deux.
+- **Films utilisés :** Top 100, Top 500, ou **tes propres films vus**.
+- **Points :** chaque question rapporte jusqu'à 100 points, et un peu moins à mesure que les secondes passent (20 secondes par question).
+- **Indice 💡 :** affiche le réalisateur, mais divise les points de la question par deux.
+- **Difficulté :** les mauvaises réponses sont des films de la même époque que la bonne.
+- **Séries 🔥** de bonnes réponses, et un **record** gardé pour chaque combinaison indice + films.
+- **Clavier :** touches **1** à **4** pour répondre, **Entrée** pour passer à la question suivante.
+
+### Mon année
+
+<p>
+  <img src="docs/captures/mon-annee.png" width="420" alt="Image récap de l'année, prête à partager">
+</p>
+
+Ton récap de l'année en **une image prête à partager**, au format 4:5 (1080 × 1350). Elle contient :
+- tes chiffres de l'année : films vus, heures de film, note moyenne, jours de ciné ;
+- ton **film de l'année**, avec ta note et ton ♥ ;
+- un mini-graphique de tes films par mois ;
+- les 5 films suivants de ton top ;
+- le réalisateur que tu as le plus regardé, ton genre n°1, et ton plus gros désaccord avec le public.
+
+Deux boutons : **Télécharger l'image**, qui l'enregistre en PNG dans ton dossier Téléchargements, et **Copier l'image**, pour la coller directement avec Ctrl+V dans une conversation.
+
+### Habitudes
+
+<img src="docs/captures/habits.png" width="900" alt="Habitudes de visionnage">
+
+Films par année ou par mois (premières vues et revisionnages), jour de la semaine préféré, nombre total de visionnages au fil du temps, mois de l'année, âge des films au moment où tu les regardes, et tes tags.
+
+### Notes
+
+<img src="docs/captures/ratings.png" width="900" alt="Analyse des notes">
+
+- **Toi contre le public :** chaque film placé selon la note moyenne Letterboxd et ta propre note.
+- **Ton profil de noteur.**
+- **Les plus gros écarts** avec le public, dans un sens et dans l'autre.
+- **Tes films à 5 étoiles.**
+- **L'évolution de ta note moyenne** dans le temps et selon la décennie de sortie des films.
+
+### Genres & thèmes
+
+<img src="docs/captures/genres.png" width="900" alt="Genres et thèmes">
+
+Les genres et les thèmes Letterboxd que tu regardes le plus, ta note moyenne par genre, et l'évolution de tes goûts au fil du temps.
+
+### Cinéastes & acteurs
+
+<img src="docs/captures/people.png" width="900" alt="Réalisateurs, acteurs et studios">
+
+Tes réalisateurs et acteurs les plus vus, les réalisateurs que tu notes le mieux, et les studios de production.
+
+### Monde & époques
+
+<img src="docs/captures/world.png" width="900" alt="Pays, langues, décennies et durées">
+
+Pays de production, langues, décennies de sortie, répartition par durée, et les extrêmes : film le plus long, le plus court, le plus ancien…
+
+### Journal
+
+<img src="docs/captures/diary.png" width="900" alt="Journal avec recherche">
+
+Ton journal complet, avec une recherche par film, réalisateur ou tag, et pour chaque film ta note à côté de celle du public.
+
+---
+
+## Comment ça marche
+
+```
+ Export ZIP / flux RSS                  Fiches films Letterboxd
+          │                                       │
+          ▼                                       ▼
+ ┌────────────────────────────────────────────────────────────┐
+ │  server.mjs (Node.js, http://localhost:4178)               │
+ │  lecture du ZIP et des CSV · RSS · récupération des fiches │
+ │  recommandations · Top 500 · relais d'images               │
+ │  enregistre tout dans data/*.json                          │
+ └────────────────────────────────────────────────────────────┘
+                              │  API JSON locale
+                              ▼
+ ┌────────────────────────────────────────────────────────────┐
+ │  public/ (HTML, CSS, JS + Chart.js)                        │
+ │  graphiques · modèle de recommandation · roue · quiz       │
+ │  image « Mon année »                                       │
+ └────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+         Fenêtre Edge ou Chrome en mode application
+```
+
+**Le modèle de recommandation**, calculé dans le navigateur à partir de tes notes :
+
+1. **Point de départ :** ta note moyenne, ajustée selon l'écart du film par rapport à la moyenne du public. Le poids donné au public (« tu suis l'avis du public à X % ») est appris sur tes propres notes.
+2. **Correction par trait :** pour chaque trait (réalisateur, genre, thème, acteur, pays, langue, époque), le modèle mesure de combien tes notes s'écartent de ce point de départ. Un trait vu sur peu de films compte peu.
+3. **Réglage et contrôle :** la force de ces corrections est choisie par **validation croisée**. Le modèle prédit chaque note sans l'avoir vue, ce qui donne aussi l'erreur moyenne affichée à l'écran.
+4. **Films proposés :** les candidats viennent des films similaires à tes préférés, de la filmographie de tes réalisateurs favoris et de ta watchlist.
+
+---
+
+## Confidentialité
+
+- **Tout reste sur ton PC**, dans le dossier `data/` :
+  - `library.json` : ton journal et tes notes ;
+  - `films.json` : les fiches des films gardées en mémoire ;
+  - `reco.json` : les recommandations ;
+  - `top500.json` : la liste du Top 500 ;
+  - `window-profile/` : le profil de la fenêtre de l'application.
+- **Le dossier `data/` est exclu de git** par le fichier `.gitignore` : il ne part jamais sur GitHub.
+- **L'application ne contacte que Letterboxd**, pour lire des pages publiques (fiches films, flux RSS, listes officielles), et le serveur d'images de Letterboxd pour les affiches.
+- **Le serveur local n'écoute que sur `127.0.0.1`.** Il refuse les requêtes envoyées par d'autres sites.
+- **Pour tout effacer :** menu **⚙ → Déconnecter / effacer mes données**. Ton compte Letterboxd, lui, n'est jamais modifié : l'application ne fait que lire.
+
+---
+
+## Dépannage
+
+| Problème | Solution |
+|---|---|
+| Rien ne se passe au double-clic | Vérifie que Node.js est installé : tape `node -v` dans un terminal. Il faut la version 18 ou plus. |
+| Un bouton ne répond pas après une mise à jour | Ferme la fenêtre et relance le raccourci. L'ancienne version du serveur est remplacée automatiquement. |
+| Des films n'ont pas de genre, d'affiche… | Letterboxd limite parfois le nombre de requêtes. Passe par le menu **⚙ → Relancer l'enrichissement des films**. |
+| Seulement 50 films | Tu es connecté par pseudo (RSS). Importe ton export ZIP depuis le menu **⚙** pour avoir tout ton historique. |
+| Le port 4178 est déjà pris | Lance le serveur sur un autre port : `$env:PORT=4180; node server.mjs --app` |
+
+---
+
+## Pour les développeurs
+
+```powershell
+npm run dev      # serveur sans fenêtre : ouvre http://localhost:4178 dans ton navigateur
+npm start        # serveur + fenêtre d'application (comme le raccourci)
+```
+
+Variables d'environnement :
+- `PORT` : port d'écoute (4178 par défaut) ;
+- `LBX_DATA` : dossier de données (`data/` par défaut). Pratique pour tester sur une copie de tes données.
+
+**Organisation des fichiers**
+
+| Fichier | Rôle |
+|---|---|
+| `server.mjs` | Serveur HTTP : import, RSS, récupération des fiches, recommandations, Top 500, relais d'images, fermeture automatique |
+| `lib/parsers.mjs` | Lecture du ZIP (sans bibliothèque externe), du CSV, des pages film, des listes, des filmographies et du RSS |
+| `public/index.html` · `style.css` · `app.js` | Interface : onglets, graphiques, modèle de recommandation, roue, quiz, image « Mon année » |
+| `public/vendor/chart.umd.min.js` | [Chart.js](https://www.chartjs.org/) 4.4.7 (licence MIT) |
+| `tools/make-icon.mjs` | Génère `public/icon.ico` |
+| `Letterboxd Stats.vbs` · `Installer le raccourci.ps1` | Lancement sans console et création des raccourcis |
+
+**API locale**
+
+| Requête | Rôle |
+|---|---|
+| `GET /api/state` | Bibliothèque, fiches des films, état des tâches, recommandations |
+| `POST /api/import` | Import du ZIP officiel (contenu brut de la requête) |
+| `POST /api/rss` | Synchronisation RSS (`{ "username": "…" }`) |
+| `POST /api/enrich?retry=1` | Relance la récupération des fiches films |
+| `POST /api/reco` | Calcule les candidats aux recommandations |
+| `GET /api/top500` | Top 500 officiel (gardé 7 jours, `?refresh` pour forcer la mise à jour) |
+| `GET /api/film?slug=…` | Fiche d'un film, récupérée si besoin |
+| `GET /api/img?u=…` | Relais des affiches `*.ltrbxd.com`, pour pouvoir exporter l'image « Mon année » |
+| `POST /api/reset` | Efface les données importées |
+
+---
+
+## Limites connues
+
+- **Les résumés sont en anglais :** ce sont ceux de Letterboxd, qui n'a pas de version française.
+- **Pas de lecture directe du journal en ligne :** les pages de journal de Letterboxd sont protégées contre les robots. L'export ZIP et le flux RSS sont les seules sources fiables.
+- **Le premier quiz sur le Top 500 peut être un peu lent** (une à deux secondes par film), le temps de récupérer les fiches. Ensuite, c'est instantané.
+- **En mode « Résumé » du quiz, seuls les mots du titre sont cachés.** Un nom de personnage peut donc trahir le film.
+
+---
+
+<sub>Projet personnel, non affilié à Letterboxd. Les données des films, les affiches et les listes proviennent de [letterboxd.com](https://letterboxd.com).</sub>
