@@ -2,10 +2,17 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1317">
 <title>Letterboxd Stats</title>
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
+<script>
+  // Appli Android : le cœur tourne dans la page (native.mjs) ; app.js attend qu'il soit prêt.
+  window.LBX_NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  if (window.LBX_NATIVE || /[?&]native\b/.test(location.search)) window.lbxReady = new Promise(r => window.lbxReadyResolve = r);
+</script>
+<script type="module" src="native.mjs"></script>
 <script src="vendor/chart.umd.min.js"></script>
 </head>
 <body>
@@ -42,7 +49,7 @@
 <main id="onboard" class="onboard" hidden>
   <section class="hero">
     <h2>Connecte ton Letterboxd</h2>
-    <p class="muted">Tout reste sur ton PC. Letterboxd n'ouvre pas d'API publique : l'appli lit ton export officiel pour l'historique complet, puis ton flux RSS pour les nouveautés.</p>
+    <p class="muted">Tout reste sur ton appareil. Letterboxd n'ouvre pas d'API publique : l'appli lit ton export officiel pour l'historique complet, puis ton flux RSS pour les nouveautés.</p>
   </section>
   <div class="cards2">
     <div class="card step">
@@ -54,7 +61,7 @@
         <li>Dépose ce ZIP ici.</li>
       </ol>
       <label id="drop" class="drop">
-        <input type="file" id="zipInput" accept=".zip" hidden>
+        <input type="file" id="zipInput" accept=".zip,application/zip,application/x-zip-compressed" hidden>
         <strong>Glisse ton fichier ZIP ici</strong>
         <span class="muted">ou clique pour le choisir</span>
       </label>
@@ -211,7 +218,7 @@
           <label class="select"><span>Année</span><select id="wrapYear"></select></label>
           <button id="wrapDl" class="btn big">⬇ Télécharger l'image</button>
           <button id="wrapCopy" class="btn ghost big">Copier l'image</button>
-          <p class="muted qbest">L'image est enregistrée dans ton dossier Téléchargements. Une fois copiée, tu peux la coller directement dans une conversation (Ctrl+V).</p>
+          <p class="muted qbest" id="wrapHelp">L'image est enregistrée dans ton dossier Téléchargements. Une fois copiée, tu peux la coller directement dans une conversation (Ctrl+V).</p>
         </div>
       </div>
     </div>

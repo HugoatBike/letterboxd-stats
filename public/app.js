@@ -16,6 +16,12 @@ const S = { lib: null, meta: {}, status: {}, year: 'all', tab: 'overview', chart
 
 /* ---------- API ---------- */
 async function api(path, opts = {}) {
+  if (window.lbxReady) await window.lbxReady; // appli Android : attend le cœur local (native.mjs)
+  if (window.LBX_BOOT_ERROR) throw new Error("Démarrage impossible : " + window.LBX_BOOT_ERROR.message);
+  if (window.LOCAL_API) {
+    try { return await window.LOCAL_API(path, opts); }
+    catch (e) { throw new Error(e.message || 'Erreur'); }
+  }
   const r = await fetch('/api/' + path, opts);
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || 'Erreur ' + r.status);
@@ -150,7 +156,7 @@ function renderHeader() {
 function buildYearSel() {
   const years = [...new Set(S.lib.diary.map(e => e.watchedDate.slice(0, 4)))].sort().reverse();
   const sel = $('#yearSel'), cur = S.year;
-  sel.innerHTML = `<option value="all">Tout mon historique</option>` + years.map(y => `<option value="${y}">${y}</option>`).join('');
+  sel.innerHTML = `<option value="all">${innerWidth < 720 ? 'Tout' : 'Tout mon historique'}</option>` + years.map(y => `<option value="${y}">${y}</option>`).join('');
   sel.value = years.includes(cur) || cur === 'all' ? cur : 'all';
   S.year = sel.value;
 }
@@ -224,6 +230,7 @@ function calendar(entries) {
   html += '</div>';
   html += `<div class="legend">Moins <span class="c" style="background:var(--surface-2)"></span>${ramp.map(c => `<span class="c" style="background:${c}"></span>`).join('')} Plus (4+) <span style="margin-left:auto">${fmt(total)} visionnages · ${fmt(active)} jours actifs</span></div>`;
   $('#calendar').innerHTML = html;
+  $('#calendar').scrollLeft = $('#calendar').scrollWidth; // petit écran : affiche les mois les plus récents
 }
 
 function longestStreak(dates) {
@@ -1071,7 +1078,8 @@ function loadImg(url) {
   if (!url) return Promise.resolve(null);
   if (!WR.imgs.has(url)) WR.imgs.set(url, new Promise(ok => {
     const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null);
-    im.src = '/api/img?u=' + encodeURIComponent(url); // même origine : l'image reste exportable
+    if (window.LBX_IMG) window.LBX_IMG(url).then(src => im.src = src, () => ok(null)); // appli Android
+    else im.src = '/api/img?u=' + encodeURIComponent(url); // même origine : l'image reste exportable
   }));
   return WR.imgs.get(url);
 }
@@ -1206,6 +1214,7 @@ async function syncRSS(silent) {
 }
 
 function wire() {
+  if (window.LBX_NATIVE) $('#drop').innerHTML = $('#drop').innerHTML.replace('Glisse ton fichier ZIP ici', 'Choisir mon fichier ZIP').replace('ou clique pour le choisir', 'dans Téléchargements, après l’export');
   const drop = $('#drop'), input = $('#zipInput');
   input.onchange = () => uploadZip(input.files[0]);
   ['dragenter', 'dragover'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
@@ -1285,7 +1294,13 @@ function wire() {
   // mon année
   $('#wrapYear').onchange = e => { WR.year = e.target.value; drawWrapped(); };
   const wrapBlob = () => new Promise(ok => $('#wrapCv').toBlob(ok, 'image/png'));
+  if (window.LBX_NATIVE) { $('#wrapDl').textContent = '↗ Partager / enregistrer l\'image'; $('#wrapCopy').hidden = true; $('#wrapHelp').textContent = "Ouvre le menu de partage d'Android : enregistre l'image dans ta galerie ou envoie-la directement."; }
   $('#wrapDl').onclick = async () => {
+    if (window.LBX_SAVE_IMAGE) {
+      try { await window.LBX_SAVE_IMAGE(await wrapBlob(), `mon-annee-${WR.year}-letterboxd.png`); }
+      catch (err) { toast('Partage impossible : ' + err.message, true); }
+      return;
+    }
     const a = document.createElement('a'); a.href = URL.createObjectURL(await wrapBlob());
     a.download = `mon-annee-${WR.year}-letterboxd.png`; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
@@ -1313,7 +1328,7 @@ function wire() {
   document.addEventListener('mouseover', e => { const el = e.target.closest('[data-tip]'); if (!el) return tip.hidden = true; tip.textContent = el.dataset.tip; tip.hidden = false; });
   document.addEventListener('mousemove', e => { if (!tip.hidden) { tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + 'px'; tip.style.top = (e.clientY + 16) + 'px'; } });
 
-  setInterval(() => fetch('/api/ping').catch(() => { }), 15000); // garde l'appli en vie tant que la fenêtre est ouverte
+  if (!window.lbxReady) setInterval(() => fetch('/api/ping').catch(() => { }), 15000); // PC : garde le serveur en vie tant que la fenêtre est ouverte
 }
 
 chartDefaults();

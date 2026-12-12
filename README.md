@@ -5,7 +5,7 @@
 <h1 align="center">Letterboxd Stats</h1>
 
 <p align="center">
-  Une application Windows pour analyser ton compte Letterboxd : statistiques, graphiques,<br>
+  Une application Windows et Android pour analyser ton compte Letterboxd : statistiques, graphiques,<br>
   recommandations calculées d'après tes notes, roue du Top 500, quiz cinéma et récap de l'année.
 </p>
 
@@ -15,13 +15,14 @@
 
 - **100 % local** : tes données restent sur ton PC, dans le dossier `data/`. Il n'y a ni compte à créer ni serveur distant.
 - **Aucune dépendance** : il suffit de Node.js. Chart.js est fourni dans le dépôt, donc pas de `npm install`.
-- **S'ouvre comme une vraie application**, dans une fenêtre dédiée, depuis un raccourci sur le Bureau.
+- **S'ouvre comme une vraie application** : sur PC, dans une fenêtre dédiée lancée depuis un raccourci sur le Bureau ; sur Android, comme une appli installée (voir [Appli Android](#appli-android)).
 
 ---
 
 ## Sommaire
 
 - [Installation](#installation)
+- [Appli Android](#appli-android)
 - [Connecter son compte Letterboxd](#connecter-son-compte-letterboxd)
 - [Fonctionnalités](#fonctionnalités)
   - [Vue d'ensemble](#vue-densemble)
@@ -64,6 +65,30 @@
 **Fermer l'application :** ferme simplement la fenêtre. Le serveur local s'arrête tout seul environ une minute après, sauf si un téléchargement de fiches films est en cours.
 
 **Mettre à jour :** récupère la nouvelle version (`git pull`), puis relance le raccourci. Si l'ancienne version tourne encore, elle est arrêtée et remplacée automatiquement.
+
+---
+
+## Appli Android
+
+L'application existe aussi en version Android native. Elle a les mêmes onglets, une mise en page adaptée au téléphone, et fonctionne **sans PC** : toute la logique tourne sur le téléphone.
+
+### Installer l'appli
+
+1. **Sur ton téléphone**, ouvre la page [**Releases** du dépôt](https://github.com/HugoatBike/letterboxd-stats/releases/tag/android). Le dépôt est privé : il faut être connecté à GitHub, dans le navigateur ou dans l'appli GitHub.
+2. Télécharge le fichier **`Letterboxd-Stats.apk`**.
+3. Ouvre-le. Android demande d'**autoriser l'installation d'applis depuis cette source** (le navigateur ou l'appli Fichiers) : accepte, puis touche **Installer**.
+4. L'icône **Letterboxd Stats** apparaît avec tes autres applis.
+
+> Android peut afficher un avertissement Play Protect (« appli inconnue »). C'est normal pour une appli qui ne vient pas du Play Store : choisis **Installer quand même**.
+
+**Mettre à jour :** chaque modification envoyée sur GitHub construit automatiquement une nouvelle version, publiée au même endroit. Télécharge-la et installe-la par-dessus l'ancienne : tes données sont conservées.
+
+### Sur le téléphone
+
+- **Connexion :** la même que sur PC. Pour l'historique complet, fais l'export sur [letterboxd.com/settings/data](https://letterboxd.com/settings/data/) depuis le navigateur du téléphone, puis touche **Choisir mon fichier ZIP** dans l'appli (le fichier est dans *Téléchargements*). Tu peux aussi juste entrer ton pseudo.
+- **Tes données restent dans l'appli**, sur le téléphone. Elles sont indépendantes de la version PC : connecte ton compte une fois sur chaque appareil.
+- **Mon année :** le bouton **Partager / enregistrer l'image** ouvre le menu de partage d'Android, pour enregistrer l'image dans ta galerie ou l'envoyer directement.
+- **Liens Letterboxd :** ils s'ouvrent dans le navigateur du téléphone, ou dans l'appli Letterboxd si elle est installée.
 
 ---
 
@@ -204,21 +229,26 @@ Ton journal complet, avec une recherche par film, réalisateur ou tag, et pour c
           │                                       │
           ▼                                       ▼
  ┌────────────────────────────────────────────────────────────┐
- │  server.mjs (Node.js, http://localhost:4178)               │
+ │  lib/core.mjs : le cœur, commun au PC et à Android         │
  │  lecture du ZIP et des CSV · RSS · récupération des fiches │
- │  recommandations · Top 500 · relais d'images               │
- │  enregistre tout dans data/*.json                          │
+ │  candidats aux recommandations · Top 500 · affiches        │
  └────────────────────────────────────────────────────────────┘
-                              │  API JSON locale
-                              ▼
+        │ sur PC                              │ sur Android
+        ▼                                     ▼
+ server.mjs (Node.js)                  public/native.mjs (dans l'appli)
+ réseau : fetch de Node                réseau : requêtes natives Android
+ stockage : data/*.json                stockage : base de données de l'appli
+        │  API JSON locale                    │  mêmes appels, sans serveur
+        └──────────────────┬──────────────────┘
+                           ▼
  ┌────────────────────────────────────────────────────────────┐
  │  public/ (HTML, CSS, JS + Chart.js)                        │
  │  graphiques · modèle de recommandation · roue · quiz       │
  │  image « Mon année »                                       │
  └────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-         Fenêtre Edge ou Chrome en mode application
+                           │
+                           ▼
+ Fenêtre Edge/Chrome (PC)  ·  appli Capacitor (Android)
 ```
 
 **Le modèle de recommandation**, calculé dans le navigateur à partir de tes notes :
@@ -264,6 +294,18 @@ npm run dev      # serveur sans fenêtre : ouvre http://localhost:4178 dans ton 
 npm start        # serveur + fenêtre d'application (comme le raccourci)
 ```
 
+**Appli Android :** elle est construite par GitHub Actions à chaque envoi sur `main` (voir l'onglet *Actions* du dépôt). Pour la construire sur ton PC, il faut Android Studio, puis :
+
+```powershell
+npm install
+npm run build:www
+npx cap add android      # une seule fois
+npx cap sync android
+npx cap open android     # ouvre le projet dans Android Studio
+```
+
+Pour tester l'interface en mode « téléphone » dans un navigateur, ouvre `http://localhost:4178/?native=1` dans un Edge ou un Chrome lancé avec `--disable-web-security` (profil de test uniquement).
+
 Variables d'environnement :
 - `PORT` : port d'écoute (4178 par défaut) ;
 - `LBX_DATA` : dossier de données (`data/` par défaut). Pratique pour tester sur une copie de tes données.
@@ -272,11 +314,16 @@ Variables d'environnement :
 
 | Fichier | Rôle |
 |---|---|
-| `server.mjs` | Serveur HTTP : import, RSS, récupération des fiches, recommandations, Top 500, relais d'images, fermeture automatique |
+| `lib/core.mjs` | Le cœur commun PC / Android : import, RSS, récupération des fiches, candidats aux recommandations, Top 500, routes de l'API |
 | `lib/parsers.mjs` | Lecture du ZIP (sans bibliothèque externe), du CSV, des pages film, des listes, des filmographies et du RSS |
+| `server.mjs` | Serveur PC : branche le cœur sur Node, sert l'interface, ouvre la fenêtre, se ferme tout seul |
+| `public/native.mjs` | Appli Android : branche le cœur sur le réseau natif et le stockage du téléphone (sans effet sur PC) |
 | `public/index.html` · `style.css` · `app.js` | Interface : onglets, graphiques, modèle de recommandation, roue, quiz, image « Mon année » |
 | `public/vendor/chart.umd.min.js` | [Chart.js](https://www.chartjs.org/) 4.4.7 (licence MIT) |
 | `tools/make-icon.mjs` | Génère `public/icon.ico` |
+| `tools/build-www.mjs` | Prépare `www/`, le contenu de l'appli Android (interface + cœur + scripts Capacitor) |
+| `tools/make-android-assets.mjs` | Génère l'icône et l'écran de lancement Android (`assets/`) |
+| `capacitor.config.json` · `.github/workflows/android.yml` | Configuration de l'appli Android et sa construction automatique sur GitHub |
 | `Letterboxd Stats.vbs` · `Installer le raccourci.ps1` | Lancement sans console et création des raccourcis |
 
 **API locale**
@@ -297,6 +344,7 @@ Variables d'environnement :
 
 ## Limites connues
 
+- **Android :** l'appli s'installe à partir du fichier APK, pas depuis le Play Store. Les requêtes vers Letterboxd partent du téléphone : si Letterboxd bloque un jour ce type d'accès, les fiches films ne se chargeront plus.
 - **Les résumés sont en anglais :** ce sont ceux de Letterboxd, qui n'a pas de version française.
 - **Pas de lecture directe du journal en ligne :** les pages de journal de Letterboxd sont protégées contre les robots. L'export ZIP et le flux RSS sont les seules sources fiables.
 - **Le premier quiz sur le Top 500 peut être un peu lent** (une à deux secondes par film), le temps de récupérer les fiches. Ensuite, c'est instantané.

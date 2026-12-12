@@ -1,0 +1,99 @@
+// Appli Android (Capacitor) : il n'y a pas de serveur Node sur le téléphone.
+// Ce module fait tourner le même cœur (lib/core.mjs) directement dans l'appli et répond
+// aux appels api() de app.js. Sur PC, il ne fait rien.
+//   - réseau : CapacitorHttp (requêtes natives Android, sans les restrictions CORS du navigateur)
+//   - stockage : IndexedDB de l'appli
+//   - image « Mon année » : partage Android (Filesystem + Share)
+// Mode test sur PC : ?native=1 dans l'URL (navigateur lancé avec --disable-web-security).
+
+const TEST = new URLSearchParams(location.search).has('native');
+if (window.LBX_NATIVE || TEST) {
+  try { await setup(); }
+  catch (e) { window.LBX_BOOT_ERROR = e; console.error(e); }
+  finally { window.lbxReadyResolve?.(); }
+}
+
+async function setup() {
+  const { createCore, UA } = await import('./lib/core.mjs');
+  // plugins Capacitor (scripts ajoutés par tools/build-www.mjs), sinon registre natif
+  const CP = window.Capacitor?.Plugins || {};
+  const P = {
+    CapacitorHttp: window.capacitorExports?.CapacitorHttp || CP.CapacitorHttp,
+    Share: window.capacitorShare?.Share || CP.Share,
+    Filesystem: window.capacitorFilesystemPluginCapacitor?.Filesystem || CP.Filesystem,
+    Browser: window.capacitorBrowser?.Browser || CP.Browser,
+    App: window.capacitorApp?.App || CP.App,
+  };
+  if (TEST) delete P.CapacitorHttp; // test sur PC : pas de réseau natif
+  document.documentElement.classList.add('native');
+
+  /* ---------- réseau ---------- */
+  const header = (h, k) => { for (const [n, v] of Object.entries(h || {})) if (n.toLowerCase() === k) return v; return null; };
+  const b64ToBytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  async function http(url, { binary = false } = {}) {
+    if (P.CapacitorHttp) {
+      const r = await P.CapacitorHttp.request({ url, method: 'GET', headers: UA, responseType: binary ? 'blob' : 'text', connectTimeout: 15000, readTimeout: 30000 });
+      const body = binary ? b64ToBytes(r.data) : typeof r.data === 'string' ? r.data : JSON.stringify(r.data);
+      // les redirections (liens courts boxd.it) sont suivies : r.url donne l'adresse finale
+      return { status: r.status, ok: r.status >= 200 && r.status < 300, url: r.url || url, location: null, type: header(r.headers, 'content-type'), body };
+    }
+    const r = await fetch(url); // mode test sur PC
+    return { status: r.status, ok: r.ok, url: r.url, location: null, type: r.headers.get('content-type'), body: binary ? new Uint8Array(await r.arrayBuffer()) : await r.text() };
+  }
+
+  /* ---------- stockage ---------- */
+  const db = await new Promise((ok, ko) => {
+    const r = indexedDB.open('letterboxd-stats', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error);
+  });
+  const tx = (mode, fn) => new Promise((ok, ko) => {
+    const t = db.transaction('kv', mode), req = fn(t.objectStore('kv'));
+    t.oncomplete = () => ok(req.result); t.onerror = () => ko(t.error);
+  });
+  const store = {
+    load: async (k, d) => (await tx('readonly', s => s.get(k))) ?? d,
+    save: (k, v) => tx('readwrite', s => s.put(v, k)),
+    remove: k => tx('readwrite', s => s.delete(k)),
+  };
+  navigator.storage?.persist?.(); // demande à Android de ne pas vider ces données
+
+  const inflateRaw = async bytes => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  const core = await createCore({ http, store, inflateRaw });
+
+  /* ---------- api() de app.js ---------- */
+  window.LOCAL_API = async (path, opts = {}) => {
+    const u = new URL('/api/' + path, location.origin);
+    let body;
+    if (opts.body instanceof ArrayBuffer) body = new Uint8Array(opts.body);
+    else if (typeof opts.body === 'string') body = JSON.parse(opts.body || '{}');
+    const res = await core.handle(opts.method || 'GET', u.pathname, u.searchParams, body);
+    return structuredClone(res); // l'interface reçoit une copie, comme avec le serveur PC
+  };
+
+  // affiches pour l'image « Mon année » : téléchargées en natif, servies en blob: (même origine → exportable)
+  const imgCache = new Map();
+  window.LBX_IMG = async url => {
+    if (!imgCache.has(url)) imgCache.set(url, core.poster(url).then(p => URL.createObjectURL(new Blob([p.bytes], { type: p.type }))));
+    return imgCache.get(url);
+  };
+
+  // enregistrer / partager l'image « Mon année »
+  window.LBX_SAVE_IMAGE = async (blob, name) => {
+    if (!P.Filesystem || !P.Share) throw new Error('partage indisponible');
+    const b64 = await new Promise(ok => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.readAsDataURL(blob); });
+    const { uri } = await P.Filesystem.writeFile({ path: name, data: b64, directory: 'CACHE' });
+    await P.Share.share({ title: 'Mon année en films', files: [uri] });
+  };
+
+  // liens externes (Letterboxd…) : ouverts dans le navigateur du téléphone
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[href^="http"]');
+    if (!a || TEST) return;
+    e.preventDefault();
+    if (P.Browser) P.Browser.open({ url: a.href }); else location.href = a.href;
+  }, true);
+
+  // enregistre tout quand l'appli passe en arrière-plan
+  P.App?.addListener?.('pause', () => core.flush());
+}

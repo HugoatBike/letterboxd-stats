@@ -1,0 +1,12 @@
+{
+  "appId": "fr.letterboxdstats.app",
+  "appName": "Letterboxd Stats",
+  "webDir": "www",
+  "backgroundColor": "#0f1317",
+  "android": {
+    "backgroundColor": "#0f1317"
+  },
+  "plugins": {
+    "CapacitorHttp": { "enabled": false }
+  }
+}
