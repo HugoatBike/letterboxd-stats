@@ -1,29 +1,16 @@
-// Génère public/icon.ico (3 cercles façon Letterboxd), sans dépendance.
+// Génère public/icon.ico et public/icon.svg à partir du logo (tools/logo.mjs), sans dépendance.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { render, svg } from './logo.mjs';
 
 const out = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'icon.ico');
 
 function image(S) {
-  const px = new Uint8Array(S * S * 4);
-  const circles = [[0.28, [255, 128, 0]], [0.5, [0, 224, 84]], [0.72, [64, 188, 244]]];
-  const R = S * 0.16, bg = [20, 24, 28], rad = S * 0.22;
+  const src = render(S), px = new Uint8Array(S * S * 4);
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    let acc = [0, 0, 0, 0];
-    for (let sy = 0; sy < 4; sy++) for (let sx = 0; sx < 4; sx++) {
-      const X = x + (sx + .5) / 4, Y = y + (sy + .5) / 4;
-      // carré arrondi
-      const dx = Math.max(rad - X, X - (S - rad), 0), dy = Math.max(rad - Y, Y - (S - rad), 0);
-      if (dx * dx + dy * dy > rad * rad) continue;
-      let c = bg;
-      for (const [cx, col] of circles) if ((X - cx * S) ** 2 + (Y - S / 2) ** 2 <= R * R) c = col;
-      acc[0] += c[0]; acc[1] += c[1]; acc[2] += c[2]; acc[3] += 255;
-    }
-    const i = ((S - 1 - y) * S + x) * 4; // BMP : de bas en haut, BGRA
-    const n = 16;
-    px[i] = acc[2] / n; px[i + 1] = acc[1] / n; px[i + 2] = acc[0] / n; px[i + 3] = acc[3] / n;
-    if (acc[3]) { const a = acc[3] / 255; px[i] = acc[2] / a; px[i + 1] = acc[1] / a; px[i + 2] = acc[0] / a; }
+    const o = (y * S + x) * 4, i = ((S - 1 - y) * S + x) * 4; // BMP : de bas en haut, BGRA
+    px[i] = Math.round(src[o + 2]); px[i + 1] = Math.round(src[o + 1]); px[i + 2] = Math.round(src[o]); px[i + 3] = Math.round(src[o + 3]);
   }
   const hdr = Buffer.alloc(40);
   hdr.writeUInt32LE(40, 0); hdr.writeInt32LE(S, 4); hdr.writeInt32LE(S * 2, 8);
@@ -46,3 +33,5 @@ sizes.forEach((s, i) => {
 });
 fs.writeFileSync(out, Buffer.concat([head, ...imgs]));
 console.log('Icône écrite :', out);
+fs.writeFileSync(path.join(path.dirname(out), 'icon.svg'), svg());
+console.log('SVG écrit : public/icon.svg');

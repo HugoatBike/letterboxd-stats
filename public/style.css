@@ -393,3 +393,6 @@ html.native .top { padding-top: calc(12px + env(safe-area-inset-top)); }
   .wrapwrap { grid-template-columns: minmax(0, 1fr); }
   .wrapcanvas { padding: 8px; }
 }
+
+.brand .logo { width: 38px; height: 38px; display: block; flex: none; }
+@media (max-width: 720px) { .brand .logo { width: 32px; height: 32px; } }
