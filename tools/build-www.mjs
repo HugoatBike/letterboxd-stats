@@ -32,8 +32,9 @@ for (const [src, dst] of SCRIPTS) {
 }
 const index = path.join(WWW, 'index.html');
 const html = fs.readFileSync(index, 'utf8');
-const anchor = '<script>\n  // Appli Android';
+// les scripts Capacitor passent juste après la feuille de style, avant tout autre script de la page
+const anchor = '<link rel="stylesheet" href="style.css">';
 if (!html.includes(anchor)) throw new Error('Point d’insertion introuvable dans index.html');
-fs.writeFileSync(index, html.replace(anchor, tags.join('\n') + '\n' + anchor));
+fs.writeFileSync(index, html.replace(anchor, anchor + '\n' + tags.join('\n')));
 
 console.log(`www/ prêt (${fs.readdirSync(WWW, { recursive: true }).length} fichiers, ${SCRIPTS.length} scripts Capacitor)`);
