@@ -396,3 +396,72 @@ html.native .top { padding-top: calc(12px + env(safe-area-inset-top)); }
 
 .brand .logo { width: 38px; height: 38px; display: block; flex: none; }
 @media (max-width: 720px) { .brand .logo { width: 32px; height: 32px; } }
+
+/* Défi Top 500 */
+.chalhero { display: flex; gap: 28px; align-items: center; }
+.chalhero .big { font-size: 64px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; }
+.chalhero .big small { font-size: 24px; color: var(--text-secondary); font-weight: 500; }
+.tiers { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-top: 6px; }
+.tier { font-size: 13px; font-variant-numeric: tabular-nums; }
+.tier span { color: var(--text-secondary); }
+.cbar { height: 6px; background: var(--surface-2); border-radius: 3px; overflow: hidden; margin-top: 6px; }
+.cbar div { height: 100%; border-radius: 3px; }
+.badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.badge2 { display: flex; gap: 12px; align-items: center; background: var(--surface-2); border-radius: 12px; padding: 10px 12px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.badge2 .medal { font-size: 26px; width: 34px; text-align: center; color: var(--text-tertiary); filter: grayscale(1); opacity: .5; }
+.badge2.got .medal { filter: none; opacity: 1; }
+.badge2 .nx { color: var(--text-tertiary); font-size: 11.5px; margin-top: 5px; }
+.mosaic { display: grid; grid-template-columns: repeat(25, 1fr); gap: 3px; }
+.mosaic .mc { aspect-ratio: 1; border-radius: 3px; background: var(--surface-2); display: block; }
+.mosaic .mc.seen { background: var(--lb-green); }
+.mosaic .mc.wl { background: transparent; box-shadow: inset 0 0 0 2px var(--lb-blue); }
+.mosaic .mc:hover { outline: 2px solid var(--text-primary); outline-offset: 1px; }
+.lg { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-left: 4px; }
+.lg.seen { background: var(--lb-green); }
+.lg.wl { box-shadow: inset 0 0 0 2px var(--lb-blue); }
+.clist { display: flex; flex-direction: column; margin-top: 6px; }
+.cl { display: grid; grid-template-columns: 44px 1fr auto; gap: 8px; padding: 7px 2px; border-bottom: 1px solid var(--line); color: var(--text-primary); text-decoration: none; font-size: 13.5px; }
+.cl:last-child { border-bottom: 0; }
+.cl:hover .n { color: var(--lb-green); }
+.cl .r { color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+.cl .y { color: var(--text-secondary); font-size: 12.5px; }
+.cl .y i { color: var(--lb-blue); font-style: normal; }
+
+/* Mon classement */
+.duelwrap { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.duel { display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center; margin: 14px 0 6px; }
+.dcard { background: var(--surface-2); border: 2px solid transparent; border-radius: 14px; padding: 14px; color: var(--text-primary); font: inherit; cursor: pointer; text-align: center; transition: transform .12s, border-color .12s; }
+.dcard:hover { border-color: var(--lb-green); transform: translateY(-2px); }
+.dcard.won { border-color: var(--lb-green); background: rgba(0, 224, 84, .1); }
+.dcard img, .dcard .ph { width: 100%; max-width: 220px; aspect-ratio: 2/3; height: auto; object-fit: cover; border-radius: 8px; display: block; margin: 0 auto 10px; background: var(--line); }
+.dcard .t { font-weight: 650; font-size: 15px; line-height: 1.25; }
+.dcard .d { color: var(--text-secondary); font-size: 12.5px; margin-top: 3px; }
+.dcard .stars, .dr .s { color: var(--lb-green); }
+.vs { font-weight: 800; color: var(--text-tertiary); font-size: 14px; letter-spacing: 1px; }
+.btn.small { padding: 6px 12px; font-size: 12.5px; }
+.drank { display: flex; flex-direction: column; margin-top: 4px; }
+.dr { display: grid; grid-template-columns: 26px 30px 1fr auto auto; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.dr:last-child { border-bottom: 0; }
+.dr .i { color: var(--text-tertiary); font-variant-numeric: tabular-nums; text-align: right; }
+.dr img, .dr .ph { width: 30px; height: 45px; border-radius: 4px; object-fit: cover; background: var(--surface-2); }
+.dr .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
+.dr .y { color: var(--text-secondary); font-weight: 400; margin-left: 4px; }
+.dr .s { font-size: 12px; white-space: nowrap; }
+.dr .c { color: var(--text-tertiary); font-size: 11.5px; white-space: nowrap; min-width: 52px; text-align: right; }
+.dr.new .n { color: var(--text-secondary); }
+@media (max-width: 1100px) { .duelwrap { grid-template-columns: minmax(0, 1fr); } .tiers { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 720px) {
+  .chalhero { flex-direction: column; align-items: flex-start; gap: 12px; }
+  .chalhero .big { font-size: 48px; }
+  .tiers { grid-template-columns: 1fr 1fr; }
+  .badges { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .badge2 { gap: 8px; padding: 9px 10px; }
+  .badge2 .medal { font-size: 20px; width: 24px; }
+  .mosaic { grid-template-columns: repeat(20, 1fr); gap: 2px; }
+  .duel { gap: 8px; }
+  .dcard { padding: 8px; }
+  .dcard .t { font-size: 13.5px; }
+  .vs { font-size: 11px; }
+  .dr { grid-template-columns: 22px 26px 1fr auto; }
+  .dr .c { display: none; }
+}

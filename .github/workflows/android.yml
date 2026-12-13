@@ -42,6 +42,7 @@ jobs:
             --iconBackgroundColor '#14181c' --iconBackgroundColorDark '#14181c' \
             --splashBackgroundColor '#0f1317' --splashBackgroundColorDark '#0f1317'
           npx cap sync android
+          node tools/add-android-widget.mjs
 
       - name: Numéro de version
         run: |

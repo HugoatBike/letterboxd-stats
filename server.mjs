@@ -15,7 +15,9 @@ const LIB_DIR = path.join(ROOT, 'lib');
 const DATA = process.env.LBX_DATA || path.join(ROOT, 'data');
 const PORT = +process.env.PORT || 4178;
 const URL_APP = `http://localhost:${PORT}/`;
-const APP_MODE = process.argv.includes('--app');
+const WIDGET_MODE = process.argv.includes('--widget');
+const APP_MODE = process.argv.includes('--app') || WIDGET_MODE;
+const openStart = () => WIDGET_MODE ? openWidget() : openWindow();
 fs.mkdirSync(DATA, { recursive: true });
 // version = date de modification du code : sert à remplacer un ancien serveur encore ouvert
 const VERSION = ['server.mjs', 'lib/core.mjs', 'lib/parsers.mjs'].map(f => fs.statSync(path.join(ROOT, f)).mtimeMs).join('-');
@@ -55,6 +57,8 @@ const server = http.createServer(async (req, res) => {
         await core.flush();
         return setTimeout(() => process.exit(0), 200);
       }
+      if (req.method === 'POST' && u.pathname === '/api/open') { openWindow(); return json(res, 200, { ok: true }); }
+      if (req.method === 'POST' && u.pathname === '/api/open-widget') { openWidget(); return json(res, 200, { ok: true }); }
       if (u.pathname === '/api/img') {
         const img = await core.poster(u.searchParams.get('u') || '');
         res.writeHead(200, { 'Content-Type': img.type, 'Cache-Control': 'max-age=86400' });
@@ -79,20 +83,23 @@ const server = http.createServer(async (req, res) => {
 });
 
 /* ---------- Fenêtre d'application ---------- */
-function openWindow() {
+function browserExe() {
   const candidates = [
     process.env['ProgramFiles(x86)'] + '\\Microsoft\\Edge\\Application\\msedge.exe',
     process.env.ProgramFiles + '\\Microsoft\\Edge\\Application\\msedge.exe',
     process.env.ProgramFiles + '\\Google\\Chrome\\Application\\chrome.exe',
     process.env.LOCALAPPDATA + '\\Google\\Chrome\\Application\\chrome.exe',
   ];
-  const exe = candidates.find(c => c && fs.existsSync(c));
-  if (exe) {
-    spawn(exe, [`--app=${URL_APP}`, '--window-size=1480,940', `--user-data-dir=${path.join(DATA, 'window-profile')}`, '--no-first-run'], { detached: true, stdio: 'ignore' }).unref();
-  } else {
-    spawn('cmd', ['/c', 'start', '', URL_APP], { detached: true, stdio: 'ignore' }).unref();
-  }
+  return candidates.find(c => c && fs.existsSync(c));
 }
+function openApp(url, size, profile) {
+  const exe = browserExe();
+  if (exe) spawn(exe, [`--app=${url}`, `--window-size=${size}`, `--user-data-dir=${path.join(DATA, profile)}`, '--no-first-run'], { detached: true, stdio: 'ignore' }).unref();
+  else spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore' }).unref();
+}
+const openWindow = () => openApp(URL_APP, '1480,940', 'window-profile');
+// widget : profil séparé, pour que la petite taille de fenêtre soit respectée
+const openWidget = () => openApp(URL_APP + 'widget.html', '400,290', 'widget-profile');
 
 // Un serveur tourne déjà sur le port : si c'est une ancienne version de l'appli, on la remplace.
 async function replaceOldServer() {
@@ -119,13 +126,13 @@ server.on('error', async e => {
   if (e.code !== 'EADDRINUSE') throw e;
   if (!server._retried && await replaceOldServer()) { server._retried = true; console.log('Ancienne version arrêtée, redémarrage.'); return server.listen(PORT, '127.0.0.1'); }
   console.log('Déjà lancé : ouverture de la fenêtre.');
-  if (APP_MODE) openWindow();
+  if (APP_MODE) openStart();
   setTimeout(() => process.exit(0), 500);
 });
 server.on('listening', () => {
   console.log(`Letterboxd Stats → ${URL_APP}`);
   if (APP_MODE) {
-    openWindow();
+    openStart();
     // s'arrête tout seul quand la fenêtre est fermée (plus de ping) et qu'aucun travail n'est en cours
     setInterval(async () => { if (!core.busy() && Date.now() - lastPing > 60000) { await core.flush(); process.exit(0); } }, 10000);
   }

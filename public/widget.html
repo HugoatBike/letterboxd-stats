@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Letterboxd Stats · widget</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="widget.css">
+</head>
+<body>
+<main id="w">
+  <header>
+    <button id="openApp" class="brand" title="Ouvrir Letterboxd Stats"><img src="icon.svg" alt=""><span>Letterboxd Stats</span></button>
+    <span id="upd" class="muted"></span>
+  </header>
+  <section class="nums">
+    <div><b id="nMonth">–</b><span id="lMonth">films ce mois-ci</span></div>
+    <div><b id="nYear">–</b><span id="lYear">cette année</span></div>
+    <div><b id="nTop">–</b><span>du Top 500</span></div>
+  </section>
+  <p id="last" class="line"></p>
+  <section class="idea">
+    <div class="lab" id="ideaLab">Idée pour ce soir</div>
+    <a id="idea" target="_blank" rel="noopener"></a>
+    <button id="reroll" title="Autre idée">↻ Autre idée</button>
+  </section>
+</main>
+<script src="widget-data.js"></script>
+<script src="widget.js"></script>
+</body>
+</html>

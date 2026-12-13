@@ -86,6 +86,13 @@ async function setup() {
     await P.Share.share({ title: 'Mon année en films', files: [uri] });
   };
 
+  // widget de l'écran d'accueil : l'appli lui envoie un résumé à chaque actualisation
+  const reg = window.capacitorExports?.registerPlugin || window.Capacitor?.registerPlugin;
+  const widget = !TEST && reg ? reg('WidgetBridge') : null;
+  window.LBX_WIDGET_UPDATE = d => {
+    if (widget) widget.update({ data: JSON.stringify(d) }).catch(() => {});
+  };
+
   // liens externes (Letterboxd…) : ouverts dans le navigateur du téléphone
   document.addEventListener('click', e => {
     const a = e.target.closest('a[href^="http"]');

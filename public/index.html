@@ -33,6 +33,7 @@
     <button id="menuBtn" class="btn ghost icon" title="Paramètres">⚙</button>
     <div id="menu" class="menu" hidden>
       <button data-act="import">Importer un nouvel export…</button>
+      <button data-act="widget">Ouvrir le widget</button>
       <button data-act="retry">Relancer l'enrichissement des films</button>
       <button data-act="reset" class="danger">Déconnecter / effacer mes données</button>
     </div>
@@ -86,6 +87,8 @@
     <button data-tab="wheel">Roue du Top 500</button>
     <button data-tab="quiz">Quiz</button>
     <button data-tab="wrapped">Mon année</button>
+    <button data-tab="challenge">Défi Top 500</button>
+    <button data-tab="duel">Mon classement</button>
     <button data-tab="habits">Habitudes</button>
     <button data-tab="ratings">Notes</button>
     <button data-tab="genres">Genres & thèmes</button>
@@ -224,6 +227,29 @@
     </div>
   </section>
 
+  <section data-panel="challenge" hidden>
+    <div id="chalBody"><div class="empty">Chargement du Top 500…</div></div>
+  </section>
+
+  <section data-panel="duel" hidden>
+    <div class="duelwrap">
+      <div class="card">
+        <div class="row between">
+          <div><h3>Lequel tu préfères ?</h3><p class="sub" id="duelSub"></p></div>
+          <div class="row"><button id="duelSkip" class="btn ghost">Je ne sais pas</button></div>
+        </div>
+        <div id="duelArena" class="duel"></div>
+        <p class="muted qbest">Clique sur ton préféré (ou touches ← et →). Chaque duel affine ton classement personnel, plus précis que les demi-étoiles, et les recommandations de l'onglet « Pour toi » en tiennent compte.</p>
+      </div>
+      <div class="card">
+        <div class="row between"><h3>Ton classement</h3><button id="duelReset" class="btn ghost small">Recommencer</button></div>
+        <p class="sub" id="rankSub"></p>
+        <div id="duelRank" class="drank"></div>
+        <div class="center"><button id="duelAll" class="btn ghost" hidden>Voir tout le classement</button></div>
+      </div>
+    </div>
+  </section>
+
   <section data-panel="habits" hidden>
     <div class="grid">
       <div class="card span2"><h3 id="perTitle">Films par année</h3><p class="sub">Premières vues et revisionnages</p><div class="ch tall"><canvas id="cPerPeriod"></canvas></div></div>
@@ -291,6 +317,7 @@
 </main>
 
 <div id="tip" class="tip" hidden></div>
+<script src="widget-data.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

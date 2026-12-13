@@ -30,6 +30,9 @@
   - [Roue du Top 500](#roue-du-top-500)
   - [Quiz](#quiz)
   - [Mon année](#mon-année)
+  - [Défi Top 500](#défi-top-500)
+  - [Mon classement](#mon-classement)
+  - [Widget](#widget)
   - [Habitudes](#habitudes)
   - [Notes](#notes)
   - [Genres & thèmes](#genres--thèmes)
@@ -57,7 +60,7 @@
    git clone https://github.com/HugoatBike/letterboxd-stats.git
    ```
    Sans git, tu peux aussi passer par le bouton **Code → Download ZIP** en haut de cette page, puis décompresser le fichier.
-2. Dans le dossier du projet, fais un clic droit sur **`Installer le raccourci.ps1`**, puis **Exécuter avec PowerShell**. Un raccourci **Letterboxd Stats** est créé sur le Bureau et dans le menu Démarrer.
+2. Dans le dossier du projet, fais un clic droit sur **`Installer le raccourci.ps1`**, puis **Exécuter avec PowerShell**. Deux raccourcis sont créés sur le Bureau et dans le menu Démarrer : **Letterboxd Stats** (l'application) et **Letterboxd Stats - Widget** (la mini-fenêtre, voir [Widget](#widget)).
 3. Double-clique sur le raccourci. L'application s'ouvre dans sa propre fenêtre.
 
 > Si Windows bloque le script PowerShell, double-clique directement sur **`Letterboxd Stats.vbs`** : ça lance l'application de la même façon.
@@ -88,6 +91,7 @@ L'application existe aussi en version Android native. Elle a les mêmes onglets,
 - **Connexion :** la même que sur PC. Pour l'historique complet, fais l'export sur [letterboxd.com/settings/data](https://letterboxd.com/settings/data/) depuis le navigateur du téléphone, puis touche **Choisir mon fichier ZIP** dans l'appli (le fichier est dans *Téléchargements*). Tu peux aussi juste entrer ton pseudo.
 - **Tes données restent dans l'appli**, sur le téléphone. Elles sont indépendantes de la version PC : connecte ton compte une fois sur chaque appareil.
 - **Mon année :** le bouton **Partager / enregistrer l'image** ouvre le menu de partage d'Android, pour enregistrer l'image dans ta galerie ou l'envoyer directement.
+- **Widget d'écran d'accueil :** appui long sur l'écran d'accueil → **Widgets** → **Letterboxd Stats**, puis place-le où tu veux (voir [Widget](#widget)).
 - **Liens Letterboxd :** ils s'ouvrent dans le navigateur du téléphone, ou dans l'appli Letterboxd si elle est installée.
 
 ---
@@ -180,6 +184,45 @@ Ton récap de l'année en **une image prête à partager**, au format 4:5 (1080 
 
 Deux boutons : **Télécharger l'image**, qui l'enregistre en PNG dans ton dossier Téléchargements, et **Copier l'image**, pour la coller directement avec Ctrl+V dans une conversation.
 
+### Défi Top 500
+
+<p>
+  <img src="docs/captures/defi-top500.png" width="900" alt="Défi Top 500 : progression, badges par décennie et mosaïque des 500 films">
+</p>
+
+Combien de films du **Top 500 officiel de Letterboxd** as-tu vus ?
+- **Ta progression** sur le Top 10, 50, 100, 250 et 500, et ce qu'il te manque pour la médaille suivante.
+- **Des badges par décennie** : 🥉 à 25 % des films de la décennie vus, 🥈 à 50 %, 🥇 à 75 %, 🏆 à 100 %.
+- **La mosaïque des 500** : une case par film, du n° 1 au n° 500. Les films vus sont en vert, ceux de ta watchlist encadrés en bleu. Survole une case pour voir le titre ; clique pour ouvrir la fiche.
+- **Les films à voir pour ta prochaine médaille** (ta watchlist d'abord), les mieux classés que tu n'as pas encore vus, et un bouton pour laisser la roue choisir.
+
+### Mon classement
+
+<p>
+  <img src="docs/captures/mon-classement.png" width="900" alt="Duels entre deux films et classement personnel">
+</p>
+
+Un **tournoi entre tes films** : deux films que tu as notés s'affrontent, tu cliques sur ton préféré (ou touches **←** et **→**, **↓** pour passer).
+- Les duels opposent en priorité des films **peu comparés et de niveau proche**, là où les demi-étoiles ne suffisent pas à départager.
+- Chaque choix met à jour un **score Elo**, qui part de ta note. Le classement à droite se précise au fil des duels ; **Voir tout** affiche tous tes films.
+- **Les recommandations en tiennent compte :** dès 3 duels, la note d'un film est corrigée (jusqu'à ±0,3 étoile) selon son classement. L'onglet « Pour toi » apprend donc aussi de tes duels.
+- Les duels sont gardés sur l'appareil. **Recommencer** les efface.
+
+### Widget
+
+<p>
+  <img src="docs/captures/widget-pc.png" width="400" alt="Mini-fenêtre widget sur PC">
+</p>
+
+Un résumé à garder sous les yeux :
+- le nombre de **films vus ce mois-ci et cette année**, et de films du **Top 500** vus ;
+- ton **dernier film** avec ta note ;
+- une **idée pour ce soir**, tirée de ta watchlist (ou du Top 500 si elle est vide), avec un bouton **↻** pour en changer.
+
+**Sur PC :** c'est une petite fenêtre à part. Lance le raccourci **Letterboxd Stats - Widget**, ou passe par le menu **⚙ → Ouvrir le widget**. Elle se met à jour toute seule ; clique sur le titre pour ouvrir l'application.
+
+**Sur Android :** c'est un vrai widget d'écran d'accueil. Appui long sur l'écran d'accueil → **Widgets** → **Letterboxd Stats**. Il se met à jour à chaque ouverture de l'appli. Touche le widget pour ouvrir l'appli, ou l'idée du soir pour ouvrir sa fiche Letterboxd.
+
 ### Habitudes
 
 <img src="docs/captures/habits.png" width="900" alt="Habitudes de visionnage">
@@ -244,7 +287,7 @@ Ton journal complet, avec une recherche par film, réalisateur ou tag, et pour c
  ┌────────────────────────────────────────────────────────────┐
  │  public/ (HTML, CSS, JS + Chart.js)                        │
  │  graphiques · modèle de recommandation · roue · quiz       │
- │  image « Mon année »                                       │
+ │  image « Mon année » · défi Top 500 · duels · widget       │
  └────────────────────────────────────────────────────────────┘
                            │
                            ▼
@@ -256,7 +299,8 @@ Ton journal complet, avec une recherche par film, réalisateur ou tag, et pour c
 1. **Point de départ :** ta note moyenne, ajustée selon l'écart du film par rapport à la moyenne du public. Le poids donné au public (« tu suis l'avis du public à X % ») est appris sur tes propres notes.
 2. **Correction par trait :** pour chaque trait (réalisateur, genre, thème, acteur, pays, langue, époque), le modèle mesure de combien tes notes s'écartent de ce point de départ. Un trait vu sur peu de films compte peu.
 3. **Réglage et contrôle :** la force de ces corrections est choisie par **validation croisée**. Le modèle prédit chaque note sans l'avoir vue, ce qui donne aussi l'erreur moyenne affichée à l'écran.
-4. **Films proposés :** les candidats viennent des films similaires à tes préférés, de la filmographie de tes réalisateurs favoris et de ta watchlist.
+4. **Tes duels :** dès 3 duels, la note d'un film est corrigée (au plus ±0,3 étoile) selon son score Elo dans « Mon classement ».
+5. **Films proposés :** les candidats viennent des films similaires à tes préférés, de la filmographie de tes réalisateurs favoris et de ta watchlist.
 
 ---
 
@@ -301,6 +345,7 @@ npm install
 npm run build:www
 npx cap add android      # une seule fois
 npx cap sync android
+node tools/add-android-widget.mjs   # ajoute le widget d'écran d'accueil
 npx cap open android     # ouvre le projet dans Android Studio
 ```
 
@@ -318,7 +363,9 @@ Variables d'environnement :
 | `lib/parsers.mjs` | Lecture du ZIP (sans bibliothèque externe), du CSV, des pages film, des listes, des filmographies et du RSS |
 | `server.mjs` | Serveur PC : branche le cœur sur Node, sert l'interface, ouvre la fenêtre, se ferme tout seul |
 | `public/native.mjs` | Appli Android : branche le cœur sur le réseau natif et le stockage du téléphone (sans effet sur PC) |
-| `public/index.html` · `style.css` · `app.js` | Interface : onglets, graphiques, modèle de recommandation, roue, quiz, image « Mon année » |
+| `public/index.html` · `style.css` · `app.js` | Interface : onglets, graphiques, modèle de recommandation, roue, quiz, image « Mon année », défi Top 500, duels |
+| `public/widget.html` · `widget.css` · `widget.js` · `widget-data.js` | Mini-fenêtre widget du PC ; `widget-data.js` prépare aussi les données du widget Android |
+| `android-widget/` · `tools/add-android-widget.mjs` | Widget d'écran d'accueil Android (Java + mises en page), ajouté au projet Capacitor pendant la construction |
 | `public/vendor/chart.umd.min.js` | [Chart.js](https://www.chartjs.org/) 4.4.7 (licence MIT) |
 | `tools/make-icon.mjs` | Génère `public/icon.ico` |
 | `tools/build-www.mjs` | Prépare `www/`, le contenu de l'appli Android (interface + cœur + scripts Capacitor) |
@@ -339,6 +386,7 @@ Variables d'environnement :
 | `GET /api/film?slug=…` | Fiche d'un film, récupérée si besoin |
 | `GET /api/img?u=…` | Relais des affiches `*.ltrbxd.com`, pour pouvoir exporter l'image « Mon année » |
 | `POST /api/reset` | Efface les données importées |
+| `POST /api/open` · `POST /api/open-widget` | Ouvre la fenêtre principale ou la mini-fenêtre widget |
 
 ---
 

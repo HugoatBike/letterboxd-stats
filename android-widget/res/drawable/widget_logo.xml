@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logo de l'appli (même dessin que tools/logo.mjs) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="64" android:viewportHeight="64">
+    <path android:fillColor="#3a434d" android:pathData="M12.2,52.8 H51.8 A1.2,1.2 0 0 1 51.8,55.2 H12.2 A1.2,1.2 0 0 1 12.2,52.8 Z" />
+    <path android:fillColor="#ff8000" android:pathData="M13,50 V38 A7,7 0 0 1 27,38 V50 Z" />
+    <path android:fillColor="#00e054" android:fillAlpha="0.92" android:pathData="M25,50 V29 A7,7 0 0 1 39,29 V50 Z" />
+    <path android:fillColor="#40bcf4" android:fillAlpha="0.92" android:pathData="M37,50 V19 A7,7 0 0 1 51,19 V50 Z" />
+</vector>

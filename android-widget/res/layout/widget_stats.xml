@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:src="@drawable/widget_logo" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:text="Letterboxd Stats"
+            android:textColor="#e8ecef"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal">
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_chip"
+            android:orientation="vertical"
+            android:padding="8dp">
+            <TextView android:id="@+id/w_month" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="–" android:textColor="#ff8000" android:textSize="22sp" android:textStyle="bold" />
+            <TextView android:id="@+id/w_month_lab" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:ellipsize="end" android:maxLines="1" android:text="ce mois-ci" android:textColor="#95a3b1" android:textSize="11sp" />
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_chip"
+            android:orientation="vertical"
+            android:padding="8dp">
+            <TextView android:id="@+id/w_year" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="–" android:textColor="#00e054" android:textSize="22sp" android:textStyle="bold" />
+            <TextView android:id="@+id/w_year_lab" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:ellipsize="end" android:maxLines="1" android:text="cette année" android:textColor="#95a3b1" android:textSize="11sp" />
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="@drawable/widget_chip"
+            android:orientation="vertical"
+            android:padding="8dp">
+            <TextView android:id="@+id/w_top" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="–" android:textColor="#40bcf4" android:textSize="22sp" android:textStyle="bold" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:ellipsize="end" android:maxLines="1" android:text="du Top 500" android:textColor="#95a3b1" android:textSize="11sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/w_last"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="Ouvre l'appli pour connecter ton compte"
+        android:textColor="#95a3b1"
+        android:textSize="12sp" />
+
+    <LinearLayout
+        android:id="@+id/w_idea_box"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:background="@drawable/widget_chip"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="10dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="4dp"
+        android:paddingBottom="6dp">
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+            <TextView android:id="@+id/w_idea_lab" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:maxLines="1" android:text="IDÉE POUR CE SOIR" android:textColor="#95a3b1" android:textSize="10sp" />
+            <TextView android:id="@+id/w_idea" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:ellipsize="end" android:maxLines="1" android:text="–" android:textColor="#e8ecef" android:textSize="14sp" android:textStyle="bold" />
+        </LinearLayout>
+        <TextView
+            android:id="@+id/w_reroll"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:gravity="center"
+            android:text="↻"
+            android:textColor="#e8ecef"
+            android:textSize="20sp" />
+    </LinearLayout>
+</LinearLayout>

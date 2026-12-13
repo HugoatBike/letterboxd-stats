@@ -39,8 +39,19 @@ async function refresh() {
   const has = Object.keys(S.lib.films).length > 0;
   $('#onboard').hidden = has; $('#dash').hidden = !has; $('#controls').hidden = !has;
   if (has) { buildYearSel(); renderAll(); }
+  if (has) pushWidget();
   updateProgress(s.status);
   if (s.status.running) startPolling();
+}
+
+// envoie les données du widget à Android (le widget PC les calcule lui-même)
+async function pushWidget() {
+  if (!window.LBX_WIDGET_UPDATE) return;
+  try {
+    const top = W.top || await api('top500').catch(() => null);
+    if (top) W.top = top;
+    await window.LBX_WIDGET_UPDATE(widgetData(S.lib, S.meta, top));
+  } catch (e) { console.warn('widget', e); }
 }
 
 function startPolling() {
@@ -139,7 +150,7 @@ function renderTab(t) {
   if (S.rendered[t]) return;
   S.rendered[t] = true;
   const D = dataset();
-  ({ overview, reco, wheel, quiz, wrapped, habits, ratings, genres, people, world, diary })[t](D);
+  ({ overview, reco, wheel, quiz, wrapped, challenge, duel, habits, ratings, genres, people, world, diary })[t](D);
 }
 
 function renderHeader() {
@@ -515,10 +526,12 @@ const signed =(n, d = 1) => (n >= 0 ? '+' : '−') + comma(Math.abs(n), d);
 function ratedRows() {
   const last = {};
   for (const e of S.lib.diary) if (e.rating) last[e.key] = e.rating;
+  const adj = duelAdjust();
   return Object.values(S.lib.films)
     .filter(f => f.watched && f.slug && S.meta[f.slug])
     .map(f => ({ f, m: S.meta[f.slug], r: f.rating ?? last[f.key] ?? null }))
-    .filter(x => x.r);
+    .filter(x => x.r)
+    .map(x => { const d = adj[x.f.key]; return d ? { ...x, r: x.r + d } : x; }); // affiné par les duels
 }
 
 function trainModel(rows) {
@@ -1182,6 +1195,177 @@ async function drawWrapped() {
   font(500, 17); txt(S.lib.username ? `letterboxd.com/${S.lib.username}` : '', P, FH - 30, C.ter); txt('Fait avec Letterboxd Stats', FW - P, FH - 30, C.ter, 'right');
 }
 
+/* ===== Défi Top 500 ===== */
+const MEDALS = [[1, '🏆', 'le trophée'], [.75, '🥇', "l'or"], [.5, '🥈', "l'argent"], [.25, '🥉', 'le bronze']];
+const medalOf = p => MEDALS.find(([t]) => p >= t) || null;
+function nextMedal(seen, total) {
+  for (const [t, ic, nm] of [...MEDALS].reverse()) { const need = Math.ceil(t * total) - seen; if (need > 0) return { need, ic, nm }; }
+  return null;
+}
+const decadeOf = y => !y ? null : y < 1930 ? 1920 : Math.floor(y / 10) * 10;
+const decadeLabel = d => d === 1920 ? 'Avant 1930' : `Années ${String(d).slice(2)}`;
+
+async function challenge() {
+  const box = $('#chalBody');
+  if (!W.top) {
+    try { W.top = await api('top500'); }
+    catch (e) { box.innerHTML = `<div class="card"><div class="empty">${esc(e.message)}</div></div>`; return; }
+  }
+  const { seen, wl } = wheelLibrary();
+  const films = W.top.films, N = films.length;
+  const isSeen = f => seen.has(f.slug);
+  const inWl = f => wl.has(f.slug) || wl.has(`${f.name.toLowerCase()}|${f.year || ''}`);
+  const total = films.filter(isSeen).length;
+  const bar = (s, t, color = 'var(--lb-green)') => `<div class="cbar"><div style="width:${t ? 100 * s / t : 0}%;background:${color}"></div></div>`;
+
+  // paliers du classement
+  const tiers = [10, 50, 100, 250, 500].filter(t => t <= N).map(t => {
+    const s = films.filter(f => f.rank <= t && isSeen(f)).length, md = medalOf(s / t);
+    return `<div class="tier"><div class="row between"><b>Top ${t}</b><span>${md ? md[1] + ' ' : ''}${s} / ${t}</span></div>${bar(s, t)}</div>`;
+  }).join('');
+
+  // badges par décennie
+  const decs = new Map();
+  for (const f of films) { const d = decadeOf(f.year); if (d == null) continue; const o = decs.get(d) || decs.set(d, { all: [], seen: 0 }).get(d); o.all.push(f); if (isSeen(f)) o.seen++; }
+  const decList = [...decs.entries()].sort((a, b) => a[0] - b[0]);
+  const badges = decList.map(([d, o]) => {
+    const md = medalOf(o.seen / o.all.length), nx = nextMedal(o.seen, o.all.length);
+    return `<div class="badge2 ${md ? 'got' : ''}">
+      <div class="medal">${md ? md[1] : '○'}</div>
+      <div style="min-width:0;flex:1"><div class="row between"><b>${decadeLabel(d)}</b><span class="muted">${o.seen} / ${o.all.length}</span></div>
+      ${bar(o.seen, o.all.length, md ? 'var(--lb-orange)' : 'var(--lb-blue)')}
+      <div class="nx">${nx ? `encore ${nx.need} pour ${nx.ic}` : 'décennie complète !'}</div></div></div>`;
+  }).join('');
+
+  // pour progresser : la décennie la plus proche de sa prochaine médaille, puis les mieux classés non vus
+  const target = decList.map(([d, o]) => ({ d, o, nx: nextMedal(o.seen, o.all.length) })).filter(x => x.nx).sort((a, b) => a.nx.need - b.nx.need || b.o.seen - a.o.seen)[0];
+  const item = f => `<a class="cl" href="https://letterboxd.com/film/${esc(f.slug)}/" target="_blank" rel="noopener"><span class="r">#${f.rank}</span><span class="n">${esc(f.name)}</span><span class="y">${f.year || ''}${inWl(f) ? ' · <i>watchlist</i>' : ''}</span></a>`;
+  const nextList = target ? target.o.all.filter(f => !isSeen(f)).sort((a, b) => (inWl(b) - inWl(a)) || a.rank - b.rank).slice(0, 6) : [];
+  const bestUnseen = films.filter(f => !isSeen(f)).slice(0, 6);
+
+  // mosaïque des 500
+  const cells = films.map(f => {
+    const s = isSeen(f), w = !s && inWl(f), r = seen.get(f.slug);
+    return `<a class="mc ${s ? 'seen' : w ? 'wl' : ''}" href="https://letterboxd.com/film/${esc(f.slug)}/" target="_blank" rel="noopener" data-tip="#${f.rank} ${esc(f.name)}${f.year ? ' (' + f.year + ')' : ''}${s ? ' · vu' + (r ? ' ' + stars(r) : '') : w ? ' · dans ta watchlist' : ''}"></a>`;
+  }).join('');
+
+  const nxAll = nextMedal(total, N), pct = 100 * total / N;
+  box.innerHTML = `<div class="grid">
+    <div class="card span3 chalhero">
+      <div class="big"><span>${total}</span><small> / ${N}</small></div>
+      <div style="flex:1;min-width:0">
+        <h3>Films du Top 500 de Letterboxd que tu as vus</h3>
+        <p class="sub">${pct < 1 ? 'Le début de l’aventure' : `${comma(pct, 1)} % du classement`}${nxAll ? ` · encore ${nxAll.need} film${nxAll.need > 1 ? 's' : ''} pour ${nxAll.ic} ${nxAll.nm}` : ' · tu as tout vu !'}</p>
+        <div class="tiers">${tiers}</div>
+      </div>
+    </div>
+    <div class="card span3"><h3>Badges par décennie</h3><p class="sub">🥉 25 % · 🥈 50 % · 🥇 75 % · 🏆 100 % des films de la décennie dans le Top 500</p><div class="badges">${badges}</div></div>
+    <div class="card span2"><h3>Les 500, d'un coup d'œil</h3><p class="sub">Une case par film, du n° 1 au n° ${N} · <span class="lg seen"></span> vu · <span class="lg wl"></span> dans ta watchlist</p><div class="mosaic">${cells}</div></div>
+    <div class="card">
+      ${target ? `<h3>Pour ${target.nx.ic} ${decadeLabel(target.d).toLowerCase()}</h3><p class="sub">Il t'en manque ${target.nx.need}. Ta watchlist d'abord, puis les mieux classés :</p><div class="clist">${nextList.map(item).join('')}</div>` : ''}
+      <h3 style="margin-top:18px">Les mieux classés que tu n'as pas vus</h3><div class="clist">${bestUnseen.map(item).join('')}</div>
+      <button class="btn ghost big" data-goto="wheel">🎲 Laisser la roue choisir</button>
+    </div>
+  </div>`;
+}
+
+/* ===== Mon classement (duels) ===== */
+const DUEL_KEY = 'lbx-duel';
+const DU = { st: null, pool: [], mean: 3, pair: null, recent: [], showAll: false };
+function duelState() { return DU.st ||= JSON.parse(localStorage.getItem(DUEL_KEY) || '{"elo":{},"n":{},"total":0}'); }
+const saveDuel = () => localStorage.setItem(DUEL_KEY, JSON.stringify(DU.st));
+// score de départ : déduit de ta note, pour que le classement parte de ce que tu as déjà dit
+const duelBase = (r, mean) => 1000 + ((r ?? mean) - mean) * 120;
+const eloOf = x => duelState().elo[x.f.key] ?? duelBase(x.r, DU.mean);
+
+function duelPoolBuild() {
+  const last = {};
+  for (const e of S.lib.diary) if (e.rating) last[e.key] = e.rating;
+  const pool = Object.values(S.lib.films).filter(f => f.watched).map(f => ({ f, m: f.slug ? S.meta[f.slug] : null, r: f.rating ?? last[f.key] ?? null }));
+  const rs = pool.filter(x => x.r).map(x => x.r);
+  return { pool, mean: rs.length ? avg(rs) : 3 };
+}
+
+// correction fine des notes d'après les duels (utilisée par le modèle de recommandation)
+function duelAdjust() {
+  const st = duelState(), out = {};
+  if (!st.total) return out;
+  const { pool, mean } = duelPoolBuild();
+  for (const x of pool) {
+    if (!x.r || (st.n[x.f.key] || 0) < 3 || st.elo[x.f.key] == null) continue;
+    out[x.f.key] = Math.max(-.3, Math.min(.3, (st.elo[x.f.key] - duelBase(x.r, mean)) / 300));
+  }
+  return out;
+}
+
+function pickPair() {
+  const st = duelState(), pool = DU.pool;
+  const free = pool.filter(x => !DU.recent.includes(x.f.key));
+  const src = free.length >= 2 ? free : pool;
+  const minN = Math.min(...src.map(x => st.n[x.f.key] || 0));
+  const fresh = src.filter(x => (st.n[x.f.key] || 0) <= minN + 1); // les moins comparés d'abord
+  const a = fresh[Math.floor(rnd() * fresh.length)];
+  const near = src.filter(x => x !== a).sort((p, q) => Math.abs(eloOf(p) - eloOf(a)) - Math.abs(eloOf(q) - eloOf(a))).slice(0, 6); // adversaire de niveau proche
+  const b = near[Math.floor(rnd() * near.length)];
+  return rnd() < .5 ? [a, b] : [b, a];
+}
+
+function duel() {
+  ({ pool: DU.pool, mean: DU.mean } = duelPoolBuild());
+  if (DU.pool.length < 4) {
+    $('#duelArena').innerHTML = '<div class="empty">Il faut au moins 4 films vus pour faire des duels.</div>';
+    $('#duelSkip').hidden = true; renderRanking(); return;
+  }
+  nextDuel(); renderRanking();
+}
+
+function nextDuel() {
+  DU.pair = pickPair();
+  DU.recent = DU.pair.map(x => x.f.key).concat(DU.recent).slice(0, Math.min(6, DU.pool.length - 2));
+  const card = (x, i) => `<button class="dcard" data-vote="${i}">
+    ${poster(x.m)}
+    <div class="t">${esc(x.m?.title || x.f.name)}</div>
+    <div class="d">${x.f.year || ''}${x.r ? ` · <span class="stars">${stars(x.r)}</span>` : ''}</div>
+  </button>`;
+  $('#duelArena').innerHTML = card(DU.pair[0], 0) + '<div class="vs">VS</div>' + card(DU.pair[1], 1);
+  const st = duelState();
+  $('#duelSub').textContent = `${fmt(st.total)} duel${st.total > 1 ? 's' : ''} joué${st.total > 1 ? 's' : ''} · ${DU.pool.length} films à départager`;
+}
+
+function vote(i) {
+  if (!DU.pair) return;
+  if (i >= 0) {
+    const st = duelState(), w = DU.pair[i], l = DU.pair[1 - i];
+    const ew = eloOf(w), el = eloOf(l), exp = 1 / (1 + 10 ** ((el - ew) / 400));
+    const k = x => (st.n[x.f.key] || 0) < 6 ? 48 : 24; // un film peu comparé bouge plus vite
+    st.elo[w.f.key] = ew + k(w) * (1 - exp);
+    st.elo[l.f.key] = el - k(l) * (1 - exp);
+    st.n[w.f.key] = (st.n[w.f.key] || 0) + 1; st.n[l.f.key] = (st.n[l.f.key] || 0) + 1;
+    st.total++; saveDuel();
+    RS.model = null; S.rendered.reco = false; // les recommandations seront recalculées
+    const el2 = $(`#duelArena [data-vote="${i}"]`); el2?.classList.add('won');
+  }
+  setTimeout(() => { nextDuel(); renderRanking(); }, i >= 0 ? 180 : 0);
+}
+
+function renderRanking() {
+  const st = duelState();
+  const list = [...DU.pool].sort((a, b) => eloOf(b) - eloOf(a) || (b.r || 0) - (a.r || 0));
+  const never = list.filter(x => !st.n[x.f.key]).length;
+  $('#rankSub').textContent = st.total
+    ? `${never ? `${never} film${never > 1 ? 's' : ''} pas encore comparé${never > 1 ? 's' : ''} : leur place vient de ta note.` : 'Tous tes films ont été comparés au moins une fois.'}`
+    : 'Pour l’instant, l’ordre vient de tes notes. Fais quelques duels pour le préciser.';
+  const shown = DU.showAll ? list : list.slice(0, 20);
+  $('#duelRank').innerHTML = shown.map((x, i) => `<div class="dr ${st.n[x.f.key] ? '' : 'new'}">
+    <span class="i">${i + 1}</span>${poster(x.m)}
+    <span class="n">${esc(x.m?.title || x.f.name)} <span class="y">${x.f.year || ''}</span></span>
+    <span class="s">${x.r ? stars(x.r) : ''}</span>
+    <span class="c">${st.n[x.f.key] ? st.n[x.f.key] + ' duel' + (st.n[x.f.key] > 1 ? 's' : '') : '—'}</span>
+  </div>`).join('');
+  $('#duelAll').hidden = DU.showAll || list.length <= 20;
+  $('#duelReset').hidden = !st.total;
+}
+
 function showTab(t, initial) {
   S.tab = t;
   $$('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === t));
@@ -1291,6 +1475,22 @@ function wire() {
     if (/^[1-4]$/.test(e.key) && !Q.answered) answer(+e.key - 1);
     else if (e.key === 'Enter' && Q.answered) { e.preventDefault(); nextQ(); }
   });
+  // défi top 500
+  $('#chalBody').addEventListener('click', e => { const g = e.target.closest('[data-goto]'); if (g) showTab(g.dataset.goto); });
+  // classement (duels)
+  $('#duelArena').onclick = e => { const b = e.target.closest('[data-vote]'); if (b) vote(+b.dataset.vote); };
+  $('#duelSkip').onclick = () => vote(-1);
+  $('#duelAll').onclick = () => { DU.showAll = true; renderRanking(); };
+  $('#duelReset').onclick = () => {
+    if (!confirm('Effacer tous tes duels et repartir de tes notes ?')) return;
+    localStorage.removeItem(DUEL_KEY); DU.st = null; RS.model = null; S.rendered.reco = false; duel();
+  };
+  document.addEventListener('keydown', e => {
+    if (S.tab !== 'duel' || e.target.matches?.('input, select, textarea') || !DU.pair) return;
+    if (e.key === 'ArrowLeft') { e.preventDefault(); vote(0); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); vote(1); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); vote(-1); }
+  });
   // mon année
   $('#wrapYear').onchange = e => { WR.year = e.target.value; drawWrapped(); };
   const wrapBlob = () => new Promise(ok => $('#wrapCv').toBlob(ok, 'image/png'));
@@ -1317,6 +1517,10 @@ function wire() {
   $('#menu').onclick = async e => {
     const act = e.target.dataset.act;
     if (act === 'import') input.click();
+    if (act === 'widget') {
+      if (window.LBX_NATIVE) toast("Sur l'écran d'accueil : appui long sur un espace vide → Widgets → Letterboxd Stats.", false, 9000);
+      else api('open-widget', { method: 'POST' }).catch(err => toast(err.message, true));
+    }
     if (act === 'retry') { await api('enrich?retry=1', { method: 'POST' }); startPolling(); toast('Enrichissement relancé.'); }
     if (act === 'reset' && confirm('Effacer ton journal importé de cette appli ? (Ton compte Letterboxd n’est pas touché.)')) {
       try { await api('reset', { method: 'POST' }); S.year = 'all'; await refresh(); } catch (err) { toast(err.message, true); }
