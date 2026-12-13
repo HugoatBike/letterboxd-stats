@@ -2,6 +2,8 @@
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+// couleur #rrggbb avec transparence
+const alpha = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = n => n.toLocaleString('fr-FR');
 const avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
@@ -108,7 +110,7 @@ function chartDefaults() {
   Chart.defaults.animation.duration = 450;
   Chart.defaults.maintainAspectRatio = false;
   const tt = Chart.defaults.plugins.tooltip;
-  Object.assign(tt, { backgroundColor: '#0b0e11', borderColor: css('--line'), borderWidth: 1, titleColor: css('--text-primary'), bodyColor: css('--text-primary'), padding: 10, cornerRadius: 8, displayColors: false, titleFont: { weight: '600' } });
+  Object.assign(tt, { backgroundColor: css('--tip-bg'), borderColor: css('--line'), borderWidth: 1, titleColor: css('--text-primary'), bodyColor: css('--text-primary'), padding: 10, cornerRadius: 8, displayColors: false, titleFont: { weight: '600' } });
   Chart.defaults.plugins.legend.labels.boxWidth = 10;
   Chart.defaults.plugins.legend.labels.boxHeight = 10;
   Chart.defaults.plugins.legend.labels.useBorderRadius = true;
@@ -150,7 +152,7 @@ function renderTab(t) {
   if (S.rendered[t]) return;
   S.rendered[t] = true;
   const D = dataset();
-  ({ overview, reco, wheel, quiz, wrapped, challenge, duel, habits, ratings, genres, people, world, diary })[t](D);
+  ({ overview, reco, wheel, quiz, wrapped, challenge, duel, friends, habits, ratings, genres, people, world, diary })[t](D);
 }
 
 function renderHeader() {
@@ -222,7 +224,7 @@ function calendar(entries) {
   let start, end;
   if (S.year === 'all') { end = new Date(); start = new Date(end); start.setDate(start.getDate() - 364); $('#calSub').textContent = '12 derniers mois — chaque case est un jour'; }
   else { start = new Date(+S.year, 0, 1); end = new Date(+S.year, 11, 31); $('#calSub').textContent = `${S.year} — chaque case est un jour`; }
-  const ramp = ['#1a3a63', '#1b64be', '#338ced', '#84b9f3']; // séquentiel bleu
+  const ramp = [1, 2, 3, 4].map(i => css('--seq-' + i)); // séquentiel bleu, selon le thème
   const col = n => n === 0 ? '' : `background:${ramp[Math.min(n, 4) - 1]}`;
   const d = new Date(start); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); // lundi
   let html = '<div class="cal">', lastMonth = -1, total = 0, active = 0;
@@ -312,7 +314,7 @@ function habits({ entries, films }) {
   const tickDate = v => { const d = new Date(v); return byYear && pts.length && (pts.at(-1).x - pts[0].x) > 2 * 365 * 864e5 ? String(d.getFullYear()) : `${MONTHS[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`; };
   mount('cCumul', pts.length > 1 ? {
     type: 'line',
-    data: { datasets: [{ data: pts, borderColor: SER(1), borderWidth: 2, pointRadius: 0, pointHoverRadius: 5, pointHoverBackgroundColor: SER(1), pointHoverBorderColor: css('--surface-1'), pointHoverBorderWidth: 2, fill: true, backgroundColor: 'rgba(51,140,237,.10)', stepped: 'after' }] },
+    data: { datasets: [{ data: pts, borderColor: SER(1), borderWidth: 2, pointRadius: 0, pointHoverRadius: 5, pointHoverBackgroundColor: SER(1), pointHoverBorderColor: css('--surface-1'), pointHoverBorderWidth: 2, fill: true, backgroundColor: alpha(SER(1), .1), stepped: 'after' }] },
     options: { interaction: { mode: 'nearest', axis: 'x', intersect: false }, plugins: { legend: { display: false }, tooltip: { callbacks: { title: it => dFR(it[0].raw.d), label: c => `${fmt(c.raw.y)} visionnages au total` } } },
       scales: { x: noGrid({ type: 'linear', min: pts[0].x, max: pts.at(-1).x, ticks: { maxTicksLimit: 8, maxRotation: 0, callback: tickDate } }), y: axis({ beginAtZero: true }) } },
   } : null, 'Pas assez d’entrées.');
@@ -332,7 +334,7 @@ function ratings({ entries, films }) {
   mount('cScatter', both.length ? {
     type: 'scatter',
     data: { datasets: [
-      { label: 'Films', data: both.map(f => ({ x: f.m.avgRating, y: f.r, f })), backgroundColor: 'rgba(51,140,237,.55)', borderColor: css('--surface-1'), borderWidth: 1, pointRadius: 5, pointHoverRadius: 8, pointHoverBackgroundColor: SER(1) },
+      { label: 'Films', data: both.map(f => ({ x: f.m.avgRating, y: f.r, f })), backgroundColor: alpha(SER(1), .55), borderColor: css('--surface-1'), borderWidth: 1, pointRadius: 5, pointHoverRadius: 8, pointHoverBackgroundColor: SER(1) },
       { type: 'line', label: 'Même note que le public', data: [{ x: .5, y: .5 }, { x: 5, y: 5 }], borderColor: css('--text-tertiary'), borderDash: [4, 4], borderWidth: 1, pointRadius: 0 },
     ] },
     options: {
@@ -410,7 +412,7 @@ function genres({ films, entries }) {
         : pe.filter(e => e.f.m.genres.includes(name)).length;
       return tot ? +(100 * n / tot).toFixed(1) : 0;
     });
-    return { label: name, data, backgroundColor: name === 'Autres' ? '#4a535d' : SER(i + 1), borderColor: css('--surface-1'), borderWidth: { top: 2 }, borderSkipped: false, maxBarThickness: 56 };
+    return { label: name, data, backgroundColor: name === 'Autres' ? css('--other') : SER(i + 1), borderColor: css('--surface-1'), borderWidth: { top: 2 }, borderSkipped: false, maxBarThickness: 56 };
   });
   mount('cGenreEvo', {
     type: 'bar',
@@ -1366,6 +1368,245 @@ function renderRanking() {
   $('#duelReset').hidden = !st.total;
 }
 
+/* ===== Entre amis : comparaison ===== */
+const FR = { data: null, meta: {}, sel: localStorage.getItem('lbx-friend-sel'), busy: false, enriched: new Set() };
+
+async function loadFriends() {
+  const r = await api('friends');
+  FR.data = r.friends; FR.meta = r.meta;
+  if (!FR.data[FR.sel]) FR.sel = Object.keys(FR.data)[0] || null;
+}
+
+async function friends() {
+  if (!FR.data) {
+    $('#frBody').innerHTML = '<div class="card"><p class="muted">Chargement…</p></div>';
+    try { await loadFriends(); } catch (e) { $('#frBody').innerHTML = `<div class="card"><p class="muted">${esc(e.message)}</p></div>`; return; }
+  }
+  renderFriendChips();
+  renderFriend();
+}
+
+function renderFriendChips() {
+  const list = Object.values(FR.data || {}).sort((a, b) => a.username.localeCompare(b.username));
+  $('#frList').innerHTML = list.map(f => `<button class="frchip${f.id === FR.sel ? ' on' : ''}" data-fr="${esc(f.id)}">@${esc(f.username)}${f.source === 'zip' ? '' : ' <small>RSS</small>'}</button>`).join('')
+    || '<span class="muted">Aucun ami ajouté pour l’instant.</span>';
+}
+
+// mes notes (note actuelle, sinon dernière note du journal) et mes films vus
+function myRatings() {
+  const last = {};
+  for (const e of S.lib.diary) if (e.rating) last[e.key] = e.rating;
+  const seen = new Map(), bySlug = new Map();
+  for (const f of Object.values(S.lib.films)) if (f.watched) { seen.set(f.key, { f, r: f.rating ?? last[f.key] ?? null }); if (f.slug) bySlug.set(f.slug, f.key); }
+  return { seen, bySlug };
+}
+
+function compareWith(fr) {
+  const { seen, bySlug } = myRatings();
+  const wl = new Set(S.lib.watchlist.map(w => w.key));
+  const common = [], hisOnly = [];
+  for (const f of Object.values(fr.films)) {
+    const k = seen.has(f.key) ? f.key : f.slug && bySlug.get(f.slug);
+    if (k) common.push({ key: k, me: seen.get(k), fr: f });
+    else hisOnly.push(f);
+  }
+  const frKeys = new Set(common.map(c => c.key));
+  const mineOnly = [...seen.values()].filter(x => !frKeys.has(x.f.key));
+  const both = common.filter(c => c.me.r && c.fr.rating);
+  let score = null, mad = null, r = null;
+  if (both.length >= 3) {
+    mad = avg(both.map(c => Math.abs(c.me.r - c.fr.rating)));
+    let s = Math.max(0, 1 - mad / 2.5) * 100;
+    if (both.length >= 5) {
+      const ma = avg(both.map(c => c.me.r)), mb = avg(both.map(c => c.fr.rating));
+      let sab = 0, saa = 0, sbb = 0;
+      for (const c of both) { const a = c.me.r - ma, b = c.fr.rating - mb; sab += a * b; saa += a * a; sbb += b * b; }
+      if (saa && sbb) { r = sab / Math.sqrt(saa * sbb); s = s * .6 + (r + 1) / 2 * 100 * .4; }
+    }
+    score = Math.round(Math.min(100, Math.max(0, s)));
+  }
+  return { common, both, hisOnly, mineOnly, score, mad, r, wl };
+}
+
+const compatLabel = s => s >= 85 ? 'Âmes sœurs de cinéma' : s >= 70 ? 'Très compatibles' : s >= 55 ? 'Goûts proches' : s >= 40 ? 'Avis partagés' : 'Goûts opposés';
+const frMeta = f => (f.slug && (FR.meta[f.slug] || S.meta[f.slug])) || null;
+const myMeta = f => (f.slug && S.meta[f.slug]) || null;
+
+function renderFriend() {
+  const body = $('#frBody');
+  const fr = FR.data?.[FR.sel];
+  if (!fr) { body.innerHTML = ''; return; }
+  const C = compareWith(fr);
+  const nFr = Object.keys(fr.films).length;
+  const frRated = Object.values(fr.films).filter(f => f.rating);
+  const myRated = [...myRatings().seen.values()].filter(x => x.r);
+  const name = '@' + fr.username;
+  const rss = fr.source !== 'zip';
+
+  // ses coups de cœur que je n'ai pas vus, et mes coups de cœur à lui faire découvrir
+  const loves = C.hisOnly.filter(f => f.rating >= 4 || f.liked).sort((a, b) => (b.rating || 4.2) - (a.rating || 4.2) || b.liked - a.liked);
+  if (!RS.model) RS.model = fitModel();
+  const give = C.mineOnly.filter(x => x.r >= 4.5 || x.f.liked).sort((a, b) => (b.r || 0) - (a.r || 0)).slice(0, 12);
+  const agree = C.both.filter(c => c.me.r >= 4 && c.fr.rating >= 4).sort((a, b) => (b.me.r + b.fr.rating) - (a.me.r + a.fr.rating)).slice(0, 10);
+  const disagree = C.both.filter(c => Math.abs(c.me.r - c.fr.rating) >= 1.5).sort((a, b) => Math.abs(b.me.r - b.fr.rating) - Math.abs(a.me.r - a.fr.rating)).slice(0, 10);
+
+  const row = (m, title, year, a, b, href) => `<a class="frrow" href="${href}" target="_blank" rel="noopener">${poster(m)}
+    <span class="n">${esc(m?.title || title)} <span class="y">${year || ''}</span></span>
+    <span class="s"><small>toi</small>${a ? stars(a) : '–'}</span><span class="s alt"><small>${esc(name)}</small>${b ? stars(b) : '–'}</span></a>`;
+  const filmHref = (f, m) => f.slug ? `https://letterboxd.com/film/${esc(f.slug)}/` : esc(f.uri || '#');
+
+  body.innerHTML = `
+  <div class="grid">
+    <div class="card span3 frhero">
+      <div class="frscore">${C.score == null ? '<b>?</b>' : `<b>${C.score}<small>%</small></b>`}<span>${C.score == null ? 'pas assez de films notés en commun' : compatLabel(C.score)}</span></div>
+      <div class="frinfo">
+        <h3>Toi et <a href="https://letterboxd.com/${esc(fr.username)}/" target="_blank" rel="noopener">${esc(name)}</a>${fr.name ? ` <span class="muted">· ${esc(fr.name)}</span>` : ''}</h3>
+        <p class="sub">${fmt(C.common.length)} film${C.common.length > 1 ? 's' : ''} en commun · ${fmt(C.both.length)} noté${C.both.length > 1 ? 's' : ''} par vous deux${C.mad != null ? ` · écart moyen ${comma(C.mad, 1)} ★` : ''}${C.r != null ? ` · corrélation ${comma(C.r, 2)}` : ''}</p>
+        <div class="frstats">
+          <div><small>Films vus</small><b>${fmt(myRatings().seen.size)}</b><b class="alt">${fmt(nFr)}</b></div>
+          <div><small>Note moyenne</small><b>${myRated.length ? comma(avg(myRated.map(x => x.r)), 2) : '–'}</b><b class="alt">${frRated.length ? comma(avg(frRated.map(f => f.rating)), 2) : '–'}</b></div>
+          <div><small>Films ♥</small><b>${fmt(Object.values(S.lib.films).filter(f => f.liked).length)}</b><b class="alt">${fmt(Object.values(fr.films).filter(f => f.liked).length)}</b></div>
+        </div>
+        <p class="frlegend"><i class="me"></i>toi <i class="fr"></i>${esc(name)}</p>
+        ${rss ? `<p class="frnote">Comparaison faite sur ses <b>derniers films seulement</b> (flux RSS public). Chaque mise à jour en ajoute ; pour tout son historique, demande-lui son export ZIP (letterboxd.com/settings/data) et importe-le ici.</p>` : `<p class="sub">Export importé le ${new Date(fr.zipAt).toLocaleDateString('fr-FR')}${fr.rssAt ? ` · mis à jour par RSS le ${new Date(fr.rssAt).toLocaleDateString('fr-FR')}` : ''}.</p>`}
+        <div class="row">
+          <button class="btn ghost small" data-fract="rss">↻ Mettre à jour</button>
+          <button class="btn ghost small" data-fract="zip">${rss ? 'Importer son export ZIP…' : 'Réimporter son export…'}</button>
+          <button class="btn ghost small danger" data-fract="remove">Retirer</button>
+        </div>
+      </div>
+    </div>
+    <div class="card"><h3>Vos notes</h3><p class="sub">Part des films à chaque note</p><div class="ch"><canvas id="cFrDist"></canvas></div></div>
+    <div class="card"><h3>Coups de cœur communs</h3><p class="sub">Notés 4 ★ ou plus par vous deux</p><div class="frlist2">${agree.map(c => row(myMeta(c.me.f), c.me.f.name, c.me.f.year, c.me.r, c.fr.rating, filmHref(c.me.f))).join('') || '<p class="muted">Aucun pour l’instant.</p>'}</div></div>
+    <div class="card"><h3>Vos plus gros désaccords</h3><p class="sub">Au moins 1,5 ★ d’écart</p><div class="frlist2">${disagree.map(c => row(myMeta(c.me.f), c.me.f.name, c.me.f.year, c.me.r, c.fr.rating, filmHref(c.me.f))).join('') || '<p class="muted">Aucun : vous êtes d’accord sur tout ce que vous avez vu tous les deux.</p>'}</div></div>
+    <div class="card span3"><h3>Ses coups de cœur que tu n’as pas vus</h3><p class="sub" id="frLovesSub">${loves.length ? `Notés 4 ★ ou plus, ou aimés ♥ · ${fmt(loves.length)} film${loves.length > 1 ? 's' : ''}${RS.model ? ' · « pour toi » : la note que tu leur mettrais d’après ton profil' : ''}` : 'Rien pour l’instant.'}</p>
+      <div class="frgrid">${loves.slice(0, 24).map(f => {
+        const m = frMeta(f), wl = C.wl.has(f.key), p = m && RS.model ? predict(RS.model, m).p : null;
+        return `<a class="frcard" href="${filmHref(f)}" target="_blank" rel="noopener">${poster(m)}<span class="t">${esc(m?.title || f.name)}</span>
+          <span class="y">${f.year || ''}${wl ? ' · <em>dans ta watchlist</em>' : ''}</span>
+          <span class="s">${f.rating ? stars(f.rating) : ''}${f.liked ? ' <i>♥</i>' : ''}</span>${p ? `<span class="p">pour toi ≈ ${comma(p, 1)} ★</span>` : ''}</a>`;
+      }).join('')}</div></div>
+    <div class="card span3"><h3>À lui faire découvrir</h3><p class="sub">Tes films notés 4,5 ★ ou plus, ou aimés ♥, ${rss ? 'absents de ses derniers films (il ou elle les a peut-être déjà vus)' : 'qui ne sont pas dans son journal'}</p>
+      <div class="frgrid">${give.map(x => { const m = myMeta(x.f); return `<a class="frcard" href="${filmHref(x.f)}" target="_blank" rel="noopener">${poster(m)}<span class="t">${esc(m?.title || x.f.name)}</span><span class="y">${x.f.year || ''}</span><span class="s">${x.r ? stars(x.r) : ''}${x.f.liked ? ' <i>♥</i>' : ''}</span></a>`; }).join('') || '<p class="muted">Rien à proposer.</p>'}</div></div>
+  </div>`;
+
+  // répartition des notes : toi / ton ami, en % (deux séries, une légende)
+  const steps = [.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
+  const pct = list => steps.map(s => list.length ? +(100 * list.filter(r => r === s).length / list.length).toFixed(1) : 0);
+  mount('cFrDist', (myRated.length || frRated.length) ? {
+    type: 'bar',
+    data: { labels: steps.map(s => comma(s, s % 1 ? 1 : 0) + ' ★'), datasets: [
+      { label: 'Toi', data: pct(myRated.map(x => x.r)), backgroundColor: SER(1), borderRadius: 4, maxBarThickness: 18 },
+      { label: name, data: pct(frRated.map(f => f.rating)), backgroundColor: SER(2), borderRadius: 4, maxBarThickness: 18 },
+    ] },
+    options: {
+      plugins: { legend: { display: true, position: 'top', align: 'end' }, tooltip: { displayColors: true, callbacks: { label: c => `${c.dataset.label} : ${comma(c.parsed.y, 1)} %` } } },
+      scales: { x: { grid: { display: false }, border: { display: false } }, y: axis({ beginAtZero: true, ticks: { callback: v => v + ' %', padding: 8 } }) },
+    },
+  } : null);
+
+  // affiches de ses coups de cœur : récupérées une fois, en arrière-plan
+  const missing = loves.slice(0, 30).some(f => !frMeta(f) && !f.failed && (f.slug || f.uri));
+  if (missing && !FR.enriched.has(fr.id)) {
+    FR.enriched.add(fr.id);
+    $('#frLovesSub').textContent += ' · récupération des affiches…';
+    api('friend/enrich', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: fr.id }) })
+      .then(loadFriends).then(() => { if (S.tab === 'friends' && FR.sel === fr.id) renderFriend(); })
+      .catch(e => toast(e.message, true));
+  }
+}
+
+async function addFriendRSS(username) {
+  if (FR.busy) return; FR.busy = true;
+  toast('Lecture du flux de ' + username + '…');
+  try {
+    const r = await api('friend/rss', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username }) });
+    await loadFriends(); FR.sel = r.id; localStorage.setItem('lbx-friend-sel', r.id); FR.enriched.delete(r.id);
+    renderFriendChips(); renderFriend();
+    toast(r.added ? `${r.added} film${r.added > 1 ? 's' : ''} ajouté${r.added > 1 ? 's' : ''} pour @${r.id}.` : `@${r.id} : rien de nouveau.`);
+  } catch (e) { toast(e.message, true, 7000); }
+  FR.busy = false;
+}
+
+async function addFriendZip(file) {
+  if (!file) return;
+  if (!/\.zip$/i.test(file.name)) return toast('Choisis le fichier .zip exporté par ton ami depuis Letterboxd.', true);
+  toast('Lecture de son export…');
+  try {
+    const r = await api('friend/import', { method: 'POST', body: await file.arrayBuffer(), headers: { 'Content-Type': 'application/zip' } });
+    await loadFriends(); FR.sel = r.id; localStorage.setItem('lbx-friend-sel', r.id); FR.enriched.delete(r.id);
+    renderFriendChips(); renderFriend();
+    toast(`Export de @${r.id} importé : ${fmt(r.films)} films.`);
+  } catch (e) { toast(e.message, true, 8000); }
+}
+
+/* ===== Transfert entre appareils (PC ↔ téléphone) ===== */
+const LOCAL_KEYS = ['lbx-duel', 'lbx-quiz-best', 'lbx-hidden', 'lbx-wheel-hist'];
+
+async function exportTransfer() {
+  toast('Préparation du fichier…');
+  try {
+    const data = await api('backup');
+    const local = {}; for (const k of LOCAL_KEYS) { const v = localStorage.getItem(k); if (v != null) local[k] = v; }
+    const json = JSON.stringify({ app: 'letterboxd-stats', kind: 'transfer', v: 1, exportedAt: new Date().toISOString(), from: window.LBX_NATIVE ? 'Android' : 'PC', data, local });
+    const blob = await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
+    const name = `letterboxd-stats-transfert-${new Date().toISOString().slice(0, 10)}.lbxs`;
+    if (window.LBX_SHARE_FILE) { await window.LBX_SHARE_FILE(blob, name, 'Transfert Letterboxd Stats'); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    toast(`Fichier ${name} enregistré dans Téléchargements. Envoie-le sur ton téléphone (Drive, mail, câble…) puis ouvre-le depuis l’appli : ⚙ → Recevoir des données.`, false, 12000);
+  } catch (e) { toast('Export impossible : ' + e.message, true, 8000); }
+}
+
+async function importTransfer(file) {
+  if (!file) return;
+  toast('Lecture du fichier…');
+  try {
+    let bytes = new Uint8Array(await file.arrayBuffer());
+    if (bytes[0] === 0x1f && bytes[1] === 0x8b) bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    let j; try { j = JSON.parse(new TextDecoder().decode(bytes)); } catch { throw new Error('Ce fichier n’est pas un transfert Letterboxd Stats (.lbxs).'); }
+    if (j?.app !== 'letterboxd-stats' || j.kind !== 'transfer') throw new Error('Ce fichier n’est pas un transfert Letterboxd Stats (.lbxs).');
+    const r = await api('restore', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(j.data) });
+    mergeLocal(j.local || {});
+    FR.data = null; RS.model = null; DU.st = null;
+    await refresh();
+    toast(`Données reçues${j.from ? ' de ton ' + j.from : ''} : ${fmt(r.films)} films (${r.added >= 0 ? '+' + fmt(r.added) : fmt(r.added)}), ${fmt(r.diary)} entrées de journal${r.friends ? `, ${r.friends} ami${r.friends > 1 ? 's' : ''}` : ''}.`, false, 9000);
+    startPolling();
+  } catch (e) { toast(e.message, true, 9000); }
+}
+
+// fusion des données gardées dans le navigateur : duels, records du quiz, films masqués, historique de la roue
+function mergeLocal(local) {
+  const get = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
+  const parse = v => { try { return JSON.parse(v); } catch { return null; } };
+  const d1 = get('lbx-duel'), d2 = parse(local['lbx-duel']);
+  if (d2 && (!d1 || (d2.total || 0) > (d1.total || 0))) localStorage.setItem('lbx-duel', JSON.stringify(d2));
+  const q1 = get('lbx-quiz-best') || {}, q2 = parse(local['lbx-quiz-best']) || {};
+  for (const [k, v] of Object.entries(q2)) if (!(q1[k] >= v)) q1[k] = v;
+  localStorage.setItem('lbx-quiz-best', JSON.stringify(q1));
+  const h = new Set([...(get('lbx-hidden') || []), ...(parse(local['lbx-hidden']) || [])]);
+  if (h.size) localStorage.setItem('lbx-hidden', JSON.stringify([...h]));
+  if (!get('lbx-wheel-hist')?.length && local['lbx-wheel-hist']) localStorage.setItem('lbx-wheel-hist', local['lbx-wheel-hist']);
+}
+
+/* ===== Thème de couleurs ===== */
+const THEMES = [['auto', 'Auto'], ['dark', 'Sombre'], ['oled', 'Noir'], ['light', 'Clair'], ['sepia', 'Sépia']];
+const themeMQ = matchMedia('(prefers-color-scheme: light)');
+function resolveTheme(t) { return t === 'auto' || !t ? (themeMQ.matches ? 'light' : 'dark') : t; }
+function applyTheme(t, save) {
+  t = THEMES.some(x => x[0] === t) ? t : 'auto';
+  document.documentElement.dataset.theme = resolveTheme(t);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', css('--bg'));
+  $$('#themes button').forEach(b => b.classList.toggle('on', b.dataset.theme === t));
+  if (save) {
+    localStorage.setItem('lbx-theme', t);
+    if (!window.LOCAL_API) api('prefs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ theme: t }) }).catch(() => { });
+  }
+  chartDefaults();
+  if (S.lib && !$('#dash').hidden) renderAll();
+}
+themeMQ.addEventListener?.('change', () => { if ((localStorage.getItem('lbx-theme') || 'auto') === 'auto') applyTheme('auto'); });
+
 function showTab(t, initial) {
   S.tab = t;
   $$('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === t));
@@ -1512,18 +1753,39 @@ function wire() {
   };
   let t; $('#diarySearch').oninput = () => { clearTimeout(t); t = setTimeout(() => diary(dataset()), 150); };
 
+  $('#transferInput').onchange = e => { importTransfer(e.target.files[0]); e.target.value = ''; };
+  $('#obTransfer').onclick = e => { e.preventDefault(); $('#transferInput').click(); };
+  $('#themes').onclick = e => { e.stopPropagation(); const b = e.target.closest('[data-theme]'); if (b) applyTheme(b.dataset.theme, true); };
+  // entre amis
+  $('#frForm').onsubmit = e => { e.preventDefault(); const u = $('#frUser').value.trim(); if (!u) return toast('Entre le pseudo Letterboxd de ton ami.', true); $('#frUser').value = ''; addFriendRSS(u); };
+  $('#frZipBtn').onclick = () => $('#frZip').click();
+  $('#frZip').onchange = e => { addFriendZip(e.target.files[0]); e.target.value = ''; };
+  $('#frList').onclick = e => { const b = e.target.closest('[data-fr]'); if (!b) return; FR.sel = b.dataset.fr; localStorage.setItem('lbx-friend-sel', FR.sel); renderFriendChips(); renderFriend(); };
+  $('#frBody').onclick = async e => {
+    const b = e.target.closest('[data-fract]'); if (!b) return;
+    const fr = FR.data?.[FR.sel]; if (!fr) return;
+    if (b.dataset.fract === 'rss') addFriendRSS(fr.username);
+    if (b.dataset.fract === 'zip') $('#frZip').click();
+    if (b.dataset.fract === 'remove' && confirm(`Retirer @${fr.username} de tes amis ? (Seulement dans cette appli.)`)) {
+      await api('friend/remove', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: fr.id }) }).catch(err => toast(err.message, true));
+      await loadFriends(); renderFriendChips(); renderFriend();
+    }
+  };
+
   $('#menuBtn').onclick = e => { e.stopPropagation(); $('#menu').hidden = !$('#menu').hidden; };
   document.addEventListener('click', () => $('#menu').hidden = true);
   $('#menu').onclick = async e => {
     const act = e.target.dataset.act;
     if (act === 'import') input.click();
+    if (act === 'send') exportTransfer();
+    if (act === 'receive') $('#transferInput').click();
     if (act === 'widget') {
       if (window.LBX_NATIVE) toast("Sur l'écran d'accueil : appui long sur un espace vide → Widgets → Letterboxd Stats.", false, 9000);
       else api('open-widget', { method: 'POST' }).catch(err => toast(err.message, true));
     }
     if (act === 'retry') { await api('enrich?retry=1', { method: 'POST' }); startPolling(); toast('Enrichissement relancé.'); }
     if (act === 'reset' && confirm('Effacer ton journal importé de cette appli ? (Ton compte Letterboxd n’est pas touché.)')) {
-      try { await api('reset', { method: 'POST' }); S.year = 'all'; await refresh(); } catch (err) { toast(err.message, true); }
+      try { await api('reset', { method: 'POST' }); S.year = 'all'; FR.data = null; await refresh(); } catch (err) { toast(err.message, true); }
     }
   };
 
@@ -1535,7 +1797,7 @@ function wire() {
   if (!window.lbxReady) setInterval(() => fetch('/api/ping').catch(() => { }), 15000); // PC : garde le serveur en vie tant que la fenêtre est ouverte
 }
 
-chartDefaults();
+applyTheme(localStorage.getItem('lbx-theme') || 'auto');
 wire();
 refresh().then(() => {
   if (S.lib?.username) syncRSS(true);

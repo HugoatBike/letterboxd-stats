@@ -32,7 +32,10 @@
   - [Mon année](#mon-année)
   - [Défi Top 500](#défi-top-500)
   - [Mon classement](#mon-classement)
+  - [Entre amis](#entre-amis)
   - [Widget](#widget)
+  - [Couleurs](#couleurs)
+- [Passer du PC au téléphone](#passer-du-pc-au-téléphone)
   - [Habitudes](#habitudes)
   - [Notes](#notes)
   - [Genres & thèmes](#genres--thèmes)
@@ -208,6 +211,25 @@ Un **tournoi entre tes films** : deux films que tu as notés s'affrontent, tu cl
 - **Les recommandations en tiennent compte :** dès 3 duels, la note d'un film est corrigée (jusqu'à ±0,3 étoile) selon son classement. L'onglet « Pour toi » apprend donc aussi de tes duels.
 - Les duels sont gardés sur l'appareil. **Recommencer** les efface.
 
+### Entre amis
+
+<p>
+  <img src="docs/captures/entre-amis.png" width="900" alt="Comparaison avec un ami : score de compatibilité, notes, coups de cœur communs">
+</p>
+
+Compare tes goûts avec ceux d'un ami. Deux façons de l'ajouter :
+- **Son pseudo** : l'appli lit son flux RSS public, c'est-à-dire ses **derniers films** seulement. Chaque **↻ Mettre à jour** ajoute ses nouveaux films à ceux déjà lus.
+- **Son export ZIP** : demande-lui de faire l'export sur [letterboxd.com/settings/data](https://letterboxd.com/settings/data/) et de te l'envoyer, puis touche **Importer son export ZIP…**. La comparaison porte alors sur tout son historique.
+
+Pour chaque ami :
+- un **score de compatibilité** sur 100, calculé sur les films que vous avez notés tous les deux. Il combine l'écart moyen entre vos notes et leur corrélation, c'est-à-dire si vous aimez les mêmes films *plus* que les autres ;
+- vos chiffres côte à côte, et la **répartition de vos notes** sur un même graphique ;
+- vos **coups de cœur communs** et vos **plus gros désaccords** (au moins 1,5 ★ d'écart) ;
+- **ses coups de cœur que tu n'as pas vus**, avec la note que l'appli prédit pour toi ;
+- **tes films à lui faire découvrir**.
+
+Les données de tes amis restent sur ton appareil.
+
 ### Widget
 
 <p>
@@ -265,6 +287,31 @@ Ton journal complet, avec une recherche par film, réalisateur ou tag, et pour c
 
 ---
 
+### Couleurs
+
+<p>
+  <img src="docs/captures/theme-clair.png" width="440" alt="Thème clair">
+  <img src="docs/captures/theme-sepia.png" width="440" alt="Thème sépia">
+</p>
+
+Menu **⚙ → Couleurs** : **Auto** (suit le réglage clair / sombre de l'appareil), **Sombre**, **Noir** (fond noir pur, économe sur les écrans OLED), **Clair** ou **Sépia**. Les graphiques prennent les couleurs adaptées à chaque fond, et le widget PC suit le même choix. L'image « Mon année » et le widget Android restent sombres.
+
+---
+
+## Passer du PC au téléphone
+
+Les données du PC et du téléphone sont séparées. Pour les retrouver sur l'autre appareil sans tout réimporter :
+
+1. Sur l'appareil qui a tes données : **⚙ → Envoyer mes données vers un autre appareil…**
+   - sur PC, un fichier `letterboxd-stats-transfert-….lbxs` est enregistré dans *Téléchargements* ;
+   - sur Android, le menu de partage s'ouvre : envoie-le-toi par Drive, mail, Messages…
+2. Récupère ce fichier sur l'autre appareil.
+3. Ouvre l'appli : **⚙ → Recevoir des données d'un autre appareil…** et choisis le fichier. Sur une appli neuve, le lien **Recevoir le fichier de transfert** est en bas de l'écran de connexion.
+
+Le fichier contient ton journal, les fiches des films déjà récupérées, tes amis, tes duels, tes records du quiz et tes films masqués. **Les données sont fusionnées, pas écrasées :** l'import le plus récent sert de base, et ce que l'autre appareil a en plus (synchros RSS, films, duels) est ajouté. Tu peux donc faire le transfert dans les deux sens.
+
+---
+
 ## Comment ça marche
 
 ```
@@ -287,7 +334,7 @@ Ton journal complet, avec une recherche par film, réalisateur ou tag, et pour c
  ┌────────────────────────────────────────────────────────────┐
  │  public/ (HTML, CSS, JS + Chart.js)                        │
  │  graphiques · modèle de recommandation · roue · quiz       │
- │  image « Mon année » · défi Top 500 · duels · widget       │
+ │  image « Mon année » · défi Top 500 · duels · amis · widget│
  └────────────────────────────────────────────────────────────┘
                            │
                            ▼
@@ -363,7 +410,7 @@ Variables d'environnement :
 | `lib/parsers.mjs` | Lecture du ZIP (sans bibliothèque externe), du CSV, des pages film, des listes, des filmographies et du RSS |
 | `server.mjs` | Serveur PC : branche le cœur sur Node, sert l'interface, ouvre la fenêtre, se ferme tout seul |
 | `public/native.mjs` | Appli Android : branche le cœur sur le réseau natif et le stockage du téléphone (sans effet sur PC) |
-| `public/index.html` · `style.css` · `app.js` | Interface : onglets, graphiques, modèle de recommandation, roue, quiz, image « Mon année », défi Top 500, duels |
+| `public/index.html` · `style.css` · `app.js` | Interface : onglets, graphiques, modèle de recommandation, roue, quiz, image « Mon année », défi Top 500, duels, amis, transfert, thèmes |
 | `public/widget.html` · `widget.css` · `widget.js` · `widget-data.js` | Mini-fenêtre widget du PC ; `widget-data.js` prépare aussi les données du widget Android |
 | `android-widget/` · `tools/add-android-widget.mjs` | Widget d'écran d'accueil Android (Java + mises en page), ajouté au projet Capacitor pendant la construction |
 | `public/vendor/chart.umd.min.js` | [Chart.js](https://www.chartjs.org/) 4.4.7 (licence MIT) |
@@ -387,12 +434,19 @@ Variables d'environnement :
 | `GET /api/img?u=…` | Relais des affiches `*.ltrbxd.com`, pour pouvoir exporter l'image « Mon année » |
 | `POST /api/reset` | Efface les données importées |
 | `POST /api/open` · `POST /api/open-widget` | Ouvre la fenêtre principale ou la mini-fenêtre widget |
+| `GET /api/friends` | Amis ajoutés et fiches de leurs films |
+| `POST /api/friend/rss` · `POST /api/friend/import` | Ajoute ou met à jour un ami par son pseudo (`{ "username": "…" }`) ou son export ZIP |
+| `POST /api/friend/enrich` · `POST /api/friend/remove` | Récupère les fiches de ses coups de cœur · retire un ami (`{ "id": "…" }`) |
+| `GET /api/backup` · `POST /api/restore` | Données à transférer · fusion des données reçues d'un autre appareil |
+| `GET /api/prefs` · `POST /api/prefs` | Préférences partagées entre la fenêtre et le widget PC (thème) |
 
 ---
 
 ## Limites connues
 
 - **Android :** l'appli s'installe à partir du fichier APK, pas depuis le Play Store. Les requêtes vers Letterboxd partent du téléphone : si Letterboxd bloque un jour ce type d'accès, les fiches films ne se chargeront plus.
+- **Amis par pseudo :** Letterboxd ne laisse lire que le flux RSS public (les 50 dernières entrées du journal). Pour comparer tout l'historique d'un ami, il faut son export ZIP.
+- **Transfert PC ↔ téléphone :** il se fait par fichier, à la demande ; il n'y a pas de synchronisation automatique.
 - **Les résumés sont en anglais :** ce sont ceux de Letterboxd, qui n'a pas de version française.
 - **Pas de lecture directe du journal en ligne :** les pages de journal de Letterboxd sont protégées contre les robots. L'export ZIP et le flux RSS sont les seules sources fiables.
 - **Le premier quiz sur le Top 500 peut être un peu lent** (une à deux secondes par film), le temps de récupérer les fiches. Ensuite, c'est instantané.

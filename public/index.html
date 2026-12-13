@@ -8,6 +8,8 @@
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
 <script>
+  // thème de couleurs, appliqué avant l'affichage (pas de flash)
+  (function () { var t = localStorage.getItem('lbx-theme') || 'auto'; if (t === 'auto') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; document.documentElement.dataset.theme = t; })();
   // Appli Android : le cœur tourne dans la page (native.mjs) ; app.js attend qu'il soit prêt.
   window.LBX_NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (window.LBX_NATIVE || /[?&]native\b/.test(location.search)) window.lbxReady = new Promise(r => window.lbxReadyResolve = r);
@@ -32,11 +34,23 @@
     <button id="syncBtn" class="btn ghost" title="Récupère tes dernières entrées via le flux RSS">↻ Synchroniser</button>
     <button id="menuBtn" class="btn ghost icon" title="Paramètres">⚙</button>
     <div id="menu" class="menu" hidden>
+      <div class="mlabel">Couleurs</div>
+      <div id="themes" class="themes">
+        <button data-theme="auto" title="Suit le réglage clair / sombre de l'appareil"><i style="background:linear-gradient(135deg,#f2f4f6 50%,#0f1317 50%)"></i>Auto</button>
+        <button data-theme="dark"><i style="background:#0f1317"></i>Sombre</button>
+        <button data-theme="oled"><i style="background:#000"></i>Noir</button>
+        <button data-theme="light"><i style="background:#f2f4f6"></i>Clair</button>
+        <button data-theme="sepia"><i style="background:#efe6d6"></i>Sépia</button>
+      </div>
+      <div class="mlabel">Données</div>
+      <button data-act="send">Envoyer mes données vers un autre appareil…</button>
+      <button data-act="receive">Recevoir des données d'un autre appareil…</button>
       <button data-act="import">Importer un nouvel export…</button>
       <button data-act="widget">Ouvrir le widget</button>
       <button data-act="retry">Relancer l'enrichissement des films</button>
       <button data-act="reset" class="danger">Déconnecter / effacer mes données</button>
     </div>
+    <input type="file" id="transferInput" hidden>
   </div>
 </header>
 
@@ -77,6 +91,7 @@
       </form>
     </div>
   </div>
+  <p class="obtransfer muted">Déjà configurée sur ton PC ou ton téléphone ? <a href="#" id="obTransfer">Recevoir le fichier de transfert</a> (créé avec ⚙ → Envoyer mes données).</p>
 </main>
 
 <!-- ============ Tableau de bord ============ -->
@@ -89,6 +104,7 @@
     <button data-tab="wrapped">Mon année</button>
     <button data-tab="challenge">Défi Top 500</button>
     <button data-tab="duel">Mon classement</button>
+    <button data-tab="friends">Entre amis</button>
     <button data-tab="habits">Habitudes</button>
     <button data-tab="ratings">Notes</button>
     <button data-tab="genres">Genres & thèmes</button>
@@ -248,6 +264,22 @@
         <div class="center"><button id="duelAll" class="btn ghost" hidden>Voir tout le classement</button></div>
       </div>
     </div>
+  </section>
+
+  <section data-panel="friends" hidden>
+    <div class="card frtop">
+      <div>
+        <h3>Comparer avec un ami</h3>
+        <p class="sub">Entre son pseudo pour lire ses derniers films (flux RSS public), ou importe son export ZIP pour comparer tout votre historique. Ses données restent sur ton appareil.</p>
+      </div>
+      <div class="frbar">
+        <form id="frForm" class="row"><input id="frUser" placeholder="pseudo de ton ami" autocomplete="off" spellcheck="false"><button class="btn">Comparer</button></form>
+        <button id="frZipBtn" class="btn ghost">Importer son export ZIP…</button>
+        <input type="file" id="frZip" accept=".zip,application/zip,application/x-zip-compressed" hidden>
+      </div>
+      <div id="frList" class="frchips"></div>
+    </div>
+    <div id="frBody"></div>
   </section>
 
   <section data-panel="habits" hidden>

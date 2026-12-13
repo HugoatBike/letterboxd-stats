@@ -78,13 +78,14 @@ async function setup() {
     return imgCache.get(url);
   };
 
-  // enregistrer / partager l'image « Mon année »
-  window.LBX_SAVE_IMAGE = async (blob, name) => {
+  // enregistrer / partager un fichier : image « Mon année », fichier de transfert vers le PC
+  window.LBX_SHARE_FILE = async (blob, name, title) => {
     if (!P.Filesystem || !P.Share) throw new Error('partage indisponible');
     const b64 = await new Promise(ok => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.readAsDataURL(blob); });
     const { uri } = await P.Filesystem.writeFile({ path: name, data: b64, directory: 'CACHE' });
-    await P.Share.share({ title: 'Mon année en films', files: [uri] });
+    await P.Share.share({ title, files: [uri] });
   };
+  window.LBX_SAVE_IMAGE = (blob, name) => window.LBX_SHARE_FILE(blob, name, 'Mon année en films');
 
   // widget de l'écran d'accueil : l'appli lui envoie un résumé à chaque actualisation
   const reg = window.capacitorExports?.registerPlugin || window.Capacitor?.registerPlugin;

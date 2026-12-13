@@ -24,7 +24,7 @@ const VERSION = ['server.mjs', 'lib/core.mjs', 'lib/parsers.mjs'].map(f => fs.st
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* ---------- Branchement du cœur sur Node ---------- */
-const FILES = { library: 'library.json', films: 'films.json', reco: 'reco.json', top500: 'top500.json' };
+const FILES = { library: 'library.json', films: 'films.json', reco: 'reco.json', top500: 'top500.json', friends: 'friends.json', prefs: 'prefs.json' };
 const store = {
   load: (name, d) => { try { return JSON.parse(fs.readFileSync(path.join(DATA, FILES[name]), 'utf8')); } catch { return d; } },
   save: (name, obj) => fs.writeFileSync(path.join(DATA, FILES[name]), JSON.stringify(obj)),
@@ -67,7 +67,7 @@ const server = http.createServer(async (req, res) => {
       let payload;
       if (req.method === 'POST') {
         const raw = await body(req);
-        payload = u.pathname === '/api/import' ? new Uint8Array(raw) : JSON.parse(raw.toString() || '{}');
+        payload = u.pathname === '/api/import' || u.pathname === '/api/friend/import' ? new Uint8Array(raw) : JSON.parse(raw.toString() || '{}');
       }
       return json(res, 200, await core.handle(req.method, u.pathname, u.searchParams, payload));
     }

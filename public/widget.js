@@ -5,7 +5,16 @@ const stars = r => r == null ? '' : '★'.repeat(Math.floor(r)) + (r % 1 ? '½' 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let data = null, ideaIdx = -1;
 
+// thème choisi dans l'appli (menu ⚙ → Couleurs)
+async function theme() {
+  const p = await fetch('/api/prefs').then(r => r.json()).catch(() => ({}));
+  let t = p.theme || 'auto';
+  if (t === 'auto') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  document.documentElement.dataset.theme = t;
+}
+
 async function load() {
+  theme();
   try {
     const s = await (await fetch('/api/state')).json();
     const top = await fetch('/api/top500').then(r => r.ok ? r.json() : null).catch(() => null);
