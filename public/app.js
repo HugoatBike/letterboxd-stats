@@ -53,7 +53,7 @@ async function pushWidget() {
   try {
     const top = W.top || await api('top500').catch(() => null);
     if (top) W.top = top;
-    await window.LBX_WIDGET_UPDATE(widgetData(S.lib, S.meta, top));
+    await window.LBX_WIDGET_UPDATE({ ...widgetData(S.lib, S.meta, top), streak: streakSummary() });
   } catch (e) { console.warn('widget', e); }
 }
 
@@ -1923,10 +1923,16 @@ function logActivity(kind) {
   if (!before && isActiveDay(o)) {
     const n = streakInfo().cur;
     toast(`🔥 Journée validée : série de ${n} jour${n > 1 ? 's' : ''} !`);
+    pushWidget();
     setTimeout(checkBadges, 4600); // l'annonce d'un badge débloqué passe après
   } else checkBadges();
 }
 const isActiveDay = o => (o?.quiz || 0) >= 1 || (o?.duels || 0) >= STREAK_DUELS;
+// pour le widget Android : il recalcule lui-même, au jour le jour, si la série est validée, à prolonger ou cassée
+function streakSummary() {
+  const st = streakInfo();
+  return { asOf: dayKey(), cur: st.cur, today: st.today, best: st.best, jokerReady: !!st.jokerReady };
+}
 
 // série : jours d'affilée avec un film au journal, un quiz ou 10 duels.
 // Un joker par semaine : un seul jour manqué ne casse pas la série s'il n'y en a pas eu d'autre dans les 7 jours.

@@ -16,7 +16,7 @@ import java.util.Random;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-// Widget de l'écran d'accueil : films du mois et de l'année, Top 500, dernier film, idée pour ce soir.
+// Widget de l'écran d'accueil : série de jours, films du mois et de l'année, Top 500, dernier film, idée pour ce soir.
 // Les données viennent de l'appli (WidgetBridge) ; le mois en cours est choisi ici, au moment de l'affichage.
 public class StatsWidget extends AppWidgetProvider {
     static final String PREFS = "lbx_widget";
@@ -65,6 +65,39 @@ public class StatsWidget extends AppWidgetProvider {
         return s.toString();
     }
 
+    // Série de jours d'affilée. L'appli envoie son état du jour (asOf) ; le widget en déduit l'état d'aujourd'hui,
+    // même si l'appli n'a pas été rouverte : validée (orange), à prolonger (gris), ou cassée.
+    static void streak(RemoteViews v, JSONObject s, Calendar now) {
+        if (s == null) { v.setViewVisibility(R.id.w_streak, View.GONE); return; }
+        int cur = s.optInt("cur"), gap = daysSince(s.optString("asOf"), now);
+        boolean lit = false, alive;
+        if (gap <= 0) { lit = s.optBoolean("today"); alive = cur > 0; }
+        else if (s.optBoolean("today")) alive = gap == 1 || (gap == 2 && s.optBoolean("jokerReady")); // dernier jour validé : asOf
+        else alive = cur > 0 && gap == 1 && s.optBoolean("jokerReady"); // asOf manqué : sauvé par le joker
+        String t;
+        if (lit) t = "🔥 " + cur + (cur > 1 ? " jours" : " jour");
+        else if (alive && cur > 0) t = "🔥 " + cur + " · à prolonger";
+        else t = "🔥 Lance ta série";
+        v.setTextViewText(R.id.w_streak, t);
+        v.setTextColor(R.id.w_streak, lit ? 0xFFFF8000 : 0xFF95A3B1);
+        v.setViewVisibility(R.id.w_streak, View.VISIBLE);
+    }
+
+    static int daysSince(String ymd, Calendar now) {
+        try {
+            String[] p = ymd.split("-");
+            Calendar a = Calendar.getInstance();
+            a.clear();
+            a.set(Integer.parseInt(p[0]), Integer.parseInt(p[1]) - 1, Integer.parseInt(p[2]), 12, 0);
+            Calendar b = Calendar.getInstance();
+            b.clear();
+            b.set(now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH), 12, 0);
+            return (int) Math.round((b.getTimeInMillis() - a.getTimeInMillis()) / 86400000.0);
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
     static RemoteViews build(Context c) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_stats);
         SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -82,6 +115,7 @@ public class StatsWidget extends AppWidgetProvider {
             v.setTextViewText(R.id.w_year, String.valueOf(ny));
             v.setTextViewText(R.id.w_year_lab, "en " + yk);
             v.setTextViewText(R.id.w_top, d.isNull("top500") ? "–" : String.valueOf(d.optInt("top500")));
+            streak(v, d.optJSONObject("streak"), now);
 
             JSONObject last = d.optJSONObject("last");
             if (last != null) {
