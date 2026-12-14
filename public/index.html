@@ -10,8 +10,9 @@
 <script>
   // thème de couleurs, appliqué avant l'affichage (pas de flash)
   (function () { var t = localStorage.getItem('lbx-theme') || 'auto'; if (t === 'auto') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; document.documentElement.dataset.theme = t; })();
-  // Appli Android : le cœur tourne dans la page (native.mjs) ; app.js attend qu'il soit prêt.
+  // Applis Android et iOS : le cœur tourne dans la page (native.mjs) ; app.js attend qu'il soit prêt.
   window.LBX_NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  window.LBX_IOS = window.LBX_NATIVE && window.Capacitor.getPlatform && window.Capacitor.getPlatform() === 'ios';
   if (window.LBX_NATIVE || /[?&]native\b/.test(location.search)) window.lbxReady = new Promise(r => window.lbxReadyResolve = r);
 </script>
 <script type="module" src="native.mjs"></script>

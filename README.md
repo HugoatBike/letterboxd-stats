@@ -5,7 +5,7 @@
 <h1 align="center">Letterboxd Stats</h1>
 
 <p align="center">
-  Une application Windows et Android pour analyser ton compte Letterboxd : statistiques, graphiques,<br>
+  Une application Windows, Android et iPhone pour analyser ton compte Letterboxd : statistiques, graphiques,<br>
   recommandations calculées d'après tes notes, roue du Top 500, quiz cinéma et récap de l'année.
 </p>
 
@@ -23,6 +23,7 @@
 
 - [Installation](#installation)
 - [Appli Android](#appli-android)
+- [Appli iPhone](#appli-iphone)
 - [Connecter son compte Letterboxd](#connecter-son-compte-letterboxd)
 - [Fonctionnalités](#fonctionnalités)
   - [Vue d'ensemble](#vue-densemble)
@@ -376,6 +377,28 @@ Le fichier contient ton journal, les fiches des films déjà récupérées, tes 
 | Seulement 50 films | Tu es connecté par pseudo (RSS). Importe ton export ZIP depuis le menu **⚙** pour avoir tout ton historique. |
 | Le port 4178 est déjà pris | Lance le serveur sur un autre port : `$env:PORT=4180; node server.mjs --app` |
 
+## Appli iPhone
+
+L'application existe aussi pour iPhone : mêmes onglets, même fonctionnement **sans PC** que l'appli Android. Elle ne passe pas par l'App Store : tu l'installes toi-même, depuis ton PC, avec ton identifiant Apple (gratuit).
+
+### Installer l'appli
+
+1. **Sur le PC**, ouvre la page [**Releases** du dépôt](https://github.com/HugoatBike/letterboxd-stats/releases/tag/ios) et télécharge **`Letterboxd-Stats.ipa`**.
+2. Installe [**Sideloadly**](https://sideloadly.io/) et **iTunes** (version du site d'Apple, pas celle du Microsoft Store), puis branche l'iPhone en USB et touche **Se fier à cet ordinateur** sur le téléphone.
+3. Dans Sideloadly, glisse le fichier `.ipa`, entre ton **identifiant Apple**, puis clique sur **Start**.
+4. Sur l'iPhone : **Réglages → Général → VPN et gestion de l'appareil** → ton identifiant Apple → **Faire confiance**.
+5. Sur iOS 16 ou plus récent, active aussi le **mode développeur** : **Réglages → Confidentialité et sécurité → Mode développeur**, puis redémarre le téléphone.
+
+> **Tous les 7 jours** : avec un identifiant Apple gratuit, Apple limite la signature à 7 jours. Passé ce délai, l'appli ne s'ouvre plus. Relance Sideloadly avec le même `.ipa` pour la réactiver : tes données sont conservées. Sideloadly peut le faire automatiquement quand le PC et l'iPhone sont sur le même Wi-Fi. Avec un compte Apple Developer payant, la signature dure un an.
+
+**Mettre à jour :** chaque modification envoyée sur GitHub construit une nouvelle version, publiée au même endroit. Installe-la avec Sideloadly par-dessus l'ancienne.
+
+### Sur l'iPhone
+
+- **Connexion :** fais l'export sur [letterboxd.com/settings/data](https://letterboxd.com/settings/data/) dans Safari, puis touche **Choisir mon fichier ZIP** dans l'appli (le fichier est dans *Fichiers → Téléchargements*). Tu peux aussi juste entrer ton pseudo.
+- **Mon année :** le bouton **Partager / enregistrer l'image** ouvre le menu de partage ; **Enregistrer l'image** la met dans Photos.
+- **Pas de widget** d'écran d'accueil sur iPhone pour l'instant.
+
 ---
 
 ## Pour les développeurs
@@ -395,6 +418,8 @@ npx cap sync android
 node tools/add-android-widget.mjs   # ajoute le widget d'écran d'accueil
 npx cap open android     # ouvre le projet dans Android Studio
 ```
+
+**Appli iPhone :** elle est construite sur un Mac de GitHub Actions (`.github/workflows/ios.yml`), sans signature : c'est Sideloadly qui signe l'appli au moment de l'installer. Pour la construire toi-même, il faut un Mac avec Xcode, puis `npm run build:www`, `npx cap add ios`, `npx cap sync ios` et `npx cap open ios`.
 
 Pour tester l'interface en mode « téléphone » dans un navigateur, ouvre `http://localhost:4178/?native=1` dans un Edge ou un Chrome lancé avec `--disable-web-security` (profil de test uniquement).
 
@@ -417,7 +442,7 @@ Variables d'environnement :
 | `tools/make-icon.mjs` | Génère `public/icon.ico` |
 | `tools/build-www.mjs` | Prépare `www/`, le contenu de l'appli Android (interface + cœur + scripts Capacitor) |
 | `tools/make-android-assets.mjs` | Génère l'icône et l'écran de lancement Android (`assets/`) |
-| `capacitor.config.json` · `.github/workflows/android.yml` | Configuration de l'appli Android et sa construction automatique sur GitHub |
+| `capacitor.config.json` · `.github/workflows/android.yml` · `ios.yml` | Configuration des applis Android et iPhone, et leur construction automatique sur GitHub |
 | `Letterboxd Stats.vbs` · `Installer le raccourci.ps1` | Lancement sans console et création des raccourcis |
 
 **API locale**

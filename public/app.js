@@ -1548,7 +1548,7 @@ async function exportTransfer() {
   try {
     const data = await api('backup');
     const local = {}; for (const k of LOCAL_KEYS) { const v = localStorage.getItem(k); if (v != null) local[k] = v; }
-    const json = JSON.stringify({ app: 'letterboxd-stats', kind: 'transfer', v: 1, exportedAt: new Date().toISOString(), from: window.LBX_NATIVE ? 'Android' : 'PC', data, local });
+    const json = JSON.stringify({ app: 'letterboxd-stats', kind: 'transfer', v: 1, exportedAt: new Date().toISOString(), from: window.LBX_NATIVE ? (window.LBX_IOS ? 'iPhone' : 'Android') : 'PC', data, local });
     const blob = await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
     const name = `letterboxd-stats-transfert-${new Date().toISOString().slice(0, 10)}.lbxs`;
     if (window.LBX_SHARE_FILE) { await window.LBX_SHARE_FILE(blob, name, 'Transfert Letterboxd Stats'); return; }
@@ -1639,7 +1639,8 @@ async function syncRSS(silent) {
 }
 
 function wire() {
-  if (window.LBX_NATIVE) $('#drop').innerHTML = $('#drop').innerHTML.replace('Glisse ton fichier ZIP ici', 'Choisir mon fichier ZIP').replace('ou clique pour le choisir', 'dans Téléchargements, après l’export');
+  if (window.LBX_IOS) $('#menu [data-act="widget"]')?.remove(); // pas de widget sur iPhone
+  if (window.LBX_NATIVE) $('#drop').innerHTML = $('#drop').innerHTML.replace('Glisse ton fichier ZIP ici', 'Choisir mon fichier ZIP').replace('ou clique pour le choisir', window.LBX_IOS ? 'dans Fichiers → Téléchargements, après l’export' : 'dans Téléchargements, après l’export');
   const drop = $('#drop'), input = $('#zipInput');
   input.onchange = () => uploadZip(input.files[0]);
   ['dragenter', 'dragover'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
@@ -1735,7 +1736,7 @@ function wire() {
   // mon année
   $('#wrapYear').onchange = e => { WR.year = e.target.value; drawWrapped(); };
   const wrapBlob = () => new Promise(ok => $('#wrapCv').toBlob(ok, 'image/png'));
-  if (window.LBX_NATIVE) { $('#wrapDl').textContent = '↗ Partager / enregistrer l\'image'; $('#wrapCopy').hidden = true; $('#wrapHelp').textContent = "Ouvre le menu de partage d'Android : enregistre l'image dans ta galerie ou envoie-la directement."; }
+  if (window.LBX_NATIVE) { $('#wrapDl').textContent = '↗ Partager / enregistrer l\'image'; $('#wrapCopy').hidden = true; $('#wrapHelp').textContent = window.LBX_IOS ? "Ouvre le menu de partage : « Enregistrer l'image » la met dans Photos, ou envoie-la directement." : "Ouvre le menu de partage d'Android : enregistre l'image dans ta galerie ou envoie-la directement."; }
   $('#wrapDl').onclick = async () => {
     if (window.LBX_SAVE_IMAGE) {
       try { await window.LBX_SAVE_IMAGE(await wrapBlob(), `mon-annee-${WR.year}-letterboxd.png`); }

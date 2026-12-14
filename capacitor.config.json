@@ -6,6 +6,11 @@
   "android": {
     "backgroundColor": "#0f1317"
   },
+  "ios": {
+    "backgroundColor": "#0f1317",
+    "contentInset": "never",
+    "scrollEnabled": true
+  },
   "plugins": {
     "CapacitorHttp": { "enabled": false }
   }

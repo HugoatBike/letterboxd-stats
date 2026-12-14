@@ -2,7 +2,7 @@
   "name": "letterboxd-stats",
   "version": "1.1.0",
   "private": true,
-  "description": "Analyse de ton compte Letterboxd, avec graphiques : appli PC (Node) et appli Android (Capacitor).",
+  "description": "Analyse de ton compte Letterboxd, avec graphiques : appli PC (Node) et applis Android et iOS (Capacitor).",
   "type": "module",
   "scripts": {
     "start": "node server.mjs --app",
@@ -19,6 +19,7 @@
     "@capacitor/cli": "^7.0.0",
     "@capacitor/core": "^7.0.0",
     "@capacitor/filesystem": "^7.0.0",
+    "@capacitor/ios": "^7.0.0",
     "@capacitor/share": "^7.0.0"
   }
 }
