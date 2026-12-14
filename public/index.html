@@ -105,6 +105,7 @@
     <button data-tab="wrapped">Mon année</button>
     <button data-tab="challenge">Défi Top 500</button>
     <button data-tab="duel">Mon classement</button>
+    <button data-tab="badges">Badges</button>
     <button data-tab="friends">Entre amis</button>
     <button data-tab="habits">Habitudes</button>
     <button data-tab="ratings">Notes</button>
@@ -115,12 +116,20 @@
   </nav>
 
   <section data-panel="overview">
+    <div class="card today" id="today"></div>
     <div class="kpis" id="kpis"></div>
     <div class="grid">
       <div class="card span2"><h3>Activité</h3><p class="sub" id="actSub"></p><div class="ch tall"><canvas id="cActivity"></canvas></div></div>
       <div class="card"><h3>Mes notes</h3><p class="sub">Nombre de films par note</p><div class="ch"><canvas id="cRatingDist"></canvas></div></div>
       <div class="card span3"><h3>Calendrier</h3><p class="sub" id="calSub"></p><div id="calendar" class="calendar"></div></div>
       <div class="card span3"><h3>Temps forts</h3><div id="highlights" class="highlights"></div></div>
+    </div>
+  </section>
+
+  <section data-panel="badges" hidden>
+    <div class="grid">
+      <div class="card span3"><div id="badgeHead"></div></div>
+      <div class="card span3"><div id="badgeGrid" class="bgrid"></div></div>
     </div>
   </section>
 

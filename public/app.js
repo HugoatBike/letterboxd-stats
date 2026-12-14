@@ -42,6 +42,7 @@ async function refresh() {
   $('#onboard').hidden = has; $('#dash').hidden = !has; $('#controls').hidden = !has;
   if (has) { buildYearSel(); renderAll(); }
   if (has) pushWidget();
+  if (has) checkBadges();
   updateProgress(s.status);
   if (s.status.running) startPolling();
 }
@@ -152,7 +153,7 @@ function renderTab(t) {
   if (S.rendered[t]) return;
   S.rendered[t] = true;
   const D = dataset();
-  ({ overview, reco, wheel, quiz, wrapped, challenge, duel, friends, habits, ratings, genres, people, world, diary })[t](D);
+  ({ overview, reco, wheel, quiz, wrapped, challenge, duel, badges: badgesTab, friends, habits, ratings, genres, people, world, diary })[t](D);
 }
 
 function renderHeader() {
@@ -216,6 +217,7 @@ function overview(D) {
 
   calendar(entries);
   highlights(D);
+  renderToday();
 }
 
 function calendar(entries) {
@@ -1114,6 +1116,7 @@ function endQuiz() {
   const n = Q.results.length, good = Q.results.filter(r => r.ok).length, max = n * 100;
   const bests = quizBests(), key = quizKey(), prev = bests[key];
   const record = n === Q.N && (prev == null || Q.score > prev);
+  if (n) logActivity('quiz');
   if (record) { bests[key] = Q.score; localStorage.setItem('lbx-quiz-best', JSON.stringify(bests)); }
   const ratio = n ? good / n : 0;
   const verdict = ratio === 1 ? 'Sans faute. Cinéphile confirmé·e.' : ratio >= .8 ? 'Très fort, tu connais tes classiques.' : ratio >= .5 ? 'Pas mal du tout !' : ratio >= .3 ? 'Il reste quelques classiques à découvrir…' : 'La roue du Top 500 a du boulot pour toi !';
@@ -1422,7 +1425,7 @@ function vote(i) {
     st.elo[w.f.key] = ew + k(w) * (1 - exp);
     st.elo[l.f.key] = el - k(l) * (1 - exp);
     st.n[w.f.key] = (st.n[w.f.key] || 0) + 1; st.n[l.f.key] = (st.n[l.f.key] || 0) + 1;
-    st.total++; saveDuel();
+    st.total++; saveDuel(); logActivity('duels');
     RS.model = null; S.rendered.reco = false; // les recommandations seront recalculées
     const el2 = $(`#duelArena [data-vote="${i}"]`); el2?.classList.add('won');
   }
@@ -1620,7 +1623,7 @@ async function addFriendZip(file) {
 }
 
 /* ===== Transfert entre appareils (PC ↔ téléphone) ===== */
-const LOCAL_KEYS = ['lbx-duel', 'lbx-quiz-best', 'lbx-hidden', 'lbx-wheel-hist'];
+const LOCAL_KEYS = ['lbx-duel', 'lbx-quiz-best', 'lbx-hidden', 'lbx-wheel-hist', 'lbx-activity', 'lbx-daily', 'lbx-badges'];
 
 async function exportTransfer() {
   toast('Préparation du fichier…');
@@ -1666,6 +1669,15 @@ function mergeLocal(local) {
   const h = new Set([...(get('lbx-hidden') || []), ...(parse(local['lbx-hidden']) || [])]);
   if (h.size) localStorage.setItem('lbx-hidden', JSON.stringify([...h]));
   if (!get('lbx-wheel-hist')?.length && local['lbx-wheel-hist']) localStorage.setItem('lbx-wheel-hist', local['lbx-wheel-hist']);
+  // activité (série), films du jour et badges : on garde le meilleur des deux appareils
+  const a1 = get('lbx-activity') || {}, a2 = parse(local['lbx-activity']) || {};
+  for (const [d, v] of Object.entries(a2)) { const o = a1[d] ||= {}; for (const k in v) o[k] = Math.max(o[k] || 0, v[k]); }
+  localStorage.setItem('lbx-activity', JSON.stringify(a1));
+  const y1 = get('lbx-daily') || { days: {} }, y2 = parse(local['lbx-daily']) || { days: {} };
+  for (const [d, v] of Object.entries(y2.days || {})) y1.days[d] ||= v;
+  localStorage.setItem('lbx-daily', JSON.stringify(y1));
+  const b1 = get('lbx-badges'), b2 = parse(local['lbx-badges']);
+  if (b2) { const b = b1 || {}; for (const [k, v] of Object.entries(b2)) if (!b[k] || v < b[k]) b[k] = v; localStorage.setItem('lbx-badges', JSON.stringify(b)); }
 }
 
 /* ===== Thème de couleurs ===== */
@@ -1727,6 +1739,9 @@ function wire() {
     if (o) openPerson(o.type, o.name); else openPerson(/ · acteur$/.test(v) ? 'actor' : 'director', bare);
   };
   document.addEventListener('click', e => {
+    if (e.target.closest('[data-daily-reroll]')) { dailyFilm(true); return renderToday(); }
+    const g = e.target.closest('[data-goto-tab]');
+    if (g) { e.preventDefault(); return showTab(g.dataset.gotoTab); }
     const p = e.target.closest('[data-person]');
     if (p) return openPerson(p.dataset.person, p.dataset.name);
     if (e.target.closest('[data-person-all]')) { PS.all = true; renderPerson(); }
@@ -1887,6 +1902,221 @@ function wire() {
   document.addEventListener('mousemove', e => { if (!tip.hidden) { tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + 'px'; tip.style.top = (e.clientY + 16) + 'px'; } });
 
   if (!window.lbxReady) setInterval(() => fetch('/api/ping').catch(() => { }), 15000); // PC : garde le serveur en vie tant que la fenêtre est ouverte
+}
+
+/* ===== Aujourd'hui : film du jour, série de jours, badges ===== */
+const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const lsSet = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const addDays = (k, n) => { const d = new Date(k + 'T12:00:00'); d.setDate(d.getDate() + n); return dayKey(d); };
+const dayDiff = (a, b) => Math.round((new Date(a + 'T12:00:00') - new Date(b + 'T12:00:00')) / 864e5);
+const hashStr = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 2 ** 32; };
+const DAILY_REROLLS = 3, STREAK_DUELS = 10;
+
+// quiz terminés et duels votés, jour par jour (comptent pour la série)
+function logActivity(kind) {
+  const a = lsGet('lbx-activity', {}), d = dayKey(), o = a[d] ||= {};
+  const before = isActiveDay(o);
+  o[kind] = (o[kind] || 0) + 1;
+  lsSet('lbx-activity', a);
+  renderToday();
+  if (!before && isActiveDay(o)) {
+    const n = streakInfo().cur;
+    toast(`🔥 Journée validée : série de ${n} jour${n > 1 ? 's' : ''} !`);
+    setTimeout(checkBadges, 4600); // l'annonce d'un badge débloqué passe après
+  } else checkBadges();
+}
+const isActiveDay = o => (o?.quiz || 0) >= 1 || (o?.duels || 0) >= STREAK_DUELS;
+
+// série : jours d'affilée avec un film au journal, un quiz ou 10 duels.
+// Un joker par semaine : un seul jour manqué ne casse pas la série s'il n'y en a pas eu d'autre dans les 7 jours.
+function streakInfo() {
+  const active = new Set(S.lib.diary.map(e => e.watchedDate));
+  for (const [d, o] of Object.entries(lsGet('lbx-activity', {}))) if (isActiveDay(o)) active.add(d);
+  const today = dayKey(), days = [...active].filter(d => d <= today).sort();
+  const res = { cur: 0, best: 0, today: active.has(today), jokers: new Set(), active };
+  if (!days.length) return res;
+  let cur = 0, lastJoker = null, d = days[0];
+  while (d <= today) {
+    if (active.has(d)) cur++;
+    else if (d === today) { /* journée en cours : rien de perdu */ }
+    else if (cur > 0 && active.has(addDays(d, 1)) && (!lastJoker || dayDiff(d, lastJoker) >= 7)) { lastJoker = d; res.jokers.add(d); }
+    else if (cur > 0 && addDays(d, 1) === today && (!lastJoker || dayDiff(d, lastJoker) >= 7)) { lastJoker = d; res.jokers.add(d); } // hier manqué : sauvable aujourd'hui
+    else cur = 0;
+    res.best = Math.max(res.best, cur);
+    d = addDays(d, 1);
+  }
+  res.cur = cur;
+  res.jokerReady = !lastJoker || dayDiff(today, lastJoker) >= 7;
+  return res;
+}
+
+// film du jour : parmi les films pas vus les plus prometteurs pour toi, le même toute la journée
+function dailyPool() {
+  RS.model ||= fitModel();
+  const { seen } = wheelLibrary(), hidden = hiddenSet(), pool = new Map();
+  const wlSlugs = new Set(S.lib.watchlist.map(w => w.slug).filter(Boolean));
+  const add = slug => {
+    const m = S.meta[slug];
+    if (!slug || !m?.avgRating || seen.has(slug) || hidden.has(slug) || pool.has(slug)) return;
+    pool.set(slug, { slug, m, wl: wlSlugs.has(slug), p: RS.model ? predict(RS.model, m).p : m.avgRating });
+  };
+  for (const c of S.reco?.candidates || []) add(c.slug);
+  for (const s of wlSlugs) add(s);
+  return [...pool.values()].sort((a, b) => b.p - a.p);
+}
+function dailyFilm(reroll) {
+  const today = dayKey(), st = lsGet('lbx-daily', { days: {} }), cur = st.days[today];
+  if (cur && !reroll) return cur;
+  const recent = new Set(Object.entries(st.days).filter(([d]) => d >= addDays(today, -90)).map(([, v]) => v.slug));
+  const pool = dailyPool().filter(x => !recent.has(x.slug)).slice(0, 25);
+  if (!pool.length) return null;
+  const rerolls = cur ? cur.rerolls + 1 : 0;
+  const pick = pool[Math.floor(hashStr(today + '#' + rerolls) ** 2 * pool.length)]; // les mieux classés sortent plus souvent
+  st.days[today] = { slug: pick.slug, rerolls };
+  lsSet('lbx-daily', st);
+  return st.days[today];
+}
+// films du jour regardés dans les 7 jours qui ont suivi
+function dailyWatched() {
+  const keyOf = new Map(Object.values(S.lib.films).filter(f => f.slug).map(f => [f.slug, f.key]));
+  const dates = new Map();
+  for (const e of S.lib.diary) (dates.get(e.key) || dates.set(e.key, []).get(e.key)).push(e.watchedDate);
+  return Object.entries(lsGet('lbx-daily', { days: {} }).days).filter(([d, v]) => {
+    const k = keyOf.get(v.slug);
+    return k && (dates.get(k) || []).some(w => w >= d && w <= addDays(d, 7));
+  }).length;
+}
+
+function renderToday() {
+  const el = $('#today'); if (!el || !S.lib) return;
+  const today = dayKey(), st = streakInfo(), act = lsGet('lbx-activity', {})[today] || {};
+  const pick = dailyFilm(false), m = pick && S.meta[pick.slug];
+  const { seen } = wheelLibrary();
+  // 14 derniers jours
+  const dots = Array.from({ length: 14 }, (_, i) => addDays(today, i - 13)).map(d => {
+    const cls = st.active.has(d) ? 'on' : st.jokers.has(d) ? 'joker' : d === today ? 'now' : '';
+    const lbl = new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' });
+    return `<i class="${cls}" data-tip="${lbl}${cls === 'on' ? ' · validé' : cls === 'joker' ? ' · joker utilisé' : d === today ? " · aujourd'hui" : ''}"></i>`;
+  }).join('');
+  const todo = st.today ? `<span class="ok">✓ Journée validée</span>`
+    : `<span>Pour ${st.cur ? 'prolonger' : 'lancer'} ta série aujourd'hui : regarde un film, fais un <a href="#" data-goto-tab="quiz">quiz</a> ou <a href="#" data-goto-tab="duel">${STREAK_DUELS} duels</a>${act.duels ? ` (${act.duels}/${STREAK_DUELS})` : ''}.</span>`;
+  let film;
+  if (!pick || !m) {
+    film = `<div class="dfilm empty-film"><div><div class="lab">🎬 Film du jour</div><p class="muted">${RS.model ? 'Lance une recherche dans l’onglet <a href="#" data-goto-tab="reco">Pour toi ✦</a> ou remplis ta watchlist : le film du jour est choisi parmi ces films.' : 'Il faut quelques films notés (et leurs fiches récupérées) pour choisir un film pour toi.'}</p></div></div>`;
+  } else {
+    const watched = seen.has(pick.slug);
+    const cand = (S.reco?.candidates || []).find(c => c.slug === pick.slug);
+    const why = RS.model ? reasons({ m, sources: cand?.sources || [], pr: predict(RS.model, m) }).slice(0, 2) : [];
+    const p = RS.model ? predict(RS.model, m).p : null;
+    film = `<div class="dfilm">
+      <a href="https://letterboxd.com/film/${esc(pick.slug)}/" target="_blank" rel="noopener">${poster(m)}</a>
+      <div style="min-width:0">
+        <div class="lab">🎬 Film du jour</div>
+        <h2>${esc(m.title)}<span>${m.year || ''}</span></h2>
+        <div class="meta">${[m.directors?.length ? 'de ' + esc(m.directors.join(', ')) : '', m.runtime ? m.runtime + ' min' : '', esc((m.genres || []).slice(0, 2).join(', '))].filter(Boolean).join(' · ')}</div>
+        <div class="chips">${watched ? '<span class="chip seen">✓ Vu, bien joué !</span>' : ''}${p != null && !watched ? `<span class="chip pred">≈ ${comma(p, 1)} ★ pour toi</span>` : ''}<span class="chip">public ${comma(m.avgRating, 1)} ★</span>${S.lib.watchlist.some(w => w.slug === pick.slug) ? '<span class="chip wl">dans ta watchlist</span>' : ''}</div>
+        ${why.length && !watched ? `<ul class="why">${why.map(r => `<li>${r}</li>`).join('')}</ul>` : ''}
+        <div class="row"><a class="btn" href="https://letterboxd.com/film/${esc(pick.slug)}/" target="_blank" rel="noopener">Voir sur Letterboxd</a>${!watched && pick.rerolls < DAILY_REROLLS ? `<button class="btn ghost" data-daily-reroll data-tip="Encore ${DAILY_REROLLS - pick.rerolls} changement${DAILY_REROLLS - pick.rerolls > 1 ? 's' : ''} aujourd'hui">↻ Un autre</button>` : ''}</div>
+        <p class="sub hint">${watched ? 'Il compte pour le badge « Bon conseil ».' : 'Regarde-le dans les 7 jours et note-le sur Letterboxd : il comptera pour le badge « Bon conseil ».'}</p>
+      </div>
+    </div>`;
+  }
+  el.innerHTML = `${film}
+    <div class="dstreak">
+      <div class="lab">Ta série</div>
+      <div class="flame ${st.today ? 'lit' : ''}">🔥<b>${st.cur}</b><small>jour${st.cur > 1 ? 's' : ''} d'affilée</small></div>
+      <div class="dots">${dots}</div>
+      <div class="sub">${todo}</div>
+      <div class="sub">Record : <b>${st.best}</b> jour${st.best > 1 ? 's' : ''} · ${st.jokerReady ? '🃏 Joker disponible : un jour manqué ne casse pas la série.' : '🃏 Joker utilisé cette semaine.'}</div>
+    </div>`;
+}
+
+/* ---------- Badges ---------- */
+const BMEDALS = [['bronze', '🥉'], ['argent', '🥈'], ['or', '🥇']];
+const BADGES = [
+  { id: 'films', ic: '🎬', nm: 'Cinéphage', d: 'Films vus', goals: [50, 250, 1000], v: c => c.films.length },
+  { id: 'hours', ic: '⏱️', nm: "Temps d'écran", d: 'Heures de film', goals: [100, 500, 1500], v: c => Math.floor(c.mins / 60) },
+  { id: 'rated', ic: '⭐', nm: 'Juge', d: 'Films notés', goals: [50, 250, 1000], v: c => c.films.filter(f => f.r).length },
+  { id: 'five', ic: '💎', nm: "Chefs-d'œuvre", d: 'Films notés 5 ★', goals: [5, 25, 100], v: c => c.films.filter(f => f.r === 5).length },
+  { id: 'liked', ic: '♥', nm: "Cœur d'artichaut", d: 'Coups de cœur', goals: [10, 50, 200], v: c => c.films.filter(f => f.liked).length + c.diary.filter(e => e.liked && !c.likedKeys.has(e.key)).length },
+  { id: 'reviews', ic: '✍️', nm: 'Plume', d: 'Critiques écrites', goals: [1, 10, 50], v: c => c.diary.filter(e => e.review).length },
+  { id: 'rewatch', ic: '🔁', nm: 'Encore une fois', d: 'Revisionnages', goals: [5, 25, 100], v: c => c.diary.filter(e => e.rewatch).length },
+  { id: 'countries', ic: '🌍', nm: 'Globe-trotter', d: 'Pays différents', goals: [10, 25, 50], v: c => new Set(c.m.flatMap(m => m.countries || [])).size },
+  { id: 'langs', ic: '🗣️', nm: 'Polyglotte', d: 'Langues différentes', goals: [5, 12, 25], v: c => new Set(c.m.map(m => m.language).filter(Boolean)).size },
+  { id: 'genres', ic: '🎭', nm: 'Touche-à-tout', d: 'Genres différents', goals: [8, 14, 19], v: c => new Set(c.m.flatMap(m => m.genres || [])).size },
+  { id: 'decades', ic: '🕰️', nm: 'Voyageur du temps', d: 'Décennies de sortie différentes', goals: [5, 8, 11], v: c => new Set(c.m.filter(m => m.year).map(m => Math.floor(m.year / 10))).size },
+  { id: 'old', ic: '📼', nm: 'Archéologue', d: 'Films sortis avant 1960', goals: [1, 10, 30], v: c => c.m.filter(m => m.year && m.year < 1960).length },
+  { id: 'director', ic: '🎥', nm: 'Fidèle', d: 'Films d’un même réalisateur', goals: [3, 6, 10], v: c => Math.max(0, ...countBy(c.m, m => m.directors || []).map(x => x[1])) },
+  { id: 'long', ic: '🏔️', nm: 'Endurance', d: 'Minutes du plus long film vu', goals: [150, 180, 240], v: c => Math.max(0, ...c.m.map(m => m.runtime || 0)) },
+  { id: 'marathon', ic: '🍿', nm: 'Marathon', d: 'Films vus le même jour', goals: [2, 3, 5], v: c => Math.max(0, ...countBy(c.diary, e => [e.watchedDate]).map(x => x[1])) },
+  { id: 'month', ic: '📅', nm: 'Boulimique', d: 'Films vus le même mois', goals: [10, 20, 31], v: c => Math.max(0, ...countBy(c.diary, e => [e.watchedDate.slice(0, 7)]).map(x => x[1])) },
+  { id: 'top500', ic: '🏅', nm: 'Classiques', d: 'Films du Top 500 Letterboxd vus', goals: [25, 100, 250], v: c => c.top500 },
+  { id: 'streak', ic: '🔥', nm: 'Régulier', d: 'Record de jours d’affilée', goals: [7, 30, 100], v: c => c.streak.best },
+  { id: 'daily', ic: '🎯', nm: 'Bon conseil', d: 'Films du jour regardés (dans les 7 jours)', goals: [1, 5, 20], v: c => c.daily },
+  { id: 'quiz', ic: '🧠', nm: 'Quiz', d: 'Parties de quiz terminées', goals: [1, 10, 50], v: c => c.quiz },
+  { id: 'duels', ic: '⚔️', nm: 'Arbitre', d: 'Duels votés dans Mon classement', goals: [50, 250, 1000], v: c => c.duels },
+];
+function badgeContext() {
+  const last = {}; for (const e of S.lib.diary) if (e.rating) last[e.key] = e.rating;
+  const films = Object.values(S.lib.films).filter(f => f.watched).map(f => ({ ...f, r: f.rating ?? last[f.key] ?? null, m: f.slug ? S.meta[f.slug] : null }));
+  const inDiary = new Set(S.lib.diary.map(e => e.key));
+  const views = [...S.lib.diary.map(e => S.lib.films[e.key]), ...films.filter(f => !inDiary.has(f.key))].filter(Boolean);
+  const { seen } = wheelLibrary();
+  const act = Object.values(lsGet('lbx-activity', {}));
+  return {
+    films, diary: S.lib.diary, m: films.map(f => f.m).filter(Boolean), likedKeys: new Set(films.filter(f => f.liked).map(f => f.key)),
+    mins: views.reduce((s, f) => s + ((f.slug && S.meta[f.slug]?.runtime) || 0), 0),
+    top500: W.top ? W.top.films.filter(f => seen.has(f.slug)).length : null,
+    streak: streakInfo(), daily: dailyWatched(),
+    quiz: act.reduce((s, o) => s + (o.quiz || 0), 0), duels: duelState().total || 0,
+  };
+}
+function badgeStates() {
+  const c = badgeContext();
+  return BADGES.map(b => {
+    const v = b.v(c);
+    const lvl = v == null ? 0 : b.goals.filter(g => v >= g).length;
+    return { ...b, val: v, lvl, next: b.goals[lvl] ?? null };
+  });
+}
+// badges débloqués depuis la dernière fois : petite annonce
+function checkBadges() {
+  if (!S.lib || !Object.keys(S.lib.films).length) return;
+  if (!W.top && !checkBadges.waited) { checkBadges.waited = true; api('top500').then(t => { W.top = t; }).catch(() => { }).finally(checkBadges); return; } // une seule annonce au premier lancement
+  const st = badgeStates(), got = lsGet('lbx-badges', null), first = got == null, now = new Date().toISOString().slice(0, 10);
+  const store = got || {}, fresh = [];
+  for (const b of st) for (let i = 0; i < b.lvl; i++) { const k = `${b.id}:${i}`; if (!store[k]) { store[k] = now; fresh.push([b, i]); } }
+  if (!fresh.length) return;
+  lsSet('lbx-badges', store);
+  S.rendered.badges = false;
+  if ($('[data-panel="badges"]') && !$('[data-panel="badges"]').hidden) badgesTab();
+  if (first) toast(`🏅 ${fresh.length} badges débloqués d'un coup grâce à ton historique ! Va voir l'onglet Badges.`, false, 8000);
+  else { const [b, i] = fresh.at(-1); toast(`${BMEDALS[i][1]} Nouveau badge : ${b.ic} ${b.nm} (${BMEDALS[i][0]})${fresh.length > 1 ? ` et ${fresh.length - 1} autre${fresh.length > 2 ? 's' : ''}` : ''} !`, false, 7000); }
+}
+function badgesTab() {
+  if (!W.top) { api('top500').then(t => { W.top = t; S.rendered.badges = false; if (S.tab === 'badges') renderTab('badges'); }).catch(() => { }); }
+  const st = badgeStates(), got = lsGet('lbx-badges', {});
+  const total = BADGES.length * 3, have = st.reduce((s, b) => s + b.lvl, 0);
+  const close = st.filter(b => b.next != null && b.val != null).map(b => ({ ...b, pct: b.val / b.next })).sort((a, b) => b.pct - a.pct).slice(0, 3);
+  $('#badgeHead').innerHTML = `<div class="bhead">
+    <div><div class="big">${have}<small> / ${total}</small></div><div class="sub">médailles · ${st.filter(b => b.lvl === 3).length} badge${st.filter(b => b.lvl === 3).length > 1 ? 's' : ''} en or</div></div>
+    <div class="cbar"><div style="width:${100 * have / total}%"></div></div>
+    ${close.length ? `<div class="sub">Presque : ${close.map(b => `${b.ic} <b>${esc(b.nm)}</b> ${BMEDALS[b.lvl][1]} encore ${fmt(b.next - b.val)}`).join(' · ')}</div>` : '<div class="sub">Tout est en or. Respect.</div>'}
+  </div>`;
+  $('#badgeGrid').innerHTML = st.map(b => {
+    const date = b.lvl ? got[`${b.id}:${b.lvl - 1}`] : null;
+    const prev = b.lvl ? b.goals[b.lvl - 1] : 0;
+    const pct = b.next == null ? 100 : b.val == null ? 0 : Math.max(0, Math.min(100, 100 * (b.val - prev) / (b.next - prev)));
+    return `<div class="bdg lvl${b.lvl}">
+      <div class="bic">${b.ic}${b.lvl ? `<span>${BMEDALS[b.lvl - 1][1]}</span>` : ''}</div>
+      <div class="bnm">${esc(b.nm)}</div>
+      <div class="bd">${esc(b.d)}</div>
+      <div class="cbar"><div style="width:${pct}%"></div></div>
+      <div class="bv">${b.val == null ? 'chargement…' : b.next == null ? `${fmt(b.val)} · tout débloqué` : `${fmt(b.val)} / ${fmt(b.next)} pour ${BMEDALS[b.lvl][1]}`}</div>
+      ${date ? `<div class="bdate">depuis le ${new Date(date + 'T12:00:00').toLocaleDateString('fr-FR')}</div>` : ''}
+    </div>`;
+  }).join('');
 }
 
 /* ---------- Mise à jour de l'exe Windows ---------- */

@@ -593,3 +593,60 @@ html.native .top { padding-top: calc(12px + env(safe-area-inset-top)); }
 .updbar { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
   background: var(--surface-1); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 10px 16px; box-shadow: var(--shadow); font-size: 14px; max-width: calc(100vw - 32px); }
 .updbar b { color: var(--lb-green); }
+
+/* Aujourd'hui : film du jour + série */
+.today { display: grid; grid-template-columns: 1fr 300px; gap: 28px; margin-bottom: 16px; }
+.today .lab { font-size: 12px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--lb-orange); margin-bottom: 6px; }
+.dfilm { display: grid; grid-template-columns: 120px 1fr; gap: 18px; align-items: start; }
+.dfilm.empty-film { grid-template-columns: 1fr; }
+.dfilm img, .dfilm .ph { width: 120px; aspect-ratio: 2/3; border-radius: 8px; object-fit: cover; background: var(--surface-2); display: block; box-shadow: var(--shadow); }
+.dfilm h2 { margin: 0 0 4px; font-size: 22px; line-height: 1.2; }
+.dfilm h2 span { color: var(--text-tertiary); font-weight: 400; font-size: 16px; margin-left: 8px; }
+.dfilm .meta { color: var(--text-secondary); font-size: 13px; }
+.dfilm .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+.dfilm .chip { font-size: 12px; background: var(--surface-2); border-radius: 20px; padding: 4px 10px; }
+.dfilm .chip.pred, .dfilm .chip.seen { color: var(--lb-green); }
+.dfilm .chip.wl { color: var(--lb-blue); }
+.dfilm .why { margin: 6px 0 10px; padding-left: 18px; font-size: 13px; color: var(--text-secondary); }
+.dfilm .row { margin-top: 8px; }
+.dfilm .hint { margin: 8px 0 0; font-size: 12px; }
+.dstreak { border-left: 1px solid var(--line); padding-left: 24px; display: flex; flex-direction: column; gap: 10px; }
+.dstreak .sub { font-size: 12.5px; }
+.dstreak .ok { color: var(--lb-green); font-weight: 600; }
+.dstreak a { color: var(--lb-blue); }
+.flame { display: flex; align-items: baseline; gap: 8px; font-size: 30px; filter: grayscale(1); opacity: .55; }
+.flame.lit { filter: none; opacity: 1; }
+.flame b { font-size: 40px; line-height: 1; color: var(--text-primary); }
+.flame small { font-size: 14px; color: var(--text-secondary); }
+.dots { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; }
+.dots i { aspect-ratio: 1; border-radius: 4px; background: var(--surface-2); }
+.dots i.on { background: var(--lb-orange); }
+.dots i.joker { background: repeating-linear-gradient(45deg, var(--lb-orange) 0 3px, transparent 3px 6px); opacity: .7; }
+.dots i.now { outline: 2px dashed var(--lb-orange); outline-offset: -2px; }
+@media (max-width: 820px) {
+  .today { grid-template-columns: 1fr; gap: 18px; }
+  .dstreak { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: 16px; }
+  .dfilm { grid-template-columns: 92px 1fr; gap: 14px; }
+  .dfilm img, .dfilm .ph { width: 92px; }
+  .dfilm h2 { font-size: 18px; }
+}
+
+/* Badges */
+.bhead { display: flex; flex-direction: column; gap: 10px; }
+.bhead .big { font-size: 40px; font-weight: 750; line-height: 1; }
+.bhead .big small { font-size: 18px; color: var(--text-secondary); font-weight: 500; }
+.bhead .cbar, .bdg .cbar { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.bhead .cbar div, .bdg .cbar div { height: 100%; background: var(--lb-green); border-radius: 3px; }
+.bgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+.bdg { background: var(--surface-2); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 6px; position: relative; }
+.bdg.lvl0 .bic { filter: grayscale(1); opacity: .45; }
+.bdg.lvl1 { box-shadow: inset 0 0 0 1px #b0764a66; }
+.bdg.lvl2 { box-shadow: inset 0 0 0 1px #c0c6cf88; }
+.bdg.lvl3 { box-shadow: inset 0 0 0 2px #e2b33c; }
+.bdg .bic { font-size: 30px; line-height: 1; position: relative; width: fit-content; }
+.bdg .bic span { position: absolute; right: -14px; bottom: -6px; font-size: 18px; }
+.bdg .bnm { font-weight: 650; margin-top: 4px; }
+.bdg .bd { font-size: 12.5px; color: var(--text-secondary); min-height: 2.4em; }
+.bdg .bv { font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.bdg .bdate { font-size: 11px; color: var(--text-tertiary); }
+.bdg .cbar { background: var(--surface-1); }

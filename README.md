@@ -32,6 +32,7 @@
   - [Mon année](#mon-année)
   - [Défi Top 500](#défi-top-500)
   - [Mon classement](#mon-classement)
+  - [Film du jour, série et badges](#film-du-jour-série-et-badges)
   - [Entre amis](#entre-amis)
   - [Widget](#widget)
   - [Couleurs](#couleurs)
@@ -139,6 +140,17 @@ Le menu **Période**, en haut à droite, filtre presque tous les onglets : tout 
 - **Activité :** nombre de visionnages par mois, et répartition de tes notes de 0,5 à 5 ★.
 - **Calendrier :** un an de visionnages, une case par jour. Passe la souris sur une case pour voir le détail.
 - **Temps forts :** film le mieux noté, le plus revu, plus longue série de jours d'affilée, journée marathon, mois le plus chargé, première et dernière entrée, film le plus ancien.
+
+### Film du jour, série et badges
+
+En haut de la vue d'ensemble, un rendez-vous quotidien :
+
+- **Film du jour :** chaque jour, un film que tu n'as pas vu, choisi parmi les plus prometteurs pour toi (recommandations de *Pour toi ✦* et watchlist), avec la note que tu lui mettrais probablement et pourquoi. C'est le même toute la journée. **↻ Un autre** en propose un nouveau, trois fois par jour au plus. Si tu le regardes dans les 7 jours (et que tu le notes sur Letterboxd), il compte pour le badge *Bon conseil*.
+- **Ta série :** le nombre de jours d'affilée où tu as regardé un film, terminé un quiz ou voté 10 duels dans *Mon classement*. Les 14 derniers jours sont affichés en cases. **Un joker par semaine** : un jour manqué ne casse pas la série s'il n'y en a pas eu d'autre dans les 7 jours. Ton historique compte dès l'import.
+
+**Onglet Badges :** 21 badges à trois niveaux (🥉 🥈 🥇), soit 63 médailles. Ils portent sur les films vus, les heures, les notes, les pays, les langues, les genres, les décennies, les films d'avant 1960, le réalisateur le plus suivi, les marathons, le Top 500, la série, les films du jour regardés, le quiz, les duels… Chaque badge montre ta progression vers le niveau suivant, et l'appli annonce chaque nouveau badge débloqué. Au premier lancement, ceux que ton historique mérite déjà se débloquent d'un coup.
+
+La série, les films du jour et les badges sont gardés sur chaque appareil, et passent d'un appareil à l'autre avec le [transfert PC ↔ téléphone](#passer-du-pc-au-téléphone).
 
 ### Pour toi ✦ : recommandations
 
