@@ -59,6 +59,7 @@
   <span id="progText"></span>
 </div>
 <div id="toast" class="toast" hidden></div>
+<div id="updateBar" class="updbar" hidden></div>
 
 <!-- ============ Connexion ============ -->
 <main id="onboard" class="onboard" hidden>
@@ -321,6 +322,10 @@
       <div class="card"><h3>Réalisateurs les mieux notés</h3><p class="sub">Au moins 3 films notés</p><div id="topDirectors" class="rank"></div></div>
       <div class="card span2"><h3>Studios</h3><p class="sub">Sociétés de production les plus présentes</p><div class="ch"><canvas id="cStudios"></canvas></div></div>
       <div class="card"><h3>Découvertes</h3><div id="peopleStats" class="statlist"></div></div>
+      <div class="card span3" id="personCard"><h3>Fiche cinéaste / acteur</h3><p class="sub">Clique sur un nom dans les graphiques ci-dessus, ou cherche quelqu’un : toute sa filmographie, ce que tu as vu, et ce qu’il te reste à voir, du plus prometteur pour toi au moins prometteur.</p>
+        <form id="personForm" class="row"><input id="personInput" class="search" list="personList" placeholder="Un réalisateur ou un acteur de tes films…" autocomplete="off" spellcheck="false"><datalist id="personList"></datalist><button class="btn">Voir la fiche</button></form>
+        <div id="personOut"></div>
+      </div>
     </div>
   </section>
 

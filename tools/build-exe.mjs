@@ -21,6 +21,7 @@ await build({
   entryPoints: [path.join(ROOT, 'server.mjs')], outfile: path.join(TMP, 'server.cjs'),
   bundle: true, platform: 'node', format: 'cjs', target: 'node22', logLevel: 'error',
   supported: { 'top-level-await': false },
+  define: { __LBX_VERSION__: JSON.stringify(VERSION) }, // affiché et comparé pour les mises à jour
 });
 
 // 2. interface (public/) et module commun (lib/) embarqués comme ressources

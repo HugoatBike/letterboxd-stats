@@ -21,12 +21,15 @@ const PORT = +process.env.PORT || 4178;
 const URL_APP = `http://localhost:${PORT}/`;
 const WIDGET_MODE = process.argv.includes('--widget');
 const APP_MODE = (IN_EXE && !process.argv.includes('--server')) || process.argv.includes('--app') || WIDGET_MODE; // --server : sans fenêtre
+const NO_WINDOW = process.argv.includes('--updated'); // relancé après une mise à jour : la fenêtre déjà ouverte se recharge seule
 const openStart = () => WIDGET_MODE ? openWidget() : openWindow();
 fs.mkdirSync(DATA, { recursive: true });
 // version = date de modification du code : sert à remplacer un ancien serveur encore ouvert
 const VERSION = IN_EXE ? 'exe-' + fs.statSync(process.execPath).mtimeMs
   : ['server.mjs', 'lib/core.mjs', 'lib/parsers.mjs'].map(f => fs.statSync(path.join(ROOT, f)).mtimeMs).join('-');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// numéro de version de l'exe, fixé à la construction (tools/build-exe.mjs)
+const APP_VERSION = typeof __LBX_VERSION__ === 'string' ? __LBX_VERSION__ : null;
 
 /* ---------- Branchement du cœur sur Node ---------- */
 const FILES = { library: 'library.json', films: 'films.json', reco: 'reco.json', top500: 'top500.json', friends: 'friends.json', prefs: 'prefs.json' };
@@ -62,6 +65,7 @@ const server = http.createServer(async (req, res) => {
         await core.flush();
         return setTimeout(() => process.exit(0), 200);
       }
+      if (u.pathname === '/api/update') return json(res, 200, req.method === 'POST' ? await installUpdate() : await checkUpdate());
       if (req.method === 'POST' && u.pathname === '/api/open') { openWindow(); return json(res, 200, { ok: true }); }
       if (req.method === 'POST' && u.pathname === '/api/open-widget') { openWidget(); return json(res, 200, { ok: true }); }
       if (u.pathname === '/api/img') {
@@ -92,6 +96,51 @@ const server = http.createServer(async (req, res) => {
     json(res, e instanceof HttpError ? e.code : 400, { error: e.message });
   }
 });
+
+/* ---------- Mise à jour de l'exe ---------- */
+// La dernière version est publiée dans les Releases GitHub (workflow windows.yml), avec un petit version.json.
+const RELEASE = process.env.LBX_UPDATE_URL || 'https://github.com/HugoatBike/letterboxd-stats/releases/download/windows/'; // variable : tests
+const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+let updateInfo = null, updating = false;
+async function checkUpdate() {
+  if (!IN_EXE || !APP_VERSION) return { exe: false, available: false };
+  if (!updateInfo || Date.now() - updateInfo.at > 3600e3) {
+    try {
+      const r = await fetch(RELEASE + 'version.json', { headers: UA });
+      const latest = r.ok ? String((await r.json()).version || '') : '';
+      updateInfo = { at: Date.now(), latest: /^\d+\.\d+\.\d+$/.test(latest) ? latest : null };
+    } catch { return { exe: true, current: APP_VERSION, available: false, error: 'hors ligne' }; }
+  }
+  return { exe: true, current: APP_VERSION, latest: updateInfo.latest, available: !!updateInfo.latest && newer(updateInfo.latest, APP_VERSION) };
+}
+// Windows ne laisse pas remplacer un exe en cours d'exécution, mais il laisse le renommer :
+// l'ancien devient « .old », le nouveau prend sa place et démarre, puis l'ancien s'arrête.
+async function installUpdate() {
+  const info = await checkUpdate();
+  if (!info.available) throw new HttpError(409, 'Pas de nouvelle version.');
+  if (updating) throw new HttpError(409, 'Mise à jour déjà en cours.');
+  updating = true;
+  const exe = process.execPath, fresh = exe + '.new', old = exe + '.old';
+  try {
+    const r = await fetch(RELEASE + 'Letterboxd-Stats.exe', { headers: UA });
+    if (!r.ok) throw new Error('téléchargement impossible (HTTP ' + r.status + ')');
+    const bytes = Buffer.from(await r.arrayBuffer());
+    if (bytes.length < 10e6 || bytes.toString('latin1', 0, 2) !== 'MZ') throw new Error('fichier téléchargé invalide');
+    fs.writeFileSync(fresh, bytes);
+    fs.rmSync(old, { force: true });
+    fs.renameSync(exe, old);
+    try { fs.renameSync(fresh, exe); } catch (e) { fs.renameSync(old, exe); throw e; }
+  } catch (e) {
+    updating = false;
+    fs.rmSync(fresh, { force: true });
+    throw new HttpError(500, `Mise à jour impossible : ${e.code === 'EPERM' || e.code === 'EACCES' ? "le dossier de l'exe est protégé en écriture" : e.message}. Télécharge la nouvelle version à la main.`);
+  }
+  await core.flush();
+  // le nouvel exe arrête celui-ci (version différente) puis reprend le port ; la fenêtre se recharge toute seule
+  spawn(exe, ['--updated', ...(WIDGET_MODE ? ['--widget'] : [])], { detached: true, stdio: 'ignore' }).unref();
+  return { ok: true, version: info.latest };
+}
+if (IN_EXE) setTimeout(() => { try { fs.rmSync(process.execPath + '.old', { force: true }); } catch { } }, 8000); // reste d'une mise à jour
 
 /* ---------- Fenêtre d'application ---------- */
 function browserExe() {
@@ -137,13 +186,13 @@ server.on('error', async e => {
   if (e.code !== 'EADDRINUSE') throw e;
   if (!server._retried && await replaceOldServer()) { server._retried = true; console.log('Ancienne version arrêtée, redémarrage.'); return server.listen(PORT, '127.0.0.1'); }
   console.log('Déjà lancé : ouverture de la fenêtre.');
-  if (APP_MODE) openStart();
+  if (APP_MODE && !NO_WINDOW) openStart();
   setTimeout(() => process.exit(0), 500);
 });
 server.on('listening', () => {
   console.log(`Letterboxd Stats → ${URL_APP}`);
   if (APP_MODE) {
-    openStart();
+    if (!NO_WINDOW) openStart();
     // s'arrête tout seul quand la fenêtre est fermée (plus de ping) et qu'aucun travail n'est en cours
     setInterval(async () => { if (!core.busy() && Date.now() - lastPing > 60000) { await core.flush(); process.exit(0); } }, 10000);
   }

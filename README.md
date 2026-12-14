@@ -13,7 +13,7 @@
   <img src="docs/captures/overview.png" width="900" alt="Vue d'ensemble : chiffres clés, activité, notes, calendrier et temps forts">
 </p>
 
-- **100 % local** : tes données restent sur ton PC, dans le dossier `data/`. Il n'y a ni compte à créer ni serveur distant.
+- **100 % local** : tes données restent sur ton PC (dans `%LOCALAPPDATA%\Letterboxd Stats` avec l'exe, dans le dossier `data/` du projet sinon). Il n'y a ni compte à créer ni serveur distant.
 - **Un seul fichier** : sur PC, un `.exe` à télécharger, Node.js compris. Chart.js est fourni dans le dépôt.
 - **S'ouvre comme une vraie application** : sur PC, dans une fenêtre dédiée lancée depuis un raccourci sur le Bureau ; sur Android, comme une appli installée (voir [Appli Android](#appli-android)).
 
@@ -54,7 +54,7 @@
 
 **Ce qu'il faut :** **Windows 10 ou 11**, avec Microsoft Edge (déjà installé sur Windows) ou Google Chrome. L'application s'affiche dans une fenêtre de l'un de ces deux navigateurs.
 
-1. Ouvre la page [**Releases** du dépôt](https://github.com/HugoatBike/letterboxd-stats/releases/tag/windows) et télécharge **`Letterboxd-Stats.exe`**. Le dépôt est privé : il faut être connecté à GitHub.
+1. Ouvre la page [**Releases** du dépôt](https://github.com/HugoatBike/letterboxd-stats/releases/tag/windows) et télécharge **`Letterboxd-Stats.exe`**.
 2. Range le fichier où tu veux (par exemple dans *Documents*), puis double-clique dessus. L'application s'ouvre dans sa propre fenêtre. Il n'y a rien d'autre à installer : Node.js est inclus dans l'exe.
 3. Pour la retrouver facilement : clic droit sur l'exe → **Épingler à l'écran de démarrage** ou **Épingler à la barre des tâches**.
 
@@ -64,7 +64,7 @@
 
 **Widget :** menu **⚙ → Ouvrir le widget** dans l'application. Pour un raccourci direct, crée un raccourci vers l'exe et ajoute ` --widget` à la fin de sa **Cible**.
 
-**Mettre à jour :** télécharge le nouvel exe au même endroit et remplace l'ancien. Chaque modification envoyée sur GitHub en construit automatiquement une nouvelle version.
+**Mettre à jour :** quand une nouvelle version est publiée, un bandeau le signale au lancement de l'application. Clique sur **Mettre à jour** : l'exe télécharge la nouvelle version, se remplace et redémarre tout seul, sans perdre tes données. **Plus tard** ne propose plus cette version-là. Si l'exe est rangé dans un dossier protégé (comme *Program Files*), télécharge la nouvelle version à la main et remplace l'ancien fichier.
 
 ### Version « dossier » (avec Node.js)
 
@@ -94,8 +94,7 @@ L'application existe aussi en version Android native. Elle a les mêmes onglets,
 
 ### Installer l'appli
 
-1. **Sur ton téléphone**, ouvre la page [**Releases** du dépôt](https://github.com/HugoatBike/letterboxd-stats/releases/tag/android). Le dépôt est privé : il faut être connecté à GitHub, dans le navigateur ou dans l'appli GitHub.
-2. Télécharge le fichier **`Letterboxd-Stats.apk`**.
+1. **Sur ton téléphone**, ouvre la page [**Releases** du dépôt](https://github.com/HugoatBike/letterboxd-stats/releases/tag/android). 2. Télécharge le fichier **`Letterboxd-Stats.apk`**.
 3. Ouvre-le. Android demande d'**autoriser l'installation d'applis depuis cette source** (le navigateur ou l'appli Fichiers) : accepte, puis touche **Installer**.
 4. L'icône **Letterboxd Stats** apparaît avec tes autres applis.
 
@@ -287,6 +286,13 @@ Les genres et les thèmes Letterboxd que tu regardes le plus, ta note moyenne pa
 
 Tes réalisateurs et acteurs les plus vus, les réalisateurs que tu notes le mieux, et les studios de production.
 
+**Fiche cinéaste / acteur :** clique sur un nom dans les graphiques ou dans le classement, ou cherche n'importe quel réalisateur ou acteur de tes films. La fiche montre toute sa filmographie Letterboxd :
+- combien de ses films tu as vus, et ta note moyenne ;
+- **ce qu'il te reste à voir**, classé du plus prometteur au moins prometteur, avec la note que tu mettrais probablement (le même calcul que l'onglet *Pour toi*) et les films de ta watchlist signalés ;
+- **ce que tu as déjà vu**, avec tes notes.
+
+La première ouverture d'une fiche prend quelques secondes, le temps de lire les fiches des films sur Letterboxd. Ensuite, c'est instantané.
+
 ### Monde & époques
 
 <img src="docs/captures/world.png" width="900" alt="Pays, langues, décennies et durées">
@@ -367,14 +373,14 @@ Le fichier contient ton journal, les fiches des films déjà récupérées, tes 
 
 ## Confidentialité
 
-- **Tout reste sur ton PC**, dans le dossier `data/` :
+- **Tout reste sur ton PC**, dans `%LOCALAPPDATA%\Letterboxd Stats` avec l'exe, ou dans le dossier `data/` du projet en version « dossier » :
   - `library.json` : ton journal et tes notes ;
   - `films.json` : les fiches des films gardées en mémoire ;
   - `reco.json` : les recommandations ;
   - `top500.json` : la liste du Top 500 ;
   - `window-profile/` : le profil de la fenêtre de l'application.
-- **Le dossier `data/` est exclu de git** par le fichier `.gitignore` : il ne part jamais sur GitHub.
-- **L'application ne contacte que Letterboxd**, pour lire des pages publiques (fiches films, flux RSS, listes officielles), et le serveur d'images de Letterboxd pour les affiches.
+- **Le dossier `data/` est exclu de git** (version « dossier ») par le fichier `.gitignore` : il ne part jamais sur GitHub.
+- **L'application ne contacte que Letterboxd**, pour lire des pages publiques (fiches films, filmographies, flux RSS, listes officielles), et le serveur d'images de Letterboxd pour les affiches. L'exe interroge aussi GitHub pour savoir si une nouvelle version existe : il n'y envoie aucune donnée.
 - **Le serveur local n'écoute que sur `127.0.0.1`.** Il refuse les requêtes envoyées par d'autres sites.
 - **Pour tout effacer :** menu **⚙ → Déconnecter / effacer mes données**. Ton compte Letterboxd, lui, n'est jamais modifié : l'application ne fait que lire.
 
@@ -400,7 +406,7 @@ npm start        # serveur + fenêtre d'application (comme le raccourci)
 npm run build:exe   # fabrique dist/Letterboxd Stats.exe (Node + serveur + interface en un seul fichier)
 ```
 
-**Exe Windows :** `tools/build-exe.mjs` regroupe le serveur et le cœur en un script (esbuild), embarque `public/` et `lib/` comme ressources, puis les injecte dans une copie de `node.exe` (« application exécutable unique » de Node, avec postject ; icône posée par rcedit). L'exe est construit par GitHub Actions à chaque envoi sur `main` (`.github/workflows/windows.yml`). Lancé avec `--server`, il démarre sans ouvrir de fenêtre.
+**Exe Windows :** `tools/build-exe.mjs` regroupe le serveur et le cœur en un script (esbuild), embarque `public/` et `lib/` comme ressources, puis les injecte dans une copie de `node.exe` (« application exécutable unique » de Node, avec postject ; icône posée par rcedit). L'exe est construit par GitHub Actions à chaque envoi sur `main` (`.github/workflows/windows.yml`). Lancé avec `--server`, il démarre sans ouvrir de fenêtre. Le workflow publie aussi `version.json` : l’exe le compare à son propre numéro (fixé à la construction), télécharge la nouvelle version, renomme l’exe en cours en `.old` (Windows permet de renommer un exe lancé, pas de le remplacer), met le nouveau à sa place et le relance avec `--updated` ; le nouveau arrête l’ancien, reprend le port, et la fenêtre se recharge.
 
 **Appli Android :** elle est construite par GitHub Actions à chaque envoi sur `main` (voir l'onglet *Actions* du dépôt). Pour la construire sur ton PC, il faut Android Studio, puis :
 
@@ -417,7 +423,8 @@ Pour tester l'interface en mode « téléphone » dans un navigateur, ouvre `htt
 
 Variables d'environnement :
 - `PORT` : port d'écoute (4178 par défaut) ;
-- `LBX_DATA` : dossier de données (`data/` par défaut). Pratique pour tester sur une copie de tes données.
+- `LBX_DATA` : dossier de données (`data/` par défaut, `%LOCALAPPDATA%\Letterboxd Stats` pour l'exe). Pratique pour tester sur une copie de tes données ;
+- `LBX_UPDATE_URL` : adresse où l'exe cherche `version.json` et la nouvelle version (les Releases GitHub par défaut). Sert à tester la mise à jour.
 
 **Organisation des fichiers**
 

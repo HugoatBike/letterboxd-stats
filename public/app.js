@@ -446,6 +446,85 @@ function people({ films }) {
     st('Acteurs différents (têtes d’affiche)', fmt(acts.length)),
     st('Acteur le plus croisé', acts[0] ? `${esc(acts[0][0])} (${acts[0][1]})` : '–'),
   ].join('') : `<div class="empty">${NEEDS_META}</div>`;
+
+  // fiche : un clic sur une barre ou un nom ouvre la filmographie
+  const clickable = (id, list, type) => {
+    const c = S.charts[id]; if (!c) return;
+    c.options.onClick = (e, els) => { if (els[0]) openPerson(type, list[els[0].index][0]); };
+    c.options.onHover = (e, els) => { e.native.target.style.cursor = els.length ? 'pointer' : ''; };
+    c.update('none');
+  };
+  clickable('cDirectors', d, 'director'); clickable('cActors', a, 'actor');
+  document.querySelectorAll('#topDirectors .rk').forEach((el, i) => { el.dataset.person = 'director'; el.dataset.name = best[i].n; el.style.cursor = 'pointer'; });
+  PS.index = peopleIndex();
+  $('#personList').innerHTML = [...PS.index.values()].sort((x, y) => y.n - x.n).slice(0, 600)
+    .map(o => `<option value="${esc(personLabel(o))}"></option>`).join('');
+}
+
+/* ===== Fiche cinéaste / acteur ===== */
+const PS = { index: new Map(), data: null, all: false };
+const ROLE = { director: 'réalisateur', actor: 'acteur' };
+const personLabel = o => `${o.name} · ${ROLE[o.type]}`;
+const slugify = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+// toutes les personnes de tes films vus, avec leur adresse Letterboxd quand la fiche du film la donne
+function peopleIndex() {
+  const idx = new Map();
+  for (const f of Object.values(S.lib.films)) {
+    const m = f.watched && f.slug && S.meta[f.slug]; if (!m) continue;
+    const add = (type, name, links) => {
+      const k = type + '|' + name;
+      const o = idx.get(k) || idx.set(k, { type, name, slug: null, n: 0 }).get(k);
+      o.n++; o.slug ||= links?.find(x => x.name === name)?.slug || null;
+    };
+    for (const n of m.directors || []) add('director', n, m.directorLinks);
+    for (const n of m.actors || []) add('actor', n, m.actorLinks);
+  }
+  return idx;
+}
+
+async function openPerson(type, name) {
+  const o = PS.index.get(type + '|' + name);
+  const slug = o?.slug || slugify(name);
+  const out = $('#personOut');
+  $('#personInput').value = personLabel({ type, name });
+  $('#personCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  out.innerHTML = `<div class="empty">Lecture de la filmographie de ${esc(name)} sur Letterboxd… (quelques secondes la première fois)</div>`;
+  try { PS.data = { ...(await api(`person?type=${type}&slug=${encodeURIComponent(slug)}`)), fallbackName: name }; }
+  catch (e) { out.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  PS.all = false;
+  renderPerson();
+}
+
+function renderPerson() {
+  const P = PS.data, { seen, wl } = wheelLibrary();
+  RS.model ||= fitModel();
+  const films = P.films.map(f => ({ ...f, m: P.meta[f.slug] }));
+  const seenL = films.filter(f => seen.has(f.slug)).sort((a, b) => (seen.get(b.slug) ?? -1) - (seen.get(a.slug) ?? -1));
+  const todo = films.filter(f => !seen.has(f.slug)).map(f => {
+    const rated = f.m?.avgRating != null;
+    return { ...f, rated, p: rated && RS.model ? predict(RS.model, f.m).p : null, wl: wl.has(f.slug) };
+  }).sort((a, b) => (b.rated - a.rated) || ((b.p ?? b.m?.avgRating ?? 0) - (a.p ?? a.m?.avgRating ?? 0)) || ((b.year || 0) - (a.year || 0)));
+  const rs = seenL.map(f => seen.get(f.slug)).filter(r => r != null);
+  const year = new Date().getFullYear();
+  const tile = (f, sub) => `<a class="pf" href="https://letterboxd.com/film/${esc(f.slug)}/" target="_blank" rel="noopener">${poster(f.m)}<div class="t">${esc(f.m?.title || f.name)}<span>${f.year || ''}</span></div><div class="s">${sub}</div></a>`;
+  const wlTag = f => f.wl ? ' · <i class="wl">watchlist</i>' : '';
+  const todoSub = f => f.p != null ? `<b data-tip="Prédiction d'après tes notes (onglet Pour toi)">≈ ${comma(f.p, 1)} ★ pour toi</b>${wlTag(f)}`
+    : f.rated ? `public ${comma(f.m.avgRating, 1)} ★${wlTag(f)}`
+    : !f.m ? 'fiche non chargée' : !f.year || f.year >= year ? 'à venir' : 'pas encore noté';
+  const shown = PS.all ? todo : todo.slice(0, 18);
+  const name = P.name || P.fallbackName;
+  const pl = n => n > 1 ? 's' : '';
+  $('#personOut').innerHTML = `
+    <div class="ph-head">
+      <h2>${esc(name)}</h2>
+      <div class="sub">${ROLE[P.type]} · <b>${seenL.length}</b> film${pl(seenL.length)} vu${pl(seenL.length)} sur ${films.length}${rs.length ? ` · ta moyenne ${comma(avg(rs), 1)} ★` : ''} · <a href="https://letterboxd.com/${P.type}/${esc(P.slug)}/" target="_blank" rel="noopener">Voir sur Letterboxd</a></div>
+      <div class="pbar"><i style="width:${films.length ? Math.round(100 * seenL.length / films.length) : 0}%"></i></div>
+    </div>
+    ${todo.length ? `<h4>Il te reste ${todo.length} film${pl(todo.length)} à voir${RS.model ? ', du plus prometteur au moins prometteur' : ''}</h4>
+      <div class="pgrid">${shown.map(f => tile(f, todoSub(f))).join('')}</div>
+      ${todo.length > shown.length ? `<button class="btn ghost" data-person-all>Afficher tout (${todo.length - shown.length} de plus)</button>` : ''}`
+      : `<h4>Tu as tout vu 🎉</h4>`}
+    ${seenL.length ? `<h4>Déjà vus</h4><div class="pgrid">${seenL.map(f => tile(f, seen.get(f.slug) != null ? `<span class="mine">${stars(seen.get(f.slug))}</span>` : 'vu')).join('')}</div>` : ''}`;
 }
 
 /* ===== Monde & époques ===== */
@@ -1639,6 +1718,19 @@ async function syncRSS(silent) {
 }
 
 function wire() {
+  $('#personForm').onsubmit = e => {
+    e.preventDefault();
+    const v = $('#personInput').value.trim(); if (!v) return;
+    const all = [...PS.index.values()].sort((x, y) => y.n - x.n);
+    const bare = v.replace(/ · (réalisateur|acteur)$/, '');
+    const o = all.find(x => personLabel(x) === v) || all.find(x => x.name.toLowerCase() === bare.toLowerCase());
+    if (o) openPerson(o.type, o.name); else openPerson(/ · acteur$/.test(v) ? 'actor' : 'director', bare);
+  };
+  document.addEventListener('click', e => {
+    const p = e.target.closest('[data-person]');
+    if (p) return openPerson(p.dataset.person, p.dataset.name);
+    if (e.target.closest('[data-person-all]')) { PS.all = true; renderPerson(); }
+  });
   if (window.LBX_NATIVE) $('#drop').innerHTML = $('#drop').innerHTML.replace('Glisse ton fichier ZIP ici', 'Choisir mon fichier ZIP').replace('ou clique pour le choisir', 'dans Téléchargements, après l’export');
   const drop = $('#drop'), input = $('#zipInput');
   input.onchange = () => uploadZip(input.files[0]);
@@ -1797,8 +1889,36 @@ function wire() {
   if (!window.lbxReady) setInterval(() => fetch('/api/ping').catch(() => { }), 15000); // PC : garde le serveur en vie tant que la fenêtre est ouverte
 }
 
+/* ---------- Mise à jour de l'exe Windows ---------- */
+async function checkUpdate() {
+  if (window.lbxReady || location.pathname.includes('widget')) return; // téléphone, widget : rien à faire
+  const u = await api('update').catch(() => null);
+  if (!u?.available || localStorage.getItem('lbx-skip-update') === u.latest) return;
+  const bar = $('#updateBar');
+  bar.innerHTML = `<span>Nouvelle version <b>${esc(u.latest)}</b> disponible (tu as la ${esc(u.current)}).</span>
+    <button class="btn" data-upd="go">Mettre à jour</button><button class="btn ghost" data-upd="later" data-tip="Ne plus proposer cette version">Plus tard</button>`;
+  bar.hidden = false;
+  bar.onclick = async e => {
+    const act = e.target.dataset.upd;
+    if (act === 'later') { localStorage.setItem('lbx-skip-update', u.latest); bar.hidden = true; return; }
+    if (act !== 'go') return;
+    bar.innerHTML = '<span>Téléchargement de la nouvelle version… L’appli va redémarrer toute seule.</span>';
+    const before = (await fetch('/api/version').then(r => r.json()).catch(() => ({}))).version;
+    try { await api('update', { method: 'POST' }); }
+    catch (err) { bar.hidden = true; return toast(err.message, true, 10000); }
+    // le nouvel exe remplace le serveur : on recharge la page dès qu'il répond
+    for (let i = 0; i < 60; i++) {
+      await new Promise(r => setTimeout(r, 1000));
+      const v = await fetch('/api/version').then(r => r.json()).catch(() => null);
+      if (v && v.version !== before) return location.reload();
+    }
+    bar.innerHTML = '<span>La nouvelle version est installée : ferme et rouvre l’appli.</span>';
+  };
+}
+
 applyTheme(localStorage.getItem('lbx-theme') || 'auto');
 wire();
+setTimeout(checkUpdate, 3000);
 refresh().then(() => {
   if (S.lib?.username) syncRSS(true);
   if (location.search.includes('autospin')) setTimeout(spin, 800); // lancement auto (tests)

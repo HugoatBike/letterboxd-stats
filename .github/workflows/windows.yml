@@ -44,8 +44,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp "dist/Letterboxd Stats.exe" Letterboxd-Stats.exe
+          echo '{"version":"1.1.${{ github.run_number }}"}' > version.json
           gh release delete windows --yes --cleanup-tag || true
-          gh release create windows Letterboxd-Stats.exe \
+          gh release create windows Letterboxd-Stats.exe version.json \
             --title "Appli Windows — version 1.1.${{ github.run_number }}" \
             --target "${{ github.sha }}" \
             --notes "Télécharge **Letterboxd-Stats.exe** et double-clique dessus : rien d'autre à installer. Voir la section « Installation » du README."
