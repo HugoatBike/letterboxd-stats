@@ -14,7 +14,7 @@
 </p>
 
 - **100 % local** : tes données restent sur ton PC, dans le dossier `data/`. Il n'y a ni compte à créer ni serveur distant.
-- **Aucune dépendance** : il suffit de Node.js. Chart.js est fourni dans le dépôt, donc pas de `npm install`.
+- **Un seul fichier** : sur PC, un `.exe` à télécharger, Node.js compris. Chart.js est fourni dans le dépôt.
 - **S'ouvre comme une vraie application** : sur PC, dans une fenêtre dédiée lancée depuis un raccourci sur le Bureau ; sur Android, comme une appli installée (voir [Appli Android](#appli-android)).
 
 ---
@@ -52,25 +52,39 @@
 
 ## Installation
 
-**Ce qu'il faut :**
-- **Windows 10 ou 11**, avec Microsoft Edge (déjà installé sur Windows) ou Google Chrome. L'application s'affiche dans une fenêtre de l'un de ces deux navigateurs.
-- **[Node.js](https://nodejs.org/) 18 ou plus récent.** Prends la version « LTS » et garde les options par défaut pendant l'installation.
+**Ce qu'il faut :** **Windows 10 ou 11**, avec Microsoft Edge (déjà installé sur Windows) ou Google Chrome. L'application s'affiche dans une fenêtre de l'un de ces deux navigateurs.
 
-**Étapes :**
+1. Ouvre la page [**Releases** du dépôt](https://github.com/HugoatBike/letterboxd-stats/releases/tag/windows) et télécharge **`Letterboxd-Stats.exe`**. Le dépôt est privé : il faut être connecté à GitHub.
+2. Range le fichier où tu veux (par exemple dans *Documents*), puis double-clique dessus. L'application s'ouvre dans sa propre fenêtre. Il n'y a rien d'autre à installer : Node.js est inclus dans l'exe.
+3. Pour la retrouver facilement : clic droit sur l'exe → **Épingler à l'écran de démarrage** ou **Épingler à la barre des tâches**.
 
-1. Récupère le projet :
+> **Windows a protégé votre ordinateur ?** Cet avertissement SmartScreen apparaît pour tout programme qui n'est pas signé par un éditeur connu. Clique sur **Informations complémentaires**, puis **Exécuter quand même**. Il n'apparaît qu'au premier lancement.
+
+**Tes données** sont rangées dans `%LOCALAPPDATA%\Letterboxd Stats`, pas à côté de l'exe : tu peux le déplacer ou le remplacer sans rien perdre.
+
+**Widget :** menu **⚙ → Ouvrir le widget** dans l'application. Pour un raccourci direct, crée un raccourci vers l'exe et ajoute ` --widget` à la fin de sa **Cible**.
+
+**Mettre à jour :** télécharge le nouvel exe au même endroit et remplace l'ancien. Chaque modification envoyée sur GitHub en construit automatiquement une nouvelle version.
+
+### Version « dossier » (avec Node.js)
+
+Pour modifier le code, ou si tu préfères ne pas utiliser l'exe :
+
+1. Installe [Node.js](https://nodejs.org/) 18 ou plus récent (version « LTS », options par défaut), puis récupère le projet :
    ```powershell
    git clone https://github.com/HugoatBike/letterboxd-stats.git
    ```
-   Sans git, tu peux aussi passer par le bouton **Code → Download ZIP** en haut de cette page, puis décompresser le fichier.
+   Sans git, passe par le bouton **Code → Download ZIP** en haut de cette page, puis décompresse le fichier.
 2. Dans le dossier du projet, fais un clic droit sur **`Installer le raccourci.ps1`**, puis **Exécuter avec PowerShell**. Deux raccourcis sont créés sur le Bureau et dans le menu Démarrer : **Letterboxd Stats** (l'application) et **Letterboxd Stats - Widget** (la mini-fenêtre, voir [Widget](#widget)).
-3. Double-clique sur le raccourci. L'application s'ouvre dans sa propre fenêtre.
+3. Double-clique sur le raccourci.
 
 > Si Windows bloque le script PowerShell, double-clique directement sur **`Letterboxd Stats.vbs`** : ça lance l'application de la même façon.
 
+Dans cette version, les données sont dans le dossier `data/` du projet. Pour passer à l'exe en les gardant, copie le contenu de `data/` dans `%LOCALAPPDATA%\Letterboxd Stats`.
+
 **Fermer l'application :** ferme simplement la fenêtre. Le serveur local s'arrête tout seul environ une minute après, sauf si un téléchargement de fiches films est en cours.
 
-**Mettre à jour :** récupère la nouvelle version (`git pull`), puis relance le raccourci. Si l'ancienne version tourne encore, elle est arrêtée et remplacée automatiquement.
+**Mettre à jour (version « dossier ») :** récupère la nouvelle version (`git pull`), puis relance le raccourci. Si l'ancienne version tourne encore, elle est arrêtée et remplacée automatiquement.
 
 ---
 
@@ -370,7 +384,7 @@ Le fichier contient ton journal, les fiches des films déjà récupérées, tes 
 
 | Problème | Solution |
 |---|---|
-| Rien ne se passe au double-clic | Vérifie que Node.js est installé : tape `node -v` dans un terminal. Il faut la version 18 ou plus. |
+| Rien ne se passe au double-clic | Avec l’exe : regarde si une fenêtre Letterboxd Stats est déjà ouverte derrière les autres. En version « dossier » : vérifie que Node.js est installé : tape `node -v` dans un terminal. Il faut la version 18 ou plus. |
 | Un bouton ne répond pas après une mise à jour | Ferme la fenêtre et relance le raccourci. L'ancienne version du serveur est remplacée automatiquement. |
 | Des films n'ont pas de genre, d'affiche… | Letterboxd limite parfois le nombre de requêtes. Passe par le menu **⚙ → Relancer l'enrichissement des films**. |
 | Seulement 50 films | Tu es connecté par pseudo (RSS). Importe ton export ZIP depuis le menu **⚙** pour avoir tout ton historique. |
@@ -383,7 +397,10 @@ Le fichier contient ton journal, les fiches des films déjà récupérées, tes 
 ```powershell
 npm run dev      # serveur sans fenêtre : ouvre http://localhost:4178 dans ton navigateur
 npm start        # serveur + fenêtre d'application (comme le raccourci)
+npm run build:exe   # fabrique dist/Letterboxd Stats.exe (Node + serveur + interface en un seul fichier)
 ```
+
+**Exe Windows :** `tools/build-exe.mjs` regroupe le serveur et le cœur en un script (esbuild), embarque `public/` et `lib/` comme ressources, puis les injecte dans une copie de `node.exe` (« application exécutable unique » de Node, avec postject ; icône posée par rcedit). L'exe est construit par GitHub Actions à chaque envoi sur `main` (`.github/workflows/windows.yml`). Lancé avec `--server`, il démarre sans ouvrir de fenêtre.
 
 **Appli Android :** elle est construite par GitHub Actions à chaque envoi sur `main` (voir l'onglet *Actions* du dépôt). Pour la construire sur ton PC, il faut Android Studio, puis :
 
@@ -415,6 +432,7 @@ Variables d'environnement :
 | `android-widget/` · `tools/add-android-widget.mjs` | Widget d'écran d'accueil Android (Java + mises en page), ajouté au projet Capacitor pendant la construction |
 | `public/vendor/chart.umd.min.js` | [Chart.js](https://www.chartjs.org/) 4.4.7 (licence MIT) |
 | `tools/make-icon.mjs` | Génère `public/icon.ico` |
+| `tools/build-exe.mjs` · `.github/workflows/windows.yml` | Fabrication de l'exe Windows et sa construction automatique sur GitHub |
 | `tools/build-www.mjs` | Prépare `www/`, le contenu de l'appli Android (interface + cœur + scripts Capacitor) |
 | `tools/make-android-assets.mjs` | Génère l'icône et l'écran de lancement Android (`assets/`) |
 | `capacitor.config.json` · `.github/workflows/android.yml` | Configuration de l'appli Android et sa construction automatique sur GitHub |

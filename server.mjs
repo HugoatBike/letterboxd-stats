@@ -1,26 +1,31 @@
 // Letterboxd Stats — serveur local (Node.js, sans dépendances)
 // Toute la logique Letterboxd est dans lib/core.mjs (partagée avec l'appli Android) ;
 // ce fichier ne fait que servir l'interface, brancher le cœur sur Node et ouvrir la fenêtre.
+// Il tourne aussi dans « Letterboxd Stats.exe » (tools/build-exe.mjs) : l'interface est alors embarquée dans l'exe.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import sea from 'node:sea';
 import { createCore, HttpError, UA } from './lib/core.mjs';
 
-const ROOT = path.dirname(fileURLToPath(import.meta.url));
+const IN_EXE = sea.isSea();
+const ROOT = IN_EXE ? path.dirname(process.execPath) : path.dirname(fileURLToPath(import.meta.url));
 const PUB = path.join(ROOT, 'public');
 const LIB_DIR = path.join(ROOT, 'lib');
-const DATA = process.env.LBX_DATA || path.join(ROOT, 'data');
+// données : à côté du code en version « dossier », dans %LOCALAPPDATA% en version .exe
+const DATA = process.env.LBX_DATA || (IN_EXE ? path.join(process.env.LOCALAPPDATA || ROOT, 'Letterboxd Stats') : path.join(ROOT, 'data'));
 const PORT = +process.env.PORT || 4178;
 const URL_APP = `http://localhost:${PORT}/`;
 const WIDGET_MODE = process.argv.includes('--widget');
-const APP_MODE = process.argv.includes('--app') || WIDGET_MODE;
+const APP_MODE = (IN_EXE && !process.argv.includes('--server')) || process.argv.includes('--app') || WIDGET_MODE; // --server : sans fenêtre
 const openStart = () => WIDGET_MODE ? openWidget() : openWindow();
 fs.mkdirSync(DATA, { recursive: true });
 // version = date de modification du code : sert à remplacer un ancien serveur encore ouvert
-const VERSION = ['server.mjs', 'lib/core.mjs', 'lib/parsers.mjs'].map(f => fs.statSync(path.join(ROOT, f)).mtimeMs).join('-');
+const VERSION = IN_EXE ? 'exe-' + fs.statSync(process.execPath).mtimeMs
+  : ['server.mjs', 'lib/core.mjs', 'lib/parsers.mjs'].map(f => fs.statSync(path.join(ROOT, f)).mtimeMs).join('-');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* ---------- Branchement du cœur sur Node ---------- */
@@ -35,7 +40,7 @@ async function nodeHttp(url, { redirect = 'follow', binary = false } = {}) {
   const body = binary ? new Uint8Array(await r.arrayBuffer()) : await r.text();
   return { status: r.status, ok: r.ok, url: r.url, location: r.headers.get('location'), type: r.headers.get('content-type'), body };
 }
-const core = await createCore({ http: nodeHttp, store, inflateRaw: async b => new Uint8Array(zlib.inflateRawSync(b)) });
+let core; // prêt avant l'ouverture du port (voir la fin du fichier)
 
 /* ---------- HTTP ---------- */
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8' };
@@ -72,6 +77,12 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, await core.handle(req.method, u.pathname, u.searchParams, payload));
     }
     // fichiers de l'interface (public/) et module commun (lib/, utilisé par l'appli Android)
+    if (IN_EXE) {
+      const key = u.pathname === '/' ? 'public/index.html' : u.pathname.startsWith('/lib/') ? u.pathname.slice(1) : 'public' + u.pathname;
+      let asset; try { asset = sea.getAsset(decodeURIComponent(key)); } catch { res.writeHead(404); return res.end('404'); }
+      res.writeHead(200, { 'Content-Type': MIME[path.extname(key)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+      return res.end(Buffer.from(asset));
+    }
     const base = u.pathname.startsWith('/lib/') ? ROOT : PUB;
     let p = path.normalize(path.join(base, decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname)));
     if (!(p.startsWith(PUB + path.sep) || p.startsWith(LIB_DIR + path.sep)) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); return res.end('404'); }
@@ -137,4 +148,5 @@ server.on('listening', () => {
     setInterval(async () => { if (!core.busy() && Date.now() - lastPing > 60000) { await core.flush(); process.exit(0); } }, 10000);
   }
 });
-server.listen(PORT, '127.0.0.1');
+createCore({ http: nodeHttp, store, inflateRaw: async b => new Uint8Array(zlib.inflateRawSync(b)) })
+  .then(c => { core = c; server.listen(PORT, '127.0.0.1'); });

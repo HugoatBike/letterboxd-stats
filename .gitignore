@@ -11,3 +11,5 @@ android/
 *.p12
 *.keystore
 *.jks
+# Exe Windows : généré
+dist/

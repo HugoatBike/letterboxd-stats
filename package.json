@@ -8,9 +8,12 @@
     "start": "node server.mjs --app",
     "dev": "node server.mjs",
     "build:www": "node tools/build-www.mjs",
+    "build:exe": "node tools/build-exe.mjs",
     "android:assets": "node tools/make-android-assets.mjs"
   },
-  "engines": { "node": ">=18" },
+  "engines": {
+    "node": ">=18"
+  },
   "devDependencies": {
     "@capacitor/android": "^7.0.0",
     "@capacitor/app": "^7.0.0",
@@ -19,6 +22,9 @@
     "@capacitor/cli": "^7.0.0",
     "@capacitor/core": "^7.0.0",
     "@capacitor/filesystem": "^7.0.0",
-    "@capacitor/share": "^7.0.0"
+    "@capacitor/share": "^7.0.0",
+    "esbuild": "^0.28.2",
+    "postject": "^1.0.0-alpha.6",
+    "rcedit": "^5.0.2"
   }
 }

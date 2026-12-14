@@ -1,0 +1,51 @@
+# Construit « Letterboxd Stats.exe » (un seul fichier, Node compris) à chaque envoi sur main,
+# et le publie dans les « Releases » du dépôt.
+name: Appli Windows
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows
+  cancel-in-progress: true
+
+jobs:
+  exe:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Dépendances
+        run: npm install --no-audit --no-fund
+
+      - name: Construction de l'exe
+        env:
+          LBX_VERSION: 1.1.${{ github.run_number }}
+        run: npm run build:exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Letterboxd-Stats-exe
+          path: dist/Letterboxd Stats.exe
+
+      - name: Publication dans les Releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp "dist/Letterboxd Stats.exe" Letterboxd-Stats.exe
+          gh release delete windows --yes --cleanup-tag || true
+          gh release create windows Letterboxd-Stats.exe \
+            --title "Appli Windows — version 1.1.${{ github.run_number }}" \
+            --target "${{ github.sha }}" \
+            --notes "Télécharge **Letterboxd-Stats.exe** et double-clique dessus : rien d'autre à installer. Voir la section « Installation » du README."
