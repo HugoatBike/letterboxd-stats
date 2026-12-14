@@ -4,10 +4,9 @@ node_modules/
 *.log
 .DS_Store
 Thumbs.db
-# Applis Android et iOS : générés à la construction
+# Appli Android : générés à la construction
 www/
 android/
-ios/
 # Clés de signature : jamais dans le dépôt
 *.p12
 *.keystore
