@@ -167,7 +167,7 @@ Devine le film en 10 questions, avec 4 propositions à chaque fois.
   - **mélange** des deux.
 - **Films utilisés :** Top 100, Top 500, ou **tes propres films vus**.
 - **Points :** chaque question rapporte jusqu'à 100 points, et un peu moins à mesure que les secondes passent (20 secondes par question).
-- **Indice 💡 :** affiche le réalisateur, mais divise les points de la question par deux.
+- **Indice :** affiche le réalisateur, mais divise les points de la question par deux.
 - **Difficulté :** les mauvaises réponses sont des films de la même époque que la bonne.
 - **Séries 🔥** de bonnes réponses, et un **record** gardé pour chaque combinaison indice + films.
 - **Clavier :** touches **1** à **4** pour répondre, **Entrée** pour passer à la question suivante.
