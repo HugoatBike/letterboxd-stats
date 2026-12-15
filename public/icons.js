@@ -3,7 +3,7 @@
 //   - boutons (réglages, actualiser…) : icônes dessinées ici, à la couleur du texte
 // Le code de l'appli continue d'écrire les emojis : ils sont remplacés juste avant l'affichage,
 // et sur les images à partager grâce à emojiCanvas().
-const EMOJI = Object.fromEntries(['🎉', '🎲', '❤', '🖤', '🔥', '🏆', '🥇', '🥈', '🥉', '🎬', '🃏', '⏱', '⭐', '💎', '✍', '🔁', '🌍', '💬', '🎭', '🕰', '📼', '🎥', '🏔', '🍿', '📅', '🏅', '🎯', '🧠', '⚔', '🎁', '🎈', '💛', '🧐', '🎼', '⚡', '📱', '🌴', '🦋', '🤝', '⚠', '💡']
+const EMOJI = Object.fromEntries(['🎉', '🎲', '❤', '🖤', '🔥', '🏆', '🥇', '🥈', '🥉', '🎬', '🃏', '⏱', '⭐', '💎', '✍', '🔁', '🌍', '💬', '🎭', '🕰', '📼', '🎥', '🏔', '🍿', '📅', '🏅', '🎯', '🧠', '⚔', '🎁', '🎈', '💛', '🧐', '🎼', '⚡', '📱', '🌴', '🦋', '🤝', '⚠', '💡', '😂', '👻', '💥', '😢', '🚀', '🧩']
   .map(e => [e, `emoji/${e.codePointAt(0).toString(16)}.webp`]));
 const GEAR = Array.from({ length: 32 }, (_, i) => { // huit dents
   const a = (i - 1.5) / 32 * 2 * Math.PI, r = i % 4 === 1 || i % 4 === 2 ? 10 : 7.4;

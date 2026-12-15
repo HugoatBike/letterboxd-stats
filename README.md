@@ -26,6 +26,8 @@
 - [Connecter son compte Letterboxd](#connecter-son-compte-letterboxd)
 - [Fonctionnalités](#fonctionnalités)
   - [Vue d'ensemble](#vue-densemble)
+  - [Ce soir, on regarde quoi ?](#ce-soir-on-regarde-quoi-)
+  - [Ma watchlist](#ma-watchlist)
   - [Pour toi ✦ : recommandations](#pour-toi---recommandations)
   - [Roue du Top 500](#roue-du-top-500)
   - [Quiz](#quiz)
@@ -117,6 +119,7 @@ L'application existe aussi en version Android native. Elle a les mêmes onglets,
 - **Tes données restent dans l'appli**, sur le téléphone. Elles sont indépendantes de la version PC : connecte ton compte une fois sur chaque appareil.
 - **Mon année :** le bouton **Partager / enregistrer l'image** ouvre le menu de partage d'Android, pour enregistrer l'image dans ta galerie ou l'envoyer directement.
 - **Widget d'écran d'accueil :** appui long sur l'écran d'accueil → **Widgets** → **Letterboxd Stats**, puis place-le où tu veux (voir [Widget](#widget)).
+- **Rappel de la série :** **⚙ → Rappel de la série…** pour recevoir une notification le soir, à l'heure de ton choix, si ta [série](#film-du-jour-série-et-badges) n'est pas encore validée. Il est désactivé au départ. Android peut le décaler d'une dizaine de minutes, et jusqu'à une heure si le téléphone est en veille depuis longtemps. Si tu as noté un film sur Letterboxd dans la journée, ouvre l'appli pour qu'elle le compte.
 - **Liens Letterboxd :** ils s'ouvrent dans le navigateur du téléphone, ou dans l'appli Letterboxd si elle est installée.
 
 ---
@@ -145,7 +148,7 @@ Les pages sont rangées en cinq rubriques :
 | Rubrique | Pages |
 |---|---|
 | **Accueil** | Vue d'ensemble, Journal, Badges |
-| **Découvrir** | Pour toi ✦, Roue du Top 500, Défi Top 500 |
+| **Découvrir** | Ce soir, Ma watchlist, Pour toi ✦, Roue du Top 500, Défi Top 500 |
 | **Jouer** | Quiz, Plus ou moins ?, Relie les acteurs, Mon classement |
 | **Mes stats** | Mon profil, Mon année, Mon palmarès, Habitudes, Notes, Genres & thèmes, Cinéastes & acteurs, Monde & époques |
 | **Amis** | Entre amis |
@@ -166,7 +169,7 @@ Chaque rubrique rouvre la dernière page que tu y as consultée.
 En haut de la vue d'ensemble, un rendez-vous quotidien :
 
 - **Film du jour :** chaque jour, un film que tu n'as pas vu, choisi parmi les plus prometteurs pour toi (recommandations de *Pour toi ✦* et watchlist), avec la note que tu lui mettrais probablement et pourquoi. C'est le même toute la journée. **↻ Un autre** en propose un nouveau, trois fois par jour au plus. Si tu le regardes dans les 7 jours (et que tu le notes sur Letterboxd), il compte pour le badge *Bon conseil*.
-- **Ta série :** le nombre de jours d'affilée où tu as regardé un film, terminé un quiz ou voté 10 duels dans *Mon classement*. Les 14 derniers jours sont affichés en cases. **Un joker par semaine** : un jour manqué ne casse pas la série s'il n'y en a pas eu d'autre dans les 7 jours. Ton historique compte dès l'import.
+- **Ta série :** le nombre de jours d'affilée où tu as regardé un film, terminé un quiz ou voté 10 duels dans *Mon classement*. Les 14 derniers jours sont affichés en cases. **Un joker par semaine** : un jour manqué ne casse pas la série s'il n'y en a pas eu d'autre dans les 7 jours. Ton historique compte dès l'import. Sur Android, un [rappel le soir](#sur-le-téléphone) peut te prévenir quand elle est en danger.
 
 <img src="docs/captures/badges.png" width="900" alt="Page Badges : médailles gagnées et progression">
 
@@ -198,6 +201,22 @@ Le jeu utilise un catalogue de films connus livré avec l'appli (d'après [Wikid
 <img src="docs/captures/mon-profil.png" width="900" alt="Profil de cinéphile et ses sept traits">
 
 Ton profil de cinéphile, tiré de tout ton historique : « Globe-trotter », « Œil sévère », « Âme nostalgique »… L'appli mesure sept traits (sévérité, écart avec le public, âge des films, pays, popularité, durée, fidélité aux cinéastes) et retient le plus marqué. Les chiffres de chaque trait sont affichés, et le profil se télécharge ou se partage en image. Les repères qui séparent les profils sont choisis par l'appli : c'est un jeu, pas une science. Il faut au moins 15 films.
+
+### Ce soir, on regarde quoi ?
+
+<img src="docs/captures/ce-soir.png" width="900" alt="Ce soir : choix de la durée, de l'envie et de l'époque, puis trois films proposés">
+
+Choisis une **durée**, une **envie** (rire, frissonner, action, être ému, m'évader, réfléchir) et une **époque** : l'appli propose **trois films que tu n'as pas vus**, en favorisant ta watchlist et ceux que tu devrais aimer le plus. **🎲 Trois autres** en tire de nouveaux.
+
+Les envies sont déduites des genres et des thèmes de Letterboxd. Si trop peu de films correspondent, l'appli élargit l'époque puis la durée, et te le dit. Elle pioche dans ta watchlist et dans les films trouvés par *Pour toi ✦* : lance une recherche là-bas pour avoir plus de choix.
+
+### Ma watchlist
+
+<img src="docs/captures/watchlist.png" width="900" alt="Ma watchlist triée par note prévue, avec le temps d'attente de chaque film">
+
+Tous les films de ta watchlist que tu n'as pas encore vus, triés par **note prévue pour toi**, **temps d'attente**, ajout récent, durée ou note du public, avec un filtre par genre et par durée. L'appli signale ceux qui **attendent depuis plus de 6 mois**, et lequel ne plus repousser.
+
+La watchlist vient de ton export Letterboxd : pour y voir tes derniers ajouts, importe un nouvel export.
 
 ### Pour toi ✦ : recommandations
 
@@ -550,7 +569,7 @@ Variables d'environnement :
 | `public/native.mjs` | Appli Android : branche le cœur sur le réseau natif et le stockage du téléphone (sans effet sur PC) |
 | `public/index.html` · `style.css` · `app.js` | Interface : onglets, graphiques, modèle de recommandation, roue, quiz, image « Mon année », défi Top 500, duels, amis, transfert, thèmes |
 | `public/widget.html` · `widget.css` · `widget.js` · `widget-data.js` | Mini-fenêtre widget du PC ; `widget-data.js` prépare aussi les données du widget Android |
-| `android-widget/` · `tools/add-android-widget.mjs` | Widget d'écran d'accueil Android et mise à jour intégrée (Java + mises en page), ajoutés au projet Capacitor pendant la construction |
+| `android-widget/` · `tools/add-android-widget.mjs` | Widget d'écran d'accueil Android, mise à jour intégrée et rappel de la série (Java + mises en page), ajoutés au projet Capacitor pendant la construction |
 | `public/icons.js` · `public/emoji/` | Images et icônes affichées à la place des emojis : [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) de Microsoft (licence MIT) et icônes maison |
 | `public/vendor/chart.umd.min.js` | [Chart.js](https://www.chartjs.org/) 4.4.7 (licence MIT) |
 | `tools/make-icon.mjs` | Génère `public/icon.ico` |

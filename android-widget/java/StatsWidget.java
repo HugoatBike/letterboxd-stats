@@ -67,13 +67,27 @@ public class StatsWidget extends AppWidgetProvider {
 
     // Série de jours d'affilée. L'appli envoie son état du jour (asOf) ; le widget en déduit l'état d'aujourd'hui,
     // même si l'appli n'a pas été rouverte : validée (orange), à prolonger (gris), ou cassée.
+    static class Streak { int cur; boolean lit, alive, joker; } // lit : validée aujourd'hui ; joker : encore disponible
+
+    static Streak state(JSONObject s, Calendar now) {
+        Streak r = new Streak();
+        if (s == null) return r;
+        r.cur = s.optInt("cur");
+        r.joker = s.optBoolean("jokerReady");
+        int gap = daysSince(s.optString("asOf"), now);
+        boolean done = s.optBoolean("today"); // dernier jour validé : asOf, sinon la veille
+        int missed = gap <= 0 ? 0 : done ? gap - 1 : gap;
+        r.lit = gap <= 0 && done;
+        r.alive = r.cur > 0 && (missed == 0 || (missed == 1 && r.joker)); // un jour manqué : sauvé par le joker
+        if (missed > 0) r.joker = false;
+        return r;
+    }
+
     static void streak(RemoteViews v, JSONObject s, Calendar now) {
         if (s == null) { v.setViewVisibility(R.id.w_streak, View.GONE); return; }
-        int cur = s.optInt("cur"), gap = daysSince(s.optString("asOf"), now);
-        boolean lit = false, alive;
-        if (gap <= 0) { lit = s.optBoolean("today"); alive = cur > 0; }
-        else if (s.optBoolean("today")) alive = gap == 1 || (gap == 2 && s.optBoolean("jokerReady")); // dernier jour validé : asOf
-        else alive = cur > 0 && gap == 1 && s.optBoolean("jokerReady"); // asOf manqué : sauvé par le joker
+        Streak st = state(s, now);
+        int cur = st.cur;
+        boolean lit = st.lit, alive = st.alive;
         String t;
         if (lit) t = cur + (cur > 1 ? " jours" : " jour");
         else if (alive && cur > 0) t = cur + " · à prolonger";

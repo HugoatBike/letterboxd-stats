@@ -49,6 +49,7 @@
       <button data-act="backups">Sauvegardes automatiques…</button>
       <button data-act="import">Importer un nouvel export…</button>
       <button data-act="widget">Ouvrir le widget</button>
+      <button data-act="reminder" id="remindBtn" hidden>Rappel de la série…</button>
       <button data-act="health">État des sources…</button>
       <button data-act="retry">Relancer l'enrichissement des films</button>
       <button data-act="reset" class="danger">Déconnecter / effacer mes données</button>
@@ -70,6 +71,13 @@
   <div class="row between"><button id="healthRun" class="btn ghost">↻ Vérifier maintenant</button><button id="healthClose" class="btn">Fermer</button></div>
 </dialog>
 
+<dialog id="remindDlg" class="dlg" aria-labelledby="remindTitle">
+  <h3 id="remindTitle">Rappel de la série</h3>
+  <p class="sub">Le soir, une notification te prévient si ta série n'est pas encore validée. Rien si c'est déjà fait, ou si tu n'as pas de série en cours.</p>
+  <label class="remrow"><span>Activer le rappel</span><input type="checkbox" id="remOn"></label>
+  <label class="remrow"><span>Heure (à 10 minutes près)</span><input type="time" id="remTime" value="20:00" required></label>
+  <div class="row between"><button id="remCancel" class="btn ghost">Annuler</button><button id="remSave" class="btn">Enregistrer</button></div>
+</dialog>
 <dialog id="backupDlg" class="dlg" aria-labelledby="backupTitle">
   <h3 id="backupTitle">Sauvegardes automatiques</h3>
   <p class="sub">Une copie de tes données est faite chaque jour où elles ont changé. Les 10 dernières sont gardées.</p>
@@ -142,6 +150,8 @@
       <button data-tab="overview" data-in="home" class="on">Vue d'ensemble</button>
       <button data-tab="diary" data-in="home">Journal</button>
       <button data-tab="badges" data-in="home">Badges</button>
+      <button data-tab="tonight" data-in="find" hidden>Ce soir</button>
+      <button data-tab="watchlist" data-in="find" hidden>Ma watchlist</button>
       <button data-tab="reco" data-in="find" hidden>Pour toi ✦</button>
       <button data-tab="wheel" data-in="find" hidden>Roue du Top 500</button>
       <button data-tab="challenge" data-in="find" hidden>Défi Top 500</button>
@@ -176,6 +186,29 @@
     <div class="grid">
       <div class="card span3"><div id="badgeHead"></div></div>
       <div class="card span3"><div id="badgeGrid" class="bgrid"></div></div>
+    </div>
+  </section>
+
+  <section data-panel="tonight" hidden>
+    <div class="card">
+      <h3>Ce soir, on regarde quoi ?</h3>
+      <p class="sub">Trois films que tu n'as pas vus, choisis selon tes envies et tes goûts, en priorité dans ta watchlist.</p>
+      <div id="tnOpts"></div>
+      <div class="row"><button id="tnMore" class="btn">🎲 Trois autres</button><span id="tnNote" class="muted"></span></div>
+    </div>
+    <div id="tnGrid" class="recogrid tngrid"></div>
+  </section>
+
+  <section data-panel="watchlist" hidden>
+    <div class="card">
+      <div id="wlHead"></div>
+      <div class="row wrap filters" id="wlFilters">
+        <select id="wlSort" aria-label="Trier"><option value="pred">Tri : note prévue pour toi</option><option value="old">Tri : attendent depuis longtemps</option><option value="new">Tri : ajoutés récemment</option><option value="short">Tri : les plus courts</option><option value="long">Tri : les plus longs</option><option value="public">Tri : note du public</option></select>
+        <select id="wlGenre" aria-label="Genre"></select>
+        <select id="wlRuntime" aria-label="Durée"><option value="">Toutes durées</option><option value="95">≤ 1 h 35</option><option value="120">≤ 2 h</option><option value="150">≤ 2 h 30</option></select>
+      </div>
+      <div id="wlGrid" class="recogrid"></div>
+      <div id="wlMore" class="center"></div>
     </div>
   </section>
 

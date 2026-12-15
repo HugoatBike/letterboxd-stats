@@ -15,6 +15,9 @@ public class WidgetBridge extends Plugin {
         Context c = getContext();
         c.getSharedPreferences(StatsWidget.PREFS, Context.MODE_PRIVATE).edit().putString("data", data).apply();
         StatsWidget.refreshAll(c);
+        try { // série validée : le rappel affiché n'a plus lieu d'être
+            if (StatsWidget.state(new org.json.JSONObject(data).optJSONObject("streak"), java.util.Calendar.getInstance()).lit) ReminderReceiver.cancel(c);
+        } catch (Exception e) { /* données illisibles : on laisse */ }
         call.resolve();
     }
 }

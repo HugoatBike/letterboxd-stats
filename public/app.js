@@ -153,7 +153,7 @@ function renderTab(t) {
   if (S.rendered[t]) return;
   S.rendered[t] = true;
   const D = dataset();
-  ({ overview, reco, wheel, quiz, wrapped, awards, challenge, duel, hilo, link, persona, badges: badgesTab, friends, habits, ratings, genres, people, world, diary })[t](D);
+  ({ overview, tonight, watchlist, reco, wheel, quiz, wrapped, awards, challenge, duel, hilo, link, persona, badges: badgesTab, friends, habits, ratings, genres, people, world, diary })[t](D);
 }
 
 function renderHeader() {
@@ -1980,6 +1980,15 @@ function wire() {
   $('#mapRandom').onclick = randomCountry;
   // plus ou moins ?
   $('#linkBody').onclick = e => { const b = e.target.closest('[data-lk]'); if (b && !b.disabled) linkAct(b); };
+  // ce soir, watchlist, rappel
+  $('#tnOpts').onclick = e => { const b = e.target.closest('[data-tn]'); if (!b) return; TN.pick[b.dataset.tn] = b.dataset.v; lsSet('lbx-tonight', TN.pick); TN.shown.clear(); tonight(); };
+  $('#tnMore').onclick = tnRender;
+  $('#wlFilters').onchange = () => { WLS.limit = 30; watchlistGrid(); };
+  $('#wlHead').onclick = e => { if (e.target.id !== 'wlOld') return; e.preventDefault(); $('#wlSort').value = 'old'; watchlistGrid(); $('#wlFilters').scrollIntoView({ block: 'start' }); };
+  $('#wlMore').onclick = e => { if (e.target.id === 'wlMoreBtn') { WLS.limit += 30; watchlistGrid(); } };
+  $('#remSave').onclick = saveReminder;
+  $('#remCancel').onclick = () => $('#remindDlg').close();
+  $('#today').addEventListener('click', e => { if (e.target.id === 'remLink') { e.preventDefault(); openReminder(true).catch(err => toast(err.message, true)); } });
   $('#backupList').onclick = e => { const b = e.target.closest('[data-bk]'); if (b) restoreBackup(b.dataset.bk); };
   $('#backupNow').onclick = async () => { try { await backupNow(true); await renderBackups(); } catch (e) { toast('Sauvegarde impossible : ' + e.message, true, 8000); } };
   $('#backupClose').onclick = () => $('#backupDlg').close();
@@ -2027,6 +2036,7 @@ function wire() {
     }
     if (act === 'health') { openHealth(); if (Date.now() - (lsGet('lbx-health', null)?.at || 0) > 60e3) runHealth(); }
     if (act === 'backups') openBackups();
+    if (act === 'reminder') openReminder().catch(err => toast(err.message, true));
     if (act === 'retry') { await api('enrich?retry=1', { method: 'POST' }); startPolling(); toast('Enrichissement relancé.'); }
     if (act === 'reset' && confirm('Effacer ton journal importé de cette appli ? (Ton compte Letterboxd n’est pas touché.)')) {
       try { await api('reset', { method: 'POST' }); S.year = 'all'; FR.data = null;
@@ -2145,7 +2155,7 @@ function renderToday() {
     return `<i class="${cls}" data-tip="${lbl}${cls === 'on' ? ' · validé' : cls === 'joker' ? ' · joker utilisé' : d === today ? " · aujourd'hui" : ''}"></i>`;
   }).join('');
   const todo = st.today ? `<span class="ok">✓ Journée validée</span>`
-    : `<span>Pour ${st.cur ? 'prolonger' : 'lancer'} ta série aujourd'hui : regarde un film, fais un <a href="#" data-goto-tab="quiz">quiz</a> ou <a href="#" data-goto-tab="duel">${STREAK_DUELS} duels</a>${act.duels ? ` (${act.duels}/${STREAK_DUELS})` : ''}.</span>`;
+    : `<span>Pour ${st.cur ? 'prolonger' : 'lancer'} ta série aujourd'hui : regarde un film, fais un <a href="#" data-goto-tab="quiz">quiz</a> ou <a href="#" data-goto-tab="duel">${STREAK_DUELS} duels</a>${act.duels ? ` (${act.duels}/${STREAK_DUELS})` : ''}.${REM.on === false ? ' <a href="#" id="remLink">Me le rappeler le soir</a>' : ''}</span>`;
   let film;
   if (!pick || !m) {
     film = `<div class="dfilm empty-film"><div><div class="lab">🎬 Film du jour</div><p class="muted">${RS.model ? 'Lance une recherche dans l’onglet <a href="#" data-goto-tab="reco">Pour toi ✦</a> ou remplis ta watchlist : le film du jour est choisi parmi ces films.' : 'Il faut quelques films notés (et leurs fiches récupérées) pour choisir un film pour toi.'}</p></div></div>`;
@@ -2756,6 +2766,115 @@ function hiloAnswer(up) {
   setTimeout(() => { if (HL.run !== run || !HL.on) return; HL.cur = HL.next; HL.next = hiloPick(); HL.lock = false; hiloRender(); }, 1300);
 }
 
+/* ===== Ce soir, on regarde quoi ? ===== */
+const hasG = (m, ...g) => g.some(x => m.genres?.includes(x)), hasT = (m, rx) => (m.themes || []).some(x => rx.test(x));
+const TN_OPTS = {
+  time: ['Durée', [['', 'Peu importe'], ['s', 'Moins de 1 h 40', m => m.runtime <= 100], ['m', 'Moins de 2 h 10', m => m.runtime <= 130], ['l', 'Longue soirée', m => m.runtime > 130]]],
+  mood: ['Envie de', [['', 'Peu importe'],
+    ['laugh', '😂 Rire', m => hasG(m, 'Comedy') && !hasG(m, 'Horror', 'War') && !hasT(m, /heartbreak|suffering|sadness/i)],
+    ['scare', '👻 Frissonner', m => hasG(m, 'Horror') || (hasG(m, 'Thriller', 'Mystery') && hasT(m, /horror|terrifying|chilling|suspense|psychological/i))],
+    ['action', '💥 Action', m => hasG(m, 'Action')],
+    ['cry', '😢 Être ému', m => hasG(m, 'Drama', 'Romance') && hasT(m, /moving|heart|emotional|sadness|romance|poetic/i)],
+    ['away', "🚀 M'évader", m => hasG(m, 'Adventure', 'Fantasy', 'Science Fiction', 'Animation', 'Western')],
+    ['think', '🧩 Réfléchir', m => hasG(m, 'Documentary', 'History') || hasT(m, /thought-provoking|surreal|humanity|politic|racism|murder myster/i)]]],
+  era: ['Époque', [['', 'Peu importe'], ['new', 'Depuis 2010', m => m.year >= 2010], ['mid', '1980 à 2009', m => m.year >= 1980 && m.year < 2010], ['old', 'Avant 1980', m => m.year < 1980]]],
+};
+const TN = { pick: null, shown: new Set() };
+const tnTest = (k, v) => TN_OPTS[k][1].find(o => o[0] === v)?.[2];
+function tonight() {
+  TN.pick ||= { time: '', mood: '', era: '', ...lsGet('lbx-tonight', {}) };
+  $('#tnOpts').innerHTML = Object.entries(TN_OPTS).map(([k, [label, opts]]) => `<div class="tnrow" role="group" aria-label="${label}"><b>${label}</b><div>${opts.map(([v, nm]) => `<button data-tn="${k}" data-v="${v}" class="${TN.pick[k] === v ? 'on' : ''}" aria-pressed="${TN.pick[k] === v}">${nm}</button>`).join('')}</div></div>`).join('');
+  tnRender();
+}
+function tnRender() {
+  const all = dailyPool(), match = keys => all.filter(x => keys.every(k => { const t = tnTest(k, TN.pick[k]); return !t || t(x.m); }));
+  // trop peu de films : on lâche l'époque, puis la durée, mais jamais l'envie
+  let keys = ['mood', 'time', 'era'], list = match(keys); const dropped = [];
+  for (const k of ['era', 'time']) if (list.length < 3 && TN.pick[k]) { keys = keys.filter(x => x !== k); const wider = match(keys); if (wider.length > list.length) { const strict = new Set(list); list = [...list, ...wider.filter(x => !strict.has(x))]; dropped.push(k === 'era' ? "l'époque" : 'la durée'); } }
+  const strict = new Set(dropped.length ? match(['mood', 'time', 'era']) : list);
+  let fresh = list.filter(x => !TN.shown.has(x.slug));
+  if (fresh.length < Math.min(3, list.length)) { TN.shown.clear(); fresh = list; } // tout a été montré : on recommence
+  // d'abord ce qui respecte toutes les envies, puis la watchlist, puis la note prévue, avec une part de hasard
+  const pts = new Map(fresh.map(x => [x, (strict.has(x) ? 10 : 0) + (x.wl ? 1 : 0) + x.p + rnd() * .6]));
+  const three = [...fresh].sort((a, b) => pts.get(b) - pts.get(a)).slice(0, 3);
+  three.forEach(x => TN.shown.add(x.slug));
+  $('#tnMore').hidden = list.length <= 3;
+  $('#tnNote').textContent = dropped.length && three.some(x => !strict.has(x)) ? `Peu de films correspondent : j'ai élargi ${dropped.join(' et ')}.` : list.length > 3 ? `${fmt(list.length)} films possibles` : '';
+  $('#tnGrid').innerHTML = three.map(x => filmCard(x)).join('')
+    || `<div class="empty" style="grid-column:1/-1">${all.length ? 'Aucun film ne correspond à cette envie.' : 'Il me faut des films à proposer :'} Lance une recherche dans <a href="#" data-goto-tab="reco">Pour toi ✦</a> pour élargir le choix${S.lib.watchlist.length ? '' : ', ou importe ton export pour ajouter ta watchlist'}.</div>`;
+}
+const hm = min => min ? (min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : `${min} min`) : '';
+// carte d'un film à voir : x = { slug, m, p, wl } ; foot : ligne en plus
+function filmCard(x, foot = '', badge = true) {
+  const m = x.m, url = `https://letterboxd.com/film/${esc(x.slug)}/`;
+  return `<div class="rc"><a href="${url}" target="_blank" rel="noopener">${poster(m)}</a><div style="min-width:0">
+    <div class="tt"><a href="${url}" target="_blank" rel="noopener">${esc(m.title)}</a><span>${m.year || ''}</span>${badge && x.wl ? '<i class="wl">watchlist</i>' : ''}</div>
+    <div class="meta">${[esc((m.directors || []).slice(0, 2).join(', ')), hm(m.runtime), esc((m.genres || []).slice(0, 2).join(', '))].filter(Boolean).join(' · ')}</div>
+    ${m.avgRating ? `<div class="scores">${RS.model ? `<span class="pred">${comma(x.p, 1)}<small>★ pour toi</small></span>` : ''}<span class="pub">public ${comma(m.avgRating, 2)} ★</span></div>` : ''}${foot}</div></div>`;
+}
+
+/* ===== Ma watchlist, triée ===== */
+const WLS = { limit: 30 };
+const WL_OLD = 183; // jours : au-delà, le film « attend depuis longtemps »
+function waitText(d) { return d < 1 ? "ajouté aujourd'hui" : d < 31 ? `attend depuis ${d} jour${d > 1 ? 's' : ''}` : d < 365 ? `attend depuis ${Math.floor(d / 30.5)} mois` : `attend depuis ${Math.floor(d / 365.25) || 1} an${d >= 730.5 ? 's' : ''}`; }
+function watchlistRows() {
+  RS.model ||= fitModel();
+  const { seen } = wheelLibrary(), today = dayKey();
+  return S.lib.watchlist.filter(w => !(w.slug && seen.has(w.slug)) && !S.lib.films[w.key]?.watched).map(w => {
+    const m = S.meta[w.slug] || { title: w.name, year: w.year };
+    return { slug: w.slug || '', uri: w.uri, m, wl: true, p: m.avgRating ? (RS.model ? predict(RS.model, m).p : m.avgRating) : null, wait: w.date ? Math.max(0, dayDiff(today, w.date)) : null };
+  });
+}
+function watchlist() {
+  const rows = watchlistRows(), head = $('#wlHead'); WLS.limit = 30;
+  $('#wlFilters').hidden = !rows.length;
+  if (!rows.length) {
+    head.innerHTML = `<h3>Ma watchlist</h3><div class="empty">${S.lib.importedAt ? 'Ta watchlist est vide, ou tu as tout vu. Ajoute des films sur Letterboxd, puis importe un nouvel export.' : 'La watchlist n’est pas dans le flux public : importe ton export ZIP (⚙ → Importer un nouvel export…) pour la voir ici.'}</div>`;
+    $('#wlGrid').innerHTML = $('#wlMore').innerHTML = ''; return;
+  }
+  const mins = rows.reduce((s, x) => s + (x.m.runtime || 0), 0), old = rows.filter(x => x.wait >= WL_OLD), best = old.filter(x => x.p != null).sort((a, b) => b.p - a.p)[0];
+  head.innerHTML = `<h3>Ma watchlist</h3><p class="sub">${filmsWord(rows.length)} à voir${mins ? ` · ${fmt(Math.round(mins / 60))} heures de cinéma` : ''}${S.lib.importedAt ? ` · d'après ton export du ${new Date(S.lib.importedAt).toLocaleDateString('fr-FR')}` : ''}</p>
+    ${old.length ? `<div class="wlalert"><b>${filmsWord(old.length)}</b> ${old.length > 1 ? 'attendent' : 'attend'} depuis plus de 6 mois. ${best ? `À ne plus repousser : <b>${esc(best.m.title)}</b>${RS.model ? `, ${comma(best.p, 1)} ★ prévus pour toi` : ''}. ` : ''}<a href="#" id="wlOld">Les voir</a></div>` : ''}`;
+  const sel = $('#wlGenre'), cur = sel.value;
+  sel.innerHTML = '<option value="">Tous les genres</option>' + countBy(rows, x => x.m.genres).map(([g, n]) => `<option value="${esc(g)}">${esc(g)} (${n})</option>`).join('');
+  sel.value = cur; if (sel.selectedIndex < 0) sel.value = '';
+  WLS.rows = rows; watchlistGrid();
+}
+function watchlistGrid() {
+  const by = $('#wlSort').value, g = $('#wlGenre').value, rt = +$('#wlRuntime').value;
+  const val = { pred: x => x.p, public: x => x.m.avgRating, old: x => x.wait, new: x => x.wait == null ? null : -x.wait, short: x => x.m.runtime ? -x.m.runtime : null, long: x => x.m.runtime }[by];
+  const list = WLS.rows.filter(x => (!g || x.m.genres?.includes(g)) && (!rt || (x.m.runtime && x.m.runtime <= rt)))
+    .sort((a, b) => (val(b) ?? -1e9) - (val(a) ?? -1e9) || (b.p || 0) - (a.p || 0)); // sans information : à la fin
+  $('#wlGrid').innerHTML = list.slice(0, WLS.limit).map(x => {
+    const foot = (x.wait != null ? `<div class="${x.wait >= WL_OLD ? 'wait' : 'meta'}">${waitText(x.wait)}</div>` : '') + (x.m.avgRating ? '' : '<div class="meta">note ou fiche pas encore disponible</div>');
+    const html = filmCard(x, foot, false);
+    return x.slug || !x.uri ? html : html.replaceAll('https://letterboxd.com/film//', esc(x.uri));
+  }).join('') || '<div class="empty" style="grid-column:1/-1">Aucun film ne correspond à ces filtres.</div>';
+  $('#wlMore').innerHTML = list.length > WLS.limit ? `<button class="btn ghost" id="wlMoreBtn">Afficher plus (${fmt(list.length - WLS.limit)} restants)</button>` : '';
+}
+
+/* ===== Rappel de la série (Android) ===== */
+async function openReminder(want) { // want : venu du lien « Me le rappeler », la case est déjà cochée
+  const r = await window.LBX_REMINDER.get(), p = n => String(n).padStart(2, '0');
+  $('#remOn').checked = r.on || want === true; $('#remTime').value = `${p(r.hour)}:${p(r.minute)}`;
+  $('#remindDlg').showModal();
+}
+async function saveReminder() {
+  const [hour, minute] = ($('#remTime').value || '20:00').split(':').map(Number), on = $('#remOn').checked;
+  try {
+    await window.LBX_REMINDER.set({ on, hour, minute });
+    $('#remindDlg').close(); REM.on = on; renderToday();
+    toast(on ? `Rappel activé, vers ${$('#remTime').value}.` : 'Rappel désactivé.');
+  } catch (e) { $('#remindDlg').close(); toast(e.message, true, 9000); }
+}
+const REM = { on: null }; // null : pas sur Android, ou pas encore lu
+async function initReminder() {
+  await window.lbxReady;
+  if (!window.LBX_REMINDER) return;
+  $('#remindBtn').hidden = false;
+  try { REM.on = (await window.LBX_REMINDER.get()).on; renderToday(); } catch { }
+}
+
 /* ===== Relie les acteurs ===== */
 // Deux acteurs, reliés de film en film. Le graphe réunit le catalogue livré avec l'appli
 // (vendor/casts.json, tiré de Wikidata par tools/make-casts.mjs) et les fiches déjà lues.
@@ -3001,6 +3120,7 @@ applyTheme(localStorage.getItem('lbx-theme') || 'auto');
 wire();
 setTimeout(checkUpdate, 3000);
 setInterval(checkUpdate, 3600e3 + 60e3);
+initReminder();
 setTimeout(autoHealth, 9000);
 setTimeout(autoBackup, 20000);
 setInterval(autoBackup, 10 * 60e3); // appli laissée ouverte, ou fiches en cours de lecture au lancement

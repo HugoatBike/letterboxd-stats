@@ -140,6 +140,7 @@ async function setup() {
 
   // widget de l'écran d'accueil : l'appli lui envoie un résumé à chaque actualisation
   const widget = plugin('WidgetBridge');
+  window.LBX_REMINDER = plugin('StreakReminder'); // rappel du soir : get(), set({ on, hour, minute })
   window.LBX_WIDGET_UPDATE = d => {
     if (widget) widget.update({ data: JSON.stringify(d) }).catch(() => {});
   };

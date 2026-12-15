@@ -257,6 +257,21 @@ table.diary { width: 100%; border-collapse: collapse; }
 .seg { display: inline-flex; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
 .seg button { background: none; border: 0; color: var(--text-secondary); font: inherit; padding: 6px 14px; border-radius: 8px; cursor: pointer; }
 .seg button.on { background: var(--surface-1); color: var(--text-primary); box-shadow: 0 1px 0 rgba(0,0,0,.3); }
+/* ce soir, watchlist, rappel */
+.tnrow { margin-bottom: 14px; }
+.tnrow > b { display: block; font-size: 12.5px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; }
+.tnrow > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.tnrow button { background: var(--surface-2); border: 1px solid var(--line); color: var(--text-primary); border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 13.5px; cursor: pointer; }
+.tnrow button.on { border-color: var(--lb-green); box-shadow: inset 0 0 0 1px var(--lb-green); font-weight: 600; }
+.tngrid { margin-top: 16px; }
+.tngrid .rc { background: var(--surface-1); border: 1px solid var(--line); }
+.rc .wait { color: var(--lb-orange); font-size: 12.5px; margin-top: 4px; }
+.wlalert { background: var(--surface-2); border-left: 3px solid var(--lb-orange); border-radius: 8px; padding: 10px 14px; margin: 14px 0; font-size: 13.5px; }
+#wlFilters { margin: 16px 0; }
+.remrow { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.remrow input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--lb-green); }
+.remrow input[type=time] { background: var(--surface-2); color: var(--text-primary); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; }
+#remindDlg .row { margin-top: 18px; }
 .recogrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
 .rc { display: grid; grid-template-columns: 92px 1fr; gap: 14px; background: var(--surface-2); border-radius: 12px; padding: 12px; position: relative; }
 .rc img, .rc .ph { width: 92px; height: 138px; border-radius: 6px; object-fit: cover; background: var(--line); }
