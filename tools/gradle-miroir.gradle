@@ -1,0 +1,7 @@
+// Construction Android sur GitHub : Maven Central refuse parfois les téléchargements des machines partagées.
+// On interroge d'abord son miroir officiel chez Google ; Maven Central reste en second recours.
+def miroir = 'https://maven-central.storage-download.googleapis.com/maven2/'
+allprojects {
+    buildscript { repositories { maven { url miroir } } }
+    repositories { maven { url miroir } }
+}

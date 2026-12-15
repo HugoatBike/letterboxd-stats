@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   apk:
-    runs-on: ubuntu-24.04 # version fixée : « latest » change de système sans prévenir
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -61,17 +61,34 @@ jobs:
             echo "::warning::Secret ANDROID_SIGNING_P12_B64 absent : clé temporaire. Il faudra désinstaller l'appli avant d'installer une nouvelle version."
           fi
 
+      - name: Bibliothèques Gradle déjà téléchargées
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('package-lock.json') }}
+          restore-keys: gradle-
+
       - name: Construction de l'APK
         working-directory: android
         run: |
-          if ! ./gradlew assembleDebug --no-daemon --stacktrace > gradle.log 2>&1; then
+          # un téléchargement refusé ne doit pas faire échouer la version : 4 essais, de plus en plus espacés
+          for essai in 1 2 3 4; do
+            if ./gradlew assembleDebug --no-daemon --stacktrace --init-script ../tools/gradle-miroir.gradle > gradle.log 2>&1; then
+              tail -n 5 gradle.log
+              exit 0
+            fi
             cat gradle.log
-            # la cause remonte dans le résumé de l'exécution, lisible sans ouvrir le journal
-            cause=$(grep -A 12 -m 1 "What went wrong" gradle.log || tail -n 20 gradle.log)
-            echo "::error title=Gradle::$(echo "$cause" | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')"
-            exit 1
-          fi
-          tail -n 5 gradle.log
+            grep -q "Could not \(resolve\|GET\|HEAD\|download\)" gradle.log || break # vraie erreur : inutile d'insister
+            echo "Essai $essai : téléchargement impossible."
+            if [ $essai -lt 4 ]; then sleep $((essai * 40)); fi
+          done
+          # la cause remonte dans le résumé de l'exécution, lisible sans ouvrir le journal
+          cause=$(grep -A 12 -m 1 "What went wrong" gradle.log || tail -n 20 gradle.log)
+          cause="$cause"$'\n'"$(grep -m 3 "status code\|timed out" gradle.log || true)"
+          echo "::error title=Gradle::$(echo "$cause" | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')"
+          exit 1
 
       - name: Renommage
         run: cp android/app/build/outputs/apk/debug/app-debug.apk Letterboxd-Stats.apk
