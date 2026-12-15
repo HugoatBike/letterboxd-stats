@@ -54,6 +54,8 @@ jobs:
           P12: ${{ secrets.ANDROID_SIGNING_P12_B64 }}
         run: |
           mkdir -p ~/.android
+          # sans cette ligne, Gradle cherche la clé ailleurs (~/.config/.android) et en fabrique une nouvelle à chaque fois
+          echo "ANDROID_USER_HOME=$HOME/.android" >> "$GITHUB_ENV"
           if [ -n "$P12" ]; then
             echo "$P12" | base64 -d > ~/.android/debug.keystore
             echo "Clé de signature stable : les mises à jour s'installent par-dessus l'ancienne version."
@@ -89,6 +91,15 @@ jobs:
           cause="$cause"$'\n'"$(grep -m 3 "status code\|timed out" gradle.log || true)"
           echo "::error title=Gradle::$(echo "$cause" | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')"
           exit 1
+
+      - name: Vérification de la signature
+        run: |
+          # une autre signature empêcherait d'installer cette version par-dessus la précédente
+          cle=$(keytool -exportcert -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android | sha256sum | cut -d' ' -f1)
+          outil=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          apk=$("$outil" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk | grep -m 1 "SHA-256" | awk '{print $NF}')
+          echo "clé : $cle"; echo "APK : $apk"
+          [ -n "$apk" ] && [ "$cle" = "$apk" ] || { echo "::error title=Signature::L'APK n'est pas signé avec la clé du dépôt."; exit 1; }
 
       - name: Renommage
         run: cp android/app/build/outputs/apk/debug/app-debug.apk Letterboxd-Stats.apk
