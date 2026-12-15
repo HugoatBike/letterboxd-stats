@@ -30,9 +30,9 @@ async function setup() {
   /* ---------- réseau ---------- */
   const header = (h, k) => { for (const [n, v] of Object.entries(h || {})) if (n.toLowerCase() === k) return v; return null; };
   const b64ToBytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
-  async function http(url, { binary = false } = {}) {
+  async function http(url, { binary = false, headers = UA } = {}) {
     if (P.CapacitorHttp) {
-      const r = await P.CapacitorHttp.request({ url, method: 'GET', headers: UA, responseType: binary ? 'blob' : 'text', connectTimeout: 15000, readTimeout: 30000 });
+      const r = await P.CapacitorHttp.request({ url, method: 'GET', headers, responseType: binary ? 'blob' : 'text', connectTimeout: 15000, readTimeout: 30000 });
       const body = binary ? b64ToBytes(r.data) : typeof r.data === 'string' ? r.data : JSON.stringify(r.data);
       // les redirections (liens courts boxd.it) sont suivies : r.url donne l'adresse finale
       return { status: r.status, ok: r.status >= 200 && r.status < 300, url: r.url || url, location: null, type: header(r.headers, 'content-type'), body };

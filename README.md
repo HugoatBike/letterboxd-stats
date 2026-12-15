@@ -353,7 +353,7 @@ Les genres et les thèmes Letterboxd que tu regardes le plus, ta note moyenne pa
 
 Tes réalisateurs et acteurs les plus vus, les réalisateurs que tu notes le mieux, et les studios de production.
 
-**Fiche cinéaste / acteur :** clique sur un nom dans les graphiques ou dans le classement, ou cherche n'importe quel réalisateur ou acteur de tes films. La fiche montre toute sa filmographie Letterboxd :
+**Fiche cinéaste / acteur :** clique sur un nom dans les graphiques ou dans le classement, ou cherche n'importe quel réalisateur ou acteur, même absent de tes films (accents oubliés et petites fautes acceptés). La fiche montre sa filmographie (d'après Letterboxd, ou [Wikidata](https://www.wikidata.org/) quand Letterboxd n'ouvre pas ces pages aux applications) :
 - combien de ses films tu as vus, et ta note moyenne ;
 - **ce qu'il te reste à voir**, classé du plus prometteur au moins prometteur, avec la note que tu mettrais probablement (le même calcul que l'onglet *Pour toi*) et les films de ta watchlist signalés ;
 - **ce que tu as déjà vu**, avec tes notes.
@@ -449,7 +449,7 @@ Le fichier contient ton journal, les fiches des films déjà récupérées, tes 
   - `top500.json` et `popular.json` : les listes du Top 500 et des films populaires ;
   - `window-profile/` : le profil de la fenêtre de l'application.
 - **Le dossier `data/` est exclu de git** (version « dossier ») par le fichier `.gitignore` : il ne part jamais sur GitHub.
-- **L'application ne contacte que Letterboxd**, pour lire des pages publiques (fiches films, filmographies, flux RSS, listes officielles), et le serveur d'images de Letterboxd pour les affiches. L'exe interroge aussi GitHub pour savoir si une nouvelle version existe : il n'y envoie aucune donnée.
+- **L'application contacte Letterboxd**, pour lire des pages publiques (fiches films, flux RSS, listes), et son serveur d'images pour les affiches. Pour les filmographies, elle interroge aussi **Wikidata** (la base ouverte de Wikipédia) : elle n'envoie que le nom du cinéaste ou de l'acteur et quelques titres de ses films. L'exe interroge aussi GitHub pour savoir si une nouvelle version existe : il n'y envoie aucune donnée.
 - **Le serveur local n'écoute que sur `127.0.0.1`.** Il refuse les requêtes envoyées par d'autres sites.
 - **Pour tout effacer :** menu **⚙ → Déconnecter / effacer mes données**. Ton compte Letterboxd, lui, n'est jamais modifié : l'application ne fait que lire.
 
@@ -500,7 +500,7 @@ Variables d'environnement :
 | Fichier | Rôle |
 |---|---|
 | `lib/core.mjs` | Le cœur commun PC / Android : import, RSS, récupération des fiches, candidats aux recommandations, Top 500, routes de l'API |
-| `lib/parsers.mjs` | Lecture du ZIP (sans bibliothèque externe), du CSV, des pages film, des listes, des filmographies et du RSS |
+| `lib/parsers.mjs` | Lecture du ZIP (sans bibliothèque externe), du CSV, des pages film, des listes et du RSS |
 | `server.mjs` | Serveur PC : branche le cœur sur Node, sert l'interface, ouvre la fenêtre, se ferme tout seul |
 | `public/native.mjs` | Appli Android : branche le cœur sur le réseau natif et le stockage du téléphone (sans effet sur PC) |
 | `public/index.html` · `style.css` · `app.js` | Interface : onglets, graphiques, modèle de recommandation, roue, quiz, image « Mon année », défi Top 500, duels, amis, transfert, thèmes |

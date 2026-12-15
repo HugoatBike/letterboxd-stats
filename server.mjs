@@ -38,8 +38,8 @@ const store = {
   save: (name, obj) => fs.writeFileSync(path.join(DATA, FILES[name]), JSON.stringify(obj)),
   remove: name => fs.rmSync(path.join(DATA, FILES[name]), { force: true }),
 };
-async function nodeHttp(url, { redirect = 'follow', binary = false } = {}) {
-  const r = await fetch(url, { headers: UA, redirect });
+async function nodeHttp(url, { redirect = 'follow', binary = false, headers = UA } = {}) {
+  const r = await fetch(url, { headers, redirect });
   const body = binary ? new Uint8Array(await r.arrayBuffer()) : await r.text();
   return { status: r.status, ok: r.ok, url: r.url, location: r.headers.get('location'), type: r.headers.get('content-type'), body };
 }

@@ -491,10 +491,10 @@ async function openPerson(type, name) {
   const o = PS.index.get(type + '|' + name);
   const slug = o?.slug || slugify(name);
   const out = $('#personOut');
-  $('#personInput').value = personLabel({ type, name });
+  $('#personInput').value = type === 'auto' ? name : personLabel({ type, name });
   $('#personCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  out.innerHTML = `<div class="empty">Lecture de la filmographie de ${esc(name)} sur Letterboxd… (quelques secondes la première fois)</div>`;
-  try { PS.data = { ...(await api(`person?type=${type}&slug=${encodeURIComponent(slug)}`)), fallbackName: name }; }
+  out.innerHTML = `<div class="empty">Recherche des films de ${esc(name)}… (jusqu'à une minute la première fois)</div>`;
+  try { PS.data = { ...(await api(`person?type=${type}&slug=${encodeURIComponent(slug)}&name=${encodeURIComponent(name)}`)), fallbackName: name }; }
   catch (e) { out.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
   PS.all = false;
   renderPerson();
@@ -1767,8 +1767,8 @@ function wire() {
     const v = $('#personInput').value.trim(); if (!v) return;
     const all = [...PS.index.values()].sort((x, y) => y.n - x.n);
     const bare = v.replace(/ · (réalisateur|acteur)$/, '');
-    const o = all.find(x => personLabel(x) === v) || all.find(x => x.name.toLowerCase() === bare.toLowerCase());
-    if (o) openPerson(o.type, o.name); else openPerson(/ · acteur$/.test(v) ? 'actor' : 'director', bare);
+    const o = all.find(x => personLabel(x) === v) || all.find(x => slugify(x.name) === slugify(bare) && (bare === v || ROLE[x.type] === v.slice(bare.length + 3)));
+    if (o) openPerson(o.type, o.name); else openPerson(bare === v ? 'auto' : / · acteur$/.test(v) ? 'actor' : 'director', bare);
   };
   document.addEventListener('click', e => {
     if (e.target.closest('[data-daily-reroll]')) { dailyFilm(true); return renderToday(); }
