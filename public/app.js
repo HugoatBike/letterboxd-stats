@@ -1002,7 +1002,7 @@ function renderHistory() {
 // les 7 800 films connus livrés avec l'appli, et leurs acteurs (vendor/casts.json, tiré de Wikidata par tools/make-casts.mjs)
 let catalogData = null;
 const catalog = async () => catalogData ||= await fetch('vendor/casts.json').then(r => r.ok ? r.json() : null).catch(() => null);
-const Q = { mode: 'poster', pool: 'all', level: '1', all: [], order: [], cursor: 0, qs: [], i: 0, score: 0, streak: 0, results: [], t0: 0, raf: 0, answered: true, hint: false, cur: null, DUR: 20000, N: 10 };
+const Q = { mode: 'poster', pool: 'all', level: '1', all: [], order: [], cursor: 0, qs: [], i: 0, run: 0, score: 0, streak: 0, results: [], t0: 0, raf: 0, answered: true, hint: false, cur: null, DUR: 20000, N: 10 };
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 // « Image du film » se joue sans fin : une erreur permise, la deuxième termine la partie
 const ERR_MAX = 1;
@@ -1083,7 +1083,7 @@ async function startQuiz() {
   try {
     Q.all = await quizPool();
     if (Q.all.length < 8) throw new Error('Pas assez de films pour un quiz (il en faut au moins 8).');
-    Object.assign(Q, { order: shuffle([...Q.all]), cursor: 0, qs: [], i: 0, score: 0, streak: 0, results: [] });
+    Object.assign(Q, { order: shuffle([...Q.all]), cursor: 0, qs: [], i: 0, run: Q.run + 1, score: 0, streak: 0, results: [] });
     ensureQ(0); ensureQ(1);
     $('#quizSetup').hidden = true; $('#quizEnd').hidden = true; $('#quizGame').hidden = false;
     await showQ();
@@ -1104,7 +1104,8 @@ async function showQ() {
   $('#qTime').style.transform = 'scaleX(1)'; $('#qTime').style.background = '';
   quizScoreLine();
   ensureQ(Q.i);
-  const q = await Q.qs[Q.i];
+  const run = Q.run, q = await Q.qs[Q.i];
+  if (run !== Q.run) return; // partie quittée pendant le chargement
   ensureQ(Q.i + 1); ensureQ(Q.i + 2);
   if (!q) { if (endless()) toast('Plus aucune image disponible : vérifie ta connexion.', true); return endQuiz(); }
   Q.cur = q; Q.answered = false; Q.hint = false;
@@ -1161,6 +1162,25 @@ function nextQ() {
   if (quizOver()) return endQuiz();
   Q.i++;
   showQ();
+}
+
+// « Quitter » : retour à l'écran de départ du jeu, sans finir la partie
+function quitGame(game) {
+  const record = (score, best, save) => { if (score > best) { save(); toast(`🏆 Nouveau record gardé : ${fmt(score)} !`); } }; // parties sans fin : le score obtenu compte
+  if (game === 'quiz') {
+    cancelAnimationFrame(Q.raf);
+    const bests = quizBests(), key = quizKey();
+    if (endless()) record(Q.score, bests[key] || 0, () => { bests[key] = Q.score; localStorage.setItem('lbx-quiz-best', JSON.stringify(bests)); });
+    Object.assign(Q, { run: Q.run + 1, answered: true, cur: null });
+    $('#quizGame').hidden = true; $('#quizSetup').hidden = false; quiz();
+  }
+  if (game === 'hilo') {
+    record(HL.score, hiloBest(), () => localStorage.setItem('lbx-hilo-best', String(HL.score)));
+    HL.on = false; HL.run++; hilo();
+  }
+  if (game === 'link') { LK.on = false; linkHome(); }
+  if (game === 'duel') return showTab('overview'); // chaque duel est déjà enregistré
+  const el = $(`[data-panel="${game}"]`); if (el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: 'start' });
 }
 
 function endQuiz() {
@@ -1944,6 +1964,7 @@ function wire() {
   segPick('#quizLevel', v => { Q.level = v; quiz(); });
   $('#quizStart').onclick = startQuiz;
   $('#qChoices').onclick = e => { const b = e.target.closest('[data-a]'); if (b) answer(+b.dataset.a); };
+  document.addEventListener('click', e => { const b = e.target.closest('[data-quit]'); if (b) quitGame(b.dataset.quit); });
   $('#qNext').onclick = nextQ;
   $('#qHint').onclick = () => { if (Q.answered || !Q.cur) return; Q.hint = true; $('#qHint').disabled = true; $('#qHintText').textContent = 'Réalisé par ' + Q.cur.m.directors.join(', '); };
   $('#quizEnd').onclick = e => {
@@ -2812,6 +2833,7 @@ function hiloRender(result) {
   const note = m => `<div class="hlnote">${comma(m.avgRating, 2)} ★</div><div class="sub">${fmtK(m.ratingCount)} notes</div>`;
   const lost = result === false;
   $('#hiloBody').innerHTML = `<div class="card hlcard">
+    <div class="gquit"><button class="btn ghost small" data-quit="hilo">✕ Quitter</button></div>
     <div class="qhead"><span>Score : <b>${HL.score}</b></span><span class="muted">Record : ${hiloBest()}</span></div>
     <div class="hl2">${side(HL.cur, note(HL.cur))}<div class="hlvs ${result == null ? '' : result ? 'ok' : 'ko'}">${result == null ? 'ou' : result ? '✓' : '✗'}</div>
       ${side(HL.next, result == null ? `<div class="hlbtns"><button class="btn" data-hl="up">▲ Mieux noté</button><button class="btn ghost" data-hl="down">▼ Moins bien noté</button></div>` : note(HL.next))}</div>
@@ -3177,6 +3199,7 @@ function linkRender() {
       ${list.length > max ? `<div class="row" style="justify-content:center;margin-top:14px"><button class="btn ghost" data-lk="all">Voir ses ${list.length} films</button></div>` : ''}`;
   }
   $('#linkBody').innerHTML = `<div class="card lkcard">
+    <div class="gquit"><button class="btn ghost small" data-quit="link">✕ Quitter</button></div>
     <div class="qhead"><span>Relie <b class="lka">${esc(LK.a)}</b> à <b class="lka">${esc(LK.b)}</b></span><span class="muted">${filmsWord(n + (LK.film ? 1 : 0))} · possible en ${LK.min}</span></div>
     ${trail}${main}
     ${done ? '' : `<div class="row between lkfoot"><button class="btn ghost" data-lk="back" ${n || LK.film ? '' : 'disabled'}>← Revenir</button><button class="btn ghost" data-lk="give">Voir la solution</button></div>`}

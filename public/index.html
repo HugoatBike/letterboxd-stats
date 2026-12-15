@@ -329,6 +329,7 @@
     </div>
     <div id="quizGame" class="quizwrap" hidden>
       <div class="card quizcard">
+        <div class="gquit"><button class="btn ghost small" data-quit="quiz">✕ Quitter</button></div>
         <div class="qhead">
           <span id="qNum"></span>
           <span id="qScore"></span>
@@ -411,7 +412,7 @@
       <div class="card">
         <div class="row between">
           <div><h3>Lequel tu préfères ?</h3><p class="sub" id="duelSub"></p></div>
-          <div class="row"><button id="duelSkip" class="btn ghost">Je ne sais pas</button></div>
+          <div class="row"><button id="duelSkip" class="btn ghost">Je ne sais pas</button><button class="btn ghost" data-quit="duel">✕ Quitter</button></div>
         </div>
         <div id="duelArena" class="duel"></div>
         <p class="muted qbest">Clique sur ton préféré (ou touches ← et →). Chaque duel affine ton classement personnel, plus précis que les demi-étoiles, et les recommandations de l'onglet « Pour toi » en tiennent compte.</p>

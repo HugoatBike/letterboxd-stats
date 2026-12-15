@@ -406,6 +406,7 @@ footer { margin-top: 24px; font-size: 12px; text-align: center; }
 .qreveal .verdict.ok { color: var(--lb-green); }
 .qreveal .verdict.ko { color: var(--red); }
 .qreveal p { line-height: 1.55; color: var(--text-secondary); margin: 8px 0; }
+.gquit { display: flex; justify-content: flex-end; margin-bottom: 10px; }
 .qend { text-align: center; }
 .qend div.big { font-size: 56px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 6px 0 0; }
 .qend div.big small { font-size: 22px; color: var(--text-secondary); font-weight: 500; }

@@ -154,7 +154,7 @@ Les pages sont rangées en cinq rubriques :
 | **Mes stats** | Mon profil, Mon année, Mon palmarès, Habitudes, Notes, Genres & thèmes, Cinéastes & acteurs, Monde & époques |
 | **Amis** | Entre amis |
 
-Chaque rubrique rouvre la dernière page que tu y as consultée.
+Chaque rubrique rouvre la dernière page que tu y as consultée. Dans chaque jeu, **✕ Quitter** arrête la partie tout de suite ; dans les parties sans fin, ton score est gardé s'il bat ton record.
 
 ### Vue d'ensemble
 
