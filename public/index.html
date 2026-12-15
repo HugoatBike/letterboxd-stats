@@ -229,7 +229,8 @@
         <p class="sub">10 questions, 4 propositions à chaque fois. Plus tu réponds vite, plus tu gagnes de points (100 maximum par question). Raccourcis : touches 1 à 4 pour répondre, Entrée pour passer à la suite.</p>
         <div class="qopt"><span>Indice</span>
           <div class="seg" id="quizMode">
-            <button data-v="poster" class="on">Affiche floutée</button>
+            <button data-v="poster" class="on">Affiche</button>
+            <button data-v="still">Image du film</button>
             <button data-v="desc">Résumé</button>
             <button data-v="mix">Mélange</button>
           </div>
@@ -238,9 +239,11 @@
           <div class="seg" id="quizPool">
             <button data-v="100" class="on">Top 100</button>
             <button data-v="500">Top 500</button>
+            <button data-v="pop">Populaires</button>
             <button data-v="mine">Mes films vus</button>
           </div>
         </div>
+        <p class="sub qnote" id="quizNote"></p>
         <button id="quizStart" class="btn big">Commencer</button>
         <p id="quizBest" class="muted qbest"></p>
       </div>

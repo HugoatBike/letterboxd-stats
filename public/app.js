@@ -995,6 +995,7 @@ const quizKey = () => `${Q.mode}-${Q.pool}`;
 const quizBests = () => JSON.parse(localStorage.getItem('lbx-quiz-best') || '{}');
 
 function quiz() {
+  $('#quizNote').textContent = Q.pool === 'pop' ? "Populaires : les films vus par plus d'un million de membres de Letterboxd, les bons comme les mauvais." : '';
   const b = quizBests()[quizKey()];
   $('#quizBest').textContent = b != null ? `Ton record dans ce mode : ${b} points sur ${Q.N * 100}.` : 'Pas encore de record dans ce mode.';
 }
@@ -1003,6 +1004,7 @@ async function quizPool() {
   if (Q.pool === 'mine') {
     return Object.values(S.lib.films).filter(f => f.watched && f.slug).map(f => ({ slug: f.slug, name: f.name, year: f.year }));
   }
+  if (Q.pool === 'pop') return (Q.popular ||= await api('popular')).films;
   if (!W.top) W.top = await api('top500');
   return W.top.films.filter(f => f.rank <= +Q.pool);
 }
@@ -1017,13 +1019,14 @@ function quizChoices(f) {
 
 // tire le prochain film exploitable (fiche avec affiche ou résumé) et précharge l'affiche
 async function makeQ(k) {
-  const kind = Q.mode === 'mix' ? (rnd() < .5 ? 'poster' : 'desc') : Q.mode;
+  const kind = Q.mode === 'mix' ? ['poster', 'still', 'desc'][Math.floor(rnd() * 3)] : Q.mode;
   for (let tries = 0; tries < 6; tries++) {
     const film = Q.order[Q.cursor++];
     if (!film) return null;
-    const m = await api('film?slug=' + encodeURIComponent(film.slug)).catch(() => null);
-    if (!m || !m.poster || (kind === 'desc' && !(m.description?.length > 40))) continue;
-    await new Promise(ok => { const im = new Image(); im.onload = im.onerror = ok; im.src = m.poster; setTimeout(ok, 6000); });
+    const m = await api('film?slug=' + encodeURIComponent(film.slug) + (kind === 'still' ? '&still=1' : '')).catch(() => null);
+    if (!m || !m.poster || (kind === 'still' && !m.still) || (kind === 'desc' && !(m.description?.length > 40))) continue;
+    const loaded = await new Promise(ok => { const im = new Image(); im.onload = () => ok(true); im.onerror = () => ok(false); im.src = kind === 'still' ? m.still : m.poster; setTimeout(ok, 6000, true); });
+    if (kind === 'still' && !loaded) continue; // sans l'image, la question n'a pas de sens
     return { k, kind, film, m, choices: quizChoices(film) };
   }
   return null;
@@ -1067,6 +1070,7 @@ async function showQ() {
   Q.cur = q; Q.answered = false; Q.hint = false;
   $('#qClue').innerHTML = q.kind === 'poster'
     ? `<div class="qposter"><img id="qImg" src="${esc(q.m.poster)}" alt="" style="filter:blur(28px)"></div>`
+    : q.kind === 'still' ? `<div class="qstill"><img src="${esc(q.m.still)}" alt="Image du film à deviner"></div>`
     : `<p class="qdesc">${maskTitle(shortDesc(q.m.description), q)}</p>`;
   $('#qChoices').innerHTML = q.choices.map((c, i) => `<button data-a="${i}"><kbd>${i + 1}</kbd><span>${esc(c.name)}</span><span class="y">${c.year || ''}</span></button>`).join('');
   $('#qHint').hidden = false; $('#qHint').disabled = !q.m.directors?.length;
@@ -1102,7 +1106,7 @@ function answer(idx) {
     <div class="verdict ${ok ? 'ok' : 'ko'}">${ok ? `Bravo ! +${pts} points` : idx < 0 ? 'Temps écoulé !' : 'Raté !'}</div>
     <h2>${esc(m.title || q.film.name)}<span>${m.year || q.film.year || ''}</span></h2>
     <div class="muted">${esc(meta)}</div>
-    ${q.kind === 'poster' ? `<p>${esc(shortDesc(m.description))}</p>` : ''}
+    ${q.kind !== 'desc' ? `<p>${esc(shortDesc(m.description))}</p>` : ''}
     <a href="https://letterboxd.com/film/${esc(q.film.slug)}/" target="_blank" rel="noopener">Voir sur Letterboxd ↗</a></div></div>`;
   $('#qHint').hidden = true; $('#qHintText').textContent = '';
   $('#qNext').hidden = false; $('#qNext').textContent = Q.i >= Q.N - 1 ? 'Voir mon score →' : 'Question suivante →';
@@ -1826,7 +1830,11 @@ function wire() {
   });
   // quiz
   const segPick = (sel, fn) => $(sel).onclick = e => { const b = e.target.closest('button'); if (!b) return; $$(sel + ' button').forEach(x => x.classList.toggle('on', x === b)); fn(b.dataset.v); };
-  segPick('#quizMode', v => { Q.mode = v; quiz(); });
+  segPick('#quizMode', v => {
+    Q.mode = v;
+    if (v === 'still' && Q.pool === '100') { Q.pool = 'pop'; $$('#quizPool button').forEach(b => b.classList.toggle('on', b.dataset.v === 'pop')); } // le choix conseillé pour ce mode
+    quiz();
+  });
   segPick('#quizPool', v => { Q.pool = v; quiz(); });
   $('#quizStart').onclick = startQuiz;
   $('#qChoices').onclick = e => { const b = e.target.closest('[data-a]'); if (b) answer(+b.dataset.a); };

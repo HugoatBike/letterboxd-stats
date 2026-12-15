@@ -209,6 +209,9 @@ Une roue avec les 500 films du classement officiel *Letterboxd's Top 500 Films*.
 ### Quiz
 
 <p>
+  <img src="docs/captures/quiz-image.png" width="900" alt="Question du quiz avec une image tirée du film">
+</p>
+<p>
   <img src="docs/captures/quiz.png" width="445" alt="Question du quiz avec une affiche floutée">
   <img src="docs/captures/quiz-answer.png" width="445" alt="Réponse du quiz">
 </p>
@@ -216,10 +219,11 @@ Une roue avec les 500 films du classement officiel *Letterboxd's Top 500 Films*.
 Devine le film en 10 questions, avec 4 propositions à chaque fois.
 
 - **Type d'indice :**
-  - **affiche floutée**, qui devient de plus en plus nette ;
+  - **affiche** floutée, qui devient de plus en plus nette ;
+  - **image du film** : une image tirée du film, sans titre ni affiche ;
   - **résumé**, avec les mots du titre cachés ;
-  - **mélange** des deux.
-- **Films utilisés :** Top 100, Top 500, ou **tes propres films vus**.
+  - **mélange** des trois.
+- **Films utilisés :** Top 100, Top 500, **populaires** (près de 900 films vus par plus d'un million de membres de Letterboxd, bien notés ou non) ou **tes propres films vus**. La liste des films populaires est [tenue à jour par @alexanderh](https://letterboxd.com/alexanderh/list/letterboxd-one-million-watched-club/) sur Letterboxd, et relue une fois par mois.
 - **Points :** chaque question rapporte jusqu'à 100 points, et un peu moins à mesure que les secondes passent (20 secondes par question).
 - **Indice :** affiche le réalisateur, mais divise les points de la question par deux.
 - **Difficulté :** les mauvaises réponses sont des films de la même époque que la bonne.
@@ -442,7 +446,7 @@ Le fichier contient ton journal, les fiches des films déjà récupérées, tes 
   - `library.json` : ton journal et tes notes ;
   - `films.json` : les fiches des films gardées en mémoire ;
   - `reco.json` : les recommandations ;
-  - `top500.json` : la liste du Top 500 ;
+  - `top500.json` et `popular.json` : les listes du Top 500 et des films populaires ;
   - `window-profile/` : le profil de la fenêtre de l'application.
 - **Le dossier `data/` est exclu de git** (version « dossier ») par le fichier `.gitignore` : il ne part jamais sur GitHub.
 - **L'application ne contacte que Letterboxd**, pour lire des pages publiques (fiches films, filmographies, flux RSS, listes officielles), et le serveur d'images de Letterboxd pour les affiches. L'exe interroge aussi GitHub pour savoir si une nouvelle version existe : il n'y envoie aucune donnée.

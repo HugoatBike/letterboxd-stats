@@ -32,7 +32,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const APP_VERSION = typeof __LBX_VERSION__ === 'string' ? __LBX_VERSION__ : null;
 
 /* ---------- Branchement du cœur sur Node ---------- */
-const FILES = { library: 'library.json', films: 'films.json', reco: 'reco.json', top500: 'top500.json', friends: 'friends.json', prefs: 'prefs.json' };
+const FILES = { library: 'library.json', films: 'films.json', reco: 'reco.json', top500: 'top500.json', popular: 'popular.json', friends: 'friends.json', prefs: 'prefs.json' };
 const store = {
   load: (name, d) => { try { return JSON.parse(fs.readFileSync(path.join(DATA, FILES[name]), 'utf8')); } catch { return d; } },
   save: (name, obj) => fs.writeFileSync(path.join(DATA, FILES[name]), JSON.stringify(obj)),
