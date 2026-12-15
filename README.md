@@ -216,7 +216,7 @@ Une roue avec les 500 films du classement officiel *Letterboxd's Top 500 Films*.
   <img src="docs/captures/quiz-answer.png" width="445" alt="Réponse du quiz">
 </p>
 
-Devine le film en 10 questions, avec 4 propositions à chaque fois.
+Devine le film en 10 questions, avec 4 propositions à chaque fois. Avec l'indice **image du film**, la partie est **sans fin** : tu as droit à une erreur, la deuxième termine la partie (un temps écoulé compte comme une erreur).
 
 - **Type d'indice :**
   - **affiche** floutée, qui devient de plus en plus nette ;

@@ -991,13 +991,19 @@ function renderHistory() {
 /* ===== Quiz ===== */
 const Q = { mode: 'poster', pool: '100', all: [], order: [], cursor: 0, qs: [], i: 0, score: 0, streak: 0, results: [], t0: 0, raf: 0, answered: true, hint: false, cur: null, DUR: 20000, N: 10 };
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const quizKey = () => `${Q.mode}-${Q.pool}`;
+// « Image du film » se joue sans fin : une erreur permise, la deuxième termine la partie
+const ERR_MAX = 1;
+const endless = () => Q.mode === 'still';
+const quizErrors = () => Q.results.filter(r => !r.ok).length;
+const quizOver = () => endless() ? quizErrors() > ERR_MAX : Q.i >= Q.N - 1;
+const quizKey = () => `${endless() ? 'still-inf' : Q.mode}-${Q.pool}`;
 const quizBests = () => JSON.parse(localStorage.getItem('lbx-quiz-best') || '{}');
 
 function quiz() {
+  $('#quizRules').textContent = endless() ? "Partie sans fin, 4 propositions à chaque fois. Tu as droit à une seule erreur : à la deuxième, c'est perdu. Un temps écoulé compte comme une erreur." : `${Q.N} questions, 4 propositions à chaque fois.`;
   $('#quizNote').textContent = Q.pool === 'pop' ? "Populaires : les films vus par plus d'un million de membres de Letterboxd, les bons comme les mauvais." : '';
   const b = quizBests()[quizKey()];
-  $('#quizBest').textContent = b != null ? `Ton record dans ce mode : ${b} points sur ${Q.N * 100}.` : 'Pas encore de record dans ce mode.';
+  $('#quizBest').textContent = b != null ? `Ton record dans ce mode : ${fmt(b)} points${endless() ? '' : ` sur ${Q.N * 100}`}.` : 'Pas encore de record dans ce mode.';
 }
 
 async function quizPool() {
@@ -1021,6 +1027,7 @@ function quizChoices(f) {
 async function makeQ(k) {
   const kind = Q.mode === 'mix' ? ['poster', 'still', 'desc'][Math.floor(rnd() * 3)] : Q.mode;
   for (let tries = 0; tries < 6; tries++) {
+    if (endless() && Q.cursor >= Q.order.length) Q.order.push(...shuffle([...Q.all])); // tous les films sont passés : on remélange
     const film = Q.order[Q.cursor++];
     if (!film) return null;
     const m = await api('film?slug=' + encodeURIComponent(film.slug) + (kind === 'still' ? '&still=1' : '')).catch(() => null);
@@ -1031,7 +1038,7 @@ async function makeQ(k) {
   }
   return null;
 }
-const ensureQ = k => { if (k < Q.N && !Q.qs[k]) Q.qs[k] = makeQ(k); };
+const ensureQ = k => { if ((endless() || k < Q.N) && !Q.qs[k]) Q.qs[k] = makeQ(k); };
 
 const STOP = new Set(['the', 'and', 'for', 'with', 'from', 'les', 'des', 'une', 'aux', 'del', 'der', 'die', 'das', 'und', 'von', 'los', 'las']);
 function maskTitle(text, q) {
@@ -1053,12 +1060,13 @@ async function startQuiz() {
 }
 
 function quizScoreLine() {
-  $('#qScore').innerHTML = `${Q.score} pts${Q.streak >= 2 ? `<span class="streak">🔥 ${Q.streak} d'affilée</span>` : ''}`;
+  const err = quizErrors(), lives = endless() ? `<span class="lives" role="img" aria-label="${err ? 'Plus aucune erreur permise' : 'Une erreur permise'}">${'❤️'.repeat(Math.max(0, ERR_MAX + 1 - err))}${'🖤'.repeat(Math.min(ERR_MAX + 1, err))}</span>` : '';
+  $('#qScore').innerHTML = `${lives}${fmt(Q.score)} pts${Q.streak >= 2 ? `<span class="streak">🔥 ${Q.streak} d'affilée</span>` : ''}`;
 }
 
 async function showQ() {
   cancelAnimationFrame(Q.raf);
-  $('#qNum').textContent = `Question ${Q.i + 1} / ${Q.N}`;
+  $('#qNum').textContent = endless() ? `Film n° ${Q.i + 1}` : `Question ${Q.i + 1} / ${Q.N}`;
   $('#qClue').innerHTML = '<div class="muted">Chargement du film…</div>';
   $('#qChoices').innerHTML = ''; $('#qNext').hidden = true; $('#qHint').hidden = true; $('#qHintText').textContent = '';
   $('#qTime').style.transform = 'scaleX(1)'; $('#qTime').style.background = '';
@@ -1066,7 +1074,7 @@ async function showQ() {
   ensureQ(Q.i);
   const q = await Q.qs[Q.i];
   ensureQ(Q.i + 1); ensureQ(Q.i + 2);
-  if (!q) return endQuiz();
+  if (!q) { if (endless()) toast('Plus aucune image disponible : vérifie ta connexion.', true); return endQuiz(); }
   Q.cur = q; Q.answered = false; Q.hint = false;
   $('#qClue').innerHTML = q.kind === 'poster'
     ? `<div class="qposter"><img id="qImg" src="${esc(q.m.poster)}" alt="" style="filter:blur(28px)"></div>`
@@ -1106,16 +1114,18 @@ function answer(idx) {
     <div class="verdict ${ok ? 'ok' : 'ko'}">${ok ? `Bravo ! +${pts} points` : idx < 0 ? 'Temps écoulé !' : 'Raté !'}</div>
     <h2>${esc(m.title || q.film.name)}<span>${m.year || q.film.year || ''}</span></h2>
     <div class="muted">${esc(meta)}</div>
+    ${!ok && endless() ? `<p class="qlife">${quizOver() ? "Deuxième erreur : c'est perdu." : 'Encore une erreur et c\'est perdu !'}</p>` : ''}
     ${q.kind !== 'desc' ? `<p>${esc(shortDesc(m.description))}</p>` : ''}
     <a href="https://letterboxd.com/film/${esc(q.film.slug)}/" target="_blank" rel="noopener">Voir sur Letterboxd ↗</a></div></div>`;
   $('#qHint').hidden = true; $('#qHintText').textContent = '';
-  $('#qNext').hidden = false; $('#qNext').textContent = Q.i >= Q.N - 1 ? 'Voir mon score →' : 'Question suivante →';
+  $('#qNext').hidden = false; $('#qNext').textContent = quizOver() ? 'Voir mon score →' : 'Question suivante →';
   quizScoreLine();
 }
 
 function nextQ() {
   if (!Q.answered) return;
-  if (++Q.i >= Q.N) return endQuiz();
+  if (quizOver()) return endQuiz();
+  Q.i++;
   showQ();
 }
 
@@ -1123,19 +1133,19 @@ function endQuiz() {
   cancelAnimationFrame(Q.raf); Q.answered = true; Q.cur = null;
   const n = Q.results.length, good = Q.results.filter(r => r.ok).length, max = n * 100;
   const bests = quizBests(), key = quizKey(), prev = bests[key];
-  const record = n === Q.N && (prev == null || Q.score > prev);
+  const inf = endless(), record = (inf ? good > 0 : n === Q.N) && (prev == null || Q.score > prev);
   if (n) logActivity('quiz');
   if (record) { bests[key] = Q.score; localStorage.setItem('lbx-quiz-best', JSON.stringify(bests)); }
   const ratio = n ? good / n : 0;
-  const verdict = ratio === 1 ? 'Sans faute. Cinéphile confirmé·e.' : ratio >= .8 ? 'Très fort, tu connais tes classiques.' : ratio >= .5 ? 'Pas mal du tout !' : ratio >= .3 ? 'Il reste quelques classiques à découvrir…' : 'La roue du Top 500 a du boulot pour toi !';
+  const verdict = inf ? (good >= 50 ? 'Légendaire.' : good >= 25 ? 'Impressionnant, rien ne t\'échappe.' : good >= 10 ? 'Très belle partie !' : good >= 4 ? 'Pas mal, tu peux aller plus loin.' : 'Ça pique… on la refait ?') : ratio === 1 ? 'Sans faute. Cinéphile confirmé·e.' : ratio >= .8 ? 'Très fort, tu connais tes classiques.' : ratio >= .5 ? 'Pas mal du tout !' : ratio >= .3 ? 'Il reste quelques classiques à découvrir…' : 'La roue du Top 500 a du boulot pour toi !';
   $('#quizGame').hidden = true;
   const el = $('#quizEnd'); el.hidden = false;
   el.innerHTML = `<div class="card qend">
     <h3>Partie terminée</h3>
-    <div class="big">${Q.score}<small> / ${max}</small></div>
-    <p>${good} bonne${good > 1 ? 's' : ''} réponse${good > 1 ? 's' : ''} sur ${n} · ${verdict}</p>
+    <div class="big">${inf ? `${fmt(good)}<small> film${good > 1 ? 's' : ''} trouvé${good > 1 ? 's' : ''}</small>` : `${Q.score}<small> / ${max}</small>`}</div>
+    <p>${inf ? `${fmt(Q.score)} points` : `${good} bonne${good > 1 ? 's' : ''} réponse${good > 1 ? 's' : ''} sur ${n}`} · ${verdict}</p>
     ${record ? `<p class="rec">🏆 Nouveau record${prev != null ? ` (ancien : ${prev})` : ''} !</p>` : prev != null ? `<p class="muted">Ton record dans ce mode : ${Math.max(prev, Q.score)} points</p>` : ''}
-    <div class="qlist">${Q.results.map(r => `<a class="${r.ok ? 'ok' : 'ko'}" href="https://letterboxd.com/film/${esc(r.film.slug)}/" target="_blank" rel="noopener">${poster(r.m)}<b>${r.ok ? '✓ +' + r.pts : '✗'}</b> ${esc(r.m?.title || r.film.name)}</a>`).join('')}</div>
+    <div class="qlist">${Q.results.slice(-60).map(r => `<a class="${r.ok ? 'ok' : 'ko'}" href="https://letterboxd.com/film/${esc(r.film.slug)}/" target="_blank" rel="noopener">${poster(r.m)}<b>${r.ok ? '✓ +' + r.pts : '✗'}</b> ${esc(r.m?.title || r.film.name)}</a>`).join('')}</div>
     <div class="row" style="justify-content:center"><button class="btn" data-q="again">Rejouer</button><button class="btn ghost" data-q="setup">Changer de mode</button></div>
   </div>`;
 }
