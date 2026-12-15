@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   apk:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # version fixée : « latest » change de système sans prévenir
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -63,7 +63,15 @@ jobs:
 
       - name: Construction de l'APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+        run: |
+          if ! ./gradlew assembleDebug --no-daemon --stacktrace > gradle.log 2>&1; then
+            cat gradle.log
+            # la cause remonte dans le résumé de l'exécution, lisible sans ouvrir le journal
+            cause=$(grep -A 12 -m 1 "What went wrong" gradle.log || tail -n 20 gradle.log)
+            echo "::error title=Gradle::$(echo "$cause" | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')"
+            exit 1
+          fi
+          tail -n 5 gradle.log
 
       - name: Renommage
         run: cp android/app/build/outputs/apk/debug/app-debug.apk Letterboxd-Stats.apk
