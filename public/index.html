@@ -61,6 +61,21 @@
 <div id="toast" class="toast" hidden></div>
 <div id="updateBar" class="updbar" hidden></div>
 
+<!-- story « Mon année » : plein écran -->
+<div id="story" class="story" role="dialog" aria-modal="true" aria-label="Mon année en story" hidden>
+  <div class="stframe">
+    <canvas id="storyCv" width="1080" height="1920" role="img"></canvas>
+    <div id="storyBars" class="stbars"></div>
+    <button class="stnav prev" data-st="prev" aria-label="Écran précédent"></button>
+    <button class="stnav next" data-st="next" aria-label="Écran suivant"></button>
+    <div class="stactions">
+      <button class="btn ghost" data-st="pause">⏸ Pause</button>
+      <button class="btn" data-st="share">⬇ Cette image</button>
+    </div>
+  </div>
+  <button class="stclose" id="storyClose" data-st="close" aria-label="Fermer la story">✕</button>
+</div>
+
 <!-- ============ Connexion ============ -->
 <main id="onboard" class="onboard" hidden>
   <section class="hero">
@@ -117,6 +132,7 @@
       <button data-tab="duel" data-in="play" hidden>Mon classement</button>
       <button data-tab="persona" data-in="stats" hidden>Mon profil</button>
       <button data-tab="wrapped" data-in="stats" hidden>Mon année</button>
+      <button data-tab="awards" data-in="stats" hidden>Mon palmarès</button>
       <button data-tab="habits" data-in="stats" hidden>Habitudes</button>
       <button data-tab="ratings" data-in="stats" hidden>Notes</button>
       <button data-tab="genres" data-in="stats" hidden>Genres & thèmes</button>
@@ -183,7 +199,7 @@
         <div class="wheelstage">
           <div class="pointer"></div>
           <canvas id="wheel" width="600" height="600"></canvas>
-          <button id="spinHub" class="hub" title="Lancer la roue"><span class="dots"><i></i><i></i><i></i></span><b>Lancer</b></button>
+          <button id="spinHub" class="hub" title="Lancer la roue"><img src="icon.svg" alt=""><b>Lancer</b></button>
         </div>
         <div id="ticker" class="ticker">&nbsp;</div>
       </div>
@@ -272,13 +288,34 @@
       <div class="wheelside">
         <div class="card">
           <h3>Mon année en films</h3>
-          <p class="sub">Ton récap de l'année en une image, prête à partager (format 4:5, 1080 × 1350).</p>
+          <p class="sub">Ton année en story animée, ou en une seule image prête à partager (format 4:5, 1080 × 1350).</p>
           <label class="select"><span>Année</span><select id="wrapYear"></select></label>
-          <button id="wrapDl" class="btn big">⬇ Télécharger l'image</button>
+          <button id="storyBtn" class="btn big">▶ Lancer la story</button>
+          <button id="wrapDl" class="btn ghost big">⬇ Télécharger l'image</button>
           <button id="wrapCopy" class="btn ghost big">Copier l'image</button>
           <p class="muted qbest" id="wrapHelp">L'image est enregistrée dans ton dossier Téléchargements. Une fois copiée, tu peux la coller directement dans une conversation (Ctrl+V).</p>
         </div>
       </div>
+    </div>
+  </section>
+
+  <section data-panel="awards" hidden>
+    <div class="card awhead">
+      <div class="row between">
+        <div><h3>Mon palmarès</h3><p class="sub" id="awSub"></p></div>
+        <label class="select"><span>Année</span><select id="awYear"></select></label>
+      </div>
+      <div class="cbar"><div id="awBar"></div></div>
+    </div>
+    <div id="awBody"></div>
+    <div class="wrapwrap" id="awResult" hidden>
+      <div class="card wrapcanvas"><canvas id="awCv" width="1080" height="1350" role="img" aria-label="Ton palmarès en image"></canvas></div>
+      <div class="wheelside"><div class="card">
+        <h3>Ton palmarès en image</h3>
+        <p class="sub">Elle se met à jour à chaque choix. Seules les catégories que tu as départagées y figurent.</p>
+        <button id="awDl" class="btn big">⬇ Télécharger l'image</button>
+        <button id="awCopy" class="btn ghost big">Copier l'image</button>
+      </div></div>
     </div>
   </section>
 

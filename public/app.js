@@ -153,13 +153,13 @@ function renderTab(t) {
   if (S.rendered[t]) return;
   S.rendered[t] = true;
   const D = dataset();
-  ({ overview, reco, wheel, quiz, wrapped, challenge, duel, hilo, persona, badges: badgesTab, friends, habits, ratings, genres, people, world, diary })[t](D);
+  ({ overview, reco, wheel, quiz, wrapped, awards, challenge, duel, hilo, persona, badges: badgesTab, friends, habits, ratings, genres, people, world, diary })[t](D);
 }
 
 function renderHeader() {
   const L = S.lib;
   const name = L.profile?.['Given Name'] ? `${L.profile['Given Name']} · @${L.username}` : L.username ? '@' + L.username : '';
-  $('#who').innerHTML = name ? `${esc(name)} · <a href="https://letterboxd.com/${esc(L.username)}/" target="_blank" rel="noopener">profil</a>` : '';
+  $('#who').innerHTML = name ? `<span class="whoname">${esc(name)} · </span><a href="https://letterboxd.com/${esc(L.username)}/" target="_blank" rel="noopener">profil</a>` : '';
   const parts = [];
   if (L.importedAt) parts.push(`Export importé le ${new Date(L.importedAt).toLocaleDateString('fr-FR')}`);
   if (L.rssSyncedAt) parts.push(`dernière synchro ${new Date(L.rssSyncedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}`);
@@ -313,12 +313,15 @@ function habits({ entries, films }) {
   const pts = []; let n = 0;
   const ts = iso => new Date(iso + 'T12:00:00').getTime();
   for (const e of entries) { n++; const x = ts(e.watchedDate); if (pts.length && pts.at(-1).x === x) pts.at(-1).y = n; else pts.push({ x, y: n, d: e.watchedDate }); }
-  const tickDate = v => { const d = new Date(v); return byYear && pts.length && (pts.at(-1).x - pts[0].x) > 2 * 365 * 864e5 ? String(d.getFullYear()) : `${MONTHS[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`; };
+  const perYear = byYear && pts.length && (pts.at(-1).x - pts[0].x) > 2 * 365 * 864e5;
+  // sur plusieurs années : un repère au 1er janvier, une seule fois par année
+  const yearTicks = ax => { const a = new Date(ax.min).getFullYear() + 1, b = new Date(ax.max).getFullYear(), step = Math.ceil((b - a + 1) / 8); ax.ticks = []; for (let y = a; y <= b; y += step) ax.ticks.push({ value: ts(`${y}-01-01`) }); };
+  const tickDate = v => { const d = new Date(v); return perYear ? String(d.getFullYear()) : `${MONTHS[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`; };
   mount('cCumul', pts.length > 1 ? {
     type: 'line',
     data: { datasets: [{ data: pts, borderColor: SER(1), borderWidth: 2, pointRadius: 0, pointHoverRadius: 5, pointHoverBackgroundColor: SER(1), pointHoverBorderColor: css('--surface-1'), pointHoverBorderWidth: 2, fill: true, backgroundColor: alpha(SER(1), .1), stepped: 'after' }] },
     options: { interaction: { mode: 'nearest', axis: 'x', intersect: false }, plugins: { legend: { display: false }, tooltip: { callbacks: { title: it => dFR(it[0].raw.d), label: c => `${fmt(c.raw.y)} visionnages au total` } } },
-      scales: { x: noGrid({ type: 'linear', min: pts[0].x, max: pts.at(-1).x, ticks: { maxTicksLimit: 8, maxRotation: 0, callback: tickDate } }), y: axis({ beginAtZero: true }) } },
+      scales: { x: noGrid({ type: 'linear', min: pts[0].x, max: pts.at(-1).x, ...(perYear ? { afterBuildTicks: yearTicks } : {}), ticks: { maxTicksLimit: 8, maxRotation: 0, callback: tickDate } }), y: axis({ beginAtZero: true }) } },
   } : null, 'Pas assez d’entrées.');
 
   // âge du film au visionnage
@@ -1142,7 +1145,7 @@ function wrapped() {
   sel.innerHTML = years.map(y => `<option>${y}</option>`).join('');
   WR.year = years.includes(WR.year) ? WR.year : years.includes(S.year) ? S.year : years[0];
   sel.value = WR.year || '';
-  $('#wrapDl').disabled = $('#wrapCopy').disabled = !years.length;
+  $('#wrapDl').disabled = $('#wrapCopy').disabled = $('#storyBtn').disabled = !years.length;
   drawWrapped();
 }
 
@@ -1185,7 +1188,8 @@ function loadImg(url) {
 async function drawWrapped() {
   const y = WR.year, cv = $('#wrapCv'), g = cv.getContext('2d'), token = WR.token = {};
   const st = y ? wrapStats(y) : null;
-  const top = st?.ranked[0], rest = st?.ranked.slice(1, 6) || [];
+  const pick = lsGet('lbx-awards', {})[y]?.best; // le film de l'année choisi dans « Mon palmarès » passe devant
+  const top = st?.ranked.find(o => o.f.key === pick) || st?.ranked[0], rest = st?.ranked.filter(o => o !== top).slice(0, 5) || [];
   const imgs = await Promise.all([top, ...rest].map(o => loadImg(o?.m?.poster)));
   if (WR.token !== token) return; // un autre dessin a été demandé entre-temps
   const FW = 1080, FH = 1350, P = 60, FF = '"Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif';
@@ -1208,8 +1212,8 @@ async function drawWrapped() {
     g.fillStyle = gr; g.fillRect(0, 0, FW, FH);
   }
   // en-tête
-  [C.o, C.g, C.b].forEach((c, i) => { g.beginPath(); g.arc(P + 12 + i * 22, 74, 12, 0, TAU); g.fillStyle = c; g.globalAlpha = i ? .92 : 1; g.fill(); g.globalAlpha = 1; });
-  label('LETTERBOXD STATS', P + 82, 81, C.sub);
+  [C.o, C.g, C.b].forEach((c, i) => { const h = 18 + i * 10; g.beginPath(); g.roundRect(P + i * 14, 90 - h, 15, h, [7, 7, 0, 0]); g.fillStyle = c; g.globalAlpha = i ? .92 : 1; g.fill(); g.globalAlpha = 1; }); // les barres du logo
+  label('LETTERBOXD STATS', P + 60, 83, C.sub);
   font(800, 88); txt(`Mon année ${y || ''}`, P, 186, C.text);
   font(500, 30); txt(`en films${S.lib.username ? ' · @' + S.lib.username : ''}`, P, 230, C.sub);
   if (!st || !st.entries.length) { font(500, 32); txt('Aucune entrée de journal pour cette année.', P, 400, C.sub); return; }
@@ -1267,9 +1271,9 @@ async function drawWrapped() {
 
   // faits marquants
   const facts = [];
-  if (st.dir) facts.push(['RÉALISATION', st.dir[0], st.dir[1] > 1 ? `${st.dir[1]} films vus` : 'derrière ton film préféré']);
-  if (st.gen) facts.push(['GENRE N°1', st.gen[0], `${Math.round(100 * st.gen[1] / Math.max(1, st.withMeta))} % de tes films`]);
-  if (st.take && Math.abs(st.take.d) >= .5) facts.push([st.take.d > 0 ? 'TU AS ADORÉ, PAS EUX' : 'EUX OUI, TOI NON', st.take.o.m?.title || st.take.o.f.name, `${signed(st.take.d)} ★ par rapport au public`]);
+  if (st.dir) facts.push(['RÉALISATION', st.dir[0], st.dir[1] > 1 ? `${st.dir[1]} films vus` : 'derrière mon film préféré']);
+  if (st.gen) facts.push(['GENRE N°1', st.gen[0], `${Math.round(100 * st.gen[1] / Math.max(1, st.withMeta))} % de mes films`]);
+  if (st.take && Math.abs(st.take.d) >= .5) facts.push([st.take.d > 0 ? "J'AI ADORÉ, PAS EUX" : 'EUX OUI, MOI NON', st.take.o.m?.title || st.take.o.f.name, `${signed(st.take.d)} ★ par rapport au public`]);
   const fw = (FW - 2 * P - 2 * 20) / 3;
     facts.slice(0, 3).forEach(([l, v, s], i) => {
     const x = P + i * (fw + 20), yy = rest.length ? 1222 : 880;
@@ -1624,7 +1628,7 @@ async function addFriendZip(file) {
 }
 
 /* ===== Transfert entre appareils (PC ↔ téléphone) ===== */
-const LOCAL_KEYS = ['lbx-duel', 'lbx-quiz-best', 'lbx-hidden', 'lbx-wheel-hist', 'lbx-activity', 'lbx-daily', 'lbx-badges', 'lbx-hilo-best'];
+const LOCAL_KEYS = ['lbx-duel', 'lbx-quiz-best', 'lbx-hidden', 'lbx-wheel-hist', 'lbx-activity', 'lbx-daily', 'lbx-badges', 'lbx-hilo-best', 'lbx-awards'];
 
 async function exportTransfer() {
   toast('Préparation du fichier…');
@@ -1670,6 +1674,9 @@ function mergeLocal(local) {
   const h = new Set([...(get('lbx-hidden') || []), ...(parse(local['lbx-hidden']) || [])]);
   if (h.size) localStorage.setItem('lbx-hidden', JSON.stringify([...h]));
   if (!get('lbx-wheel-hist')?.length && local['lbx-wheel-hist']) localStorage.setItem('lbx-wheel-hist', local['lbx-wheel-hist']);
+  const w1 = get('lbx-awards') || {}, w2 = parse(local['lbx-awards']) || {};
+  for (const [y, v] of Object.entries(w2)) w1[y] = { ...v, ...w1[y] }; // palmarès : les choix de cet appareil priment
+  localStorage.setItem('lbx-awards', JSON.stringify(w1));
   localStorage.setItem('lbx-hilo-best', String(Math.max(get('lbx-hilo-best') || 0, parse(local['lbx-hilo-best']) || 0)));
   // activité (série), films du jour et badges : on garde le meilleur des deux appareils
   const a1 = get('lbx-activity') || {}, a2 = parse(local['lbx-activity']) || {};
@@ -1852,16 +1859,32 @@ function wire() {
     else if (e.key === 'ArrowDown') { e.preventDefault(); vote(-1); }
   });
   // mon année
-  $('#wrapYear').onchange = e => { WR.year = e.target.value; drawWrapped(); };
+  $('#wrapYear').onchange = e => { WR.year = e.target.value; S.rendered.awards = false; drawWrapped(); };
   if (window.LBX_NATIVE) {
-    $('#wrapDl').textContent = $('#personaDl').textContent = '↗ Partager / enregistrer l\'image';
-    $('#wrapCopy').hidden = $('#personaCopy').hidden = true;
+    $('#wrapDl').textContent = $('#personaDl').textContent = $('#awDl').textContent = '↗ Partager / enregistrer l\'image';
+    $('#wrapCopy').hidden = $('#personaCopy').hidden = $('#awCopy').hidden = true;
+    $('#story [data-st="share"]').textContent = '↗ Partager';
     $('#wrapHelp').textContent = "Ouvre le menu de partage d'Android : enregistre l'image dans ta galerie ou envoie-la directement.";
   }
   $('#wrapDl').onclick = () => saveCanvas($('#wrapCv'), `mon-annee-${WR.year}-letterboxd.png`);
   $('#wrapCopy').onclick = () => copyCanvas($('#wrapCv'));
   $('#personaDl').onclick = () => saveCanvas($('#personaCv'), 'mon-profil-cinephile.png');
   $('#personaCopy').onclick = () => copyCanvas($('#personaCv'));
+  // palmarès
+  $('#awDl').onclick = () => saveCanvas($('#awCv'), `mon-palmares-${WR.year}.png`);
+  $('#awCopy').onclick = () => copyCanvas($('#awCv'));
+  $('#awYear').onchange = e => { WR.year = e.target.value; S.rendered.wrapped = false; awards(); };
+  $('#awBody').onclick = e => { const b = e.target.closest('[data-aw]'); if (b) awVote(b.dataset.aw, b.dataset.id); };
+  // story
+  $('#storyBtn').onclick = storyOpen;
+  $('#story').onclick = e => { const b = e.target.closest('[data-st]'); if (b) storyAct(b.dataset.st); };
+  document.addEventListener('keydown', e => {
+    if ($('#story').hidden) return;
+    const act = { ArrowRight: 'next', ArrowLeft: 'prev', Escape: 'close' }[e.key] || (e.key === ' ' && e.target.tagName !== 'BUTTON' ? 'pause' : null);
+    if (act) { e.preventDefault(); storyAct(act); }
+  });
+  window.addEventListener('popstate', () => { if (!$('#story').hidden) storyHide(); }); // bouton Retour d'Android
+  document.addEventListener('visibilitychange', () => { if (document.hidden && !$('#story').hidden && !ST.paused) storyAct('pause'); });
   // carte du monde
   $('#worldMap').onclick = e => { const p = e.target.closest('[data-cc]'); if (p?.dataset.cc) openCountry(p.dataset.cc); };
   $('#mapLegend').onclick = e => { const b = e.target.closest('[data-cc]'); if (b) openCountry(b.dataset.cc); };
@@ -2159,6 +2182,279 @@ async function copyCanvas(cv) {
 }
 const filmTile = (m, sub) => `<a class="pf" href="https://letterboxd.com/film/${esc(m.slug)}/" target="_blank" rel="noopener">${poster(m)}<div class="t">${esc(m.title)}<span>${m.year || ''}</span></div><div class="s">${sub}</div></a>`;
 
+/* ---------- Dessin des images (palmarès, story) ---------- */
+const INK = { bg: '#14181c', tile: '#20262d', text: '#e8ecef', sub: '#a7b4c1', ter: '#7c8996', o: '#ff8000', g: '#00e054', b: '#40bcf4' };
+function canvasKit(g) {
+  const k = {
+    g,
+    font: (w, s) => { g.font = `${w} ${s}px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif`; },
+    txt: (s, x, y, color = INK.text, align = 'left') => { g.fillStyle = color; g.textAlign = align; g.fillText(s, x, y); },
+    cut: (s, w) => { s = String(s); if (g.measureText(s).width <= w) return s; while (s.length > 1 && g.measureText(s + '…').width > w) s = s.slice(0, -1); return s.trimEnd() + '…'; },
+    // plusieurs lignes au plus, la dernière coupée si besoin
+    lines: (s, w, max) => {
+      const out = [''];
+      for (const x of String(s).split(' ')) { const c = (out.at(-1) + ' ' + x).trim(); if (!out.at(-1) || out.length === max || g.measureText(c).width <= w) out[out.length - 1] = c; else out.push(x); }
+      return out.map(l => k.cut(l, w));
+    },
+    fitFont: (s, w, size, max) => { do k.font(w, size); while (g.measureText(s).width > max && (size -= 2) > 18); },
+    cover: (im, x, y, w, h, r, name = '') => {
+      g.save(); g.beginPath(); g.roundRect(x, y, w, h, r); g.clip(); g.fillStyle = INK.tile; g.fillRect(x, y, w, h);
+      if (im) { const s = Math.max(w / im.width, h / im.height); g.drawImage(im, x + (w - im.width * s) / 2, y + (h - im.height * s) / 2, im.width * s, im.height * s); }
+      else if (name) { const z = Math.max(16, w / 9); k.font(600, z); k.lines(name, w - 20, 4).forEach((l, i) => k.txt(l, x + w / 2, y + h / 2 - z + i * z * 1.25, INK.sub, 'center')); }
+      g.restore();
+    },
+    bg: (W, H, halos) => {
+      g.fillStyle = INK.bg; g.fillRect(0, 0, W, H);
+      for (const [x, y, c, a = .18] of halos) {
+        const r = W * .62, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${c},${a})`); gr.addColorStop(1, `rgba(${c},0)`);
+        g.fillStyle = gr; g.fillRect(0, 0, W, H);
+      }
+    },
+    // apparition : p va de 0 à 1
+    show: (p, draw, dy = 50) => { if (p <= 0) return; g.save(); g.globalAlpha *= p; g.translate(0, (1 - p) * dy); draw(); g.restore(); },
+  };
+  g.textBaseline = 'alphabetic';
+  return k;
+}
+const HALO = { o: '255,128,0', g: '0,224,84', b: '64,188,244' };
+const titleOf = o => o.m?.title || o.f.name;
+
+/* ===== Mon palmarès ===== */
+// Les nommés sortent des notes de l'année ; le choix du gagnant revient à toi.
+const AWARDS = [
+  { id: 'best', ic: '🏆', nm: "Film de l'année", d: 'Tes films les mieux notés', list: c => c.st.ranked.slice(0, 5), sub: o => stars(o.r) },
+  { id: 'surprise', ic: '🎁', nm: 'Plus belle surprise', d: 'Bien mieux, pour toi, que ce que le public en disait', list: c => c.diff(1), sub: (o, who = 'toi') => `${who} ${comma(o.r, 1)} ★ · public ${comma(o.m.avgRating, 1)} ★` },
+  { id: 'letdown', ic: '🎈', nm: 'Plus grosse déception', d: "Le public y croyait, toi pas vraiment", list: c => c.diff(-1), sub: (o, who = 'toi') => `${who} ${comma(o.r, 1)} ★ · public ${comma(o.m.avgRating, 1)} ★` },
+  { id: 'oldie', ic: '📼', nm: 'Meilleure découverte du passé', d: 'Des films de plus de 20 ans, vus pour la première fois', list: c => c.fresh.filter(o => (o.m?.year || o.f.year) && c.y - (o.m?.year || o.f.year) > 20).slice(0, 5), sub: o => `${o.m?.year || o.f.year} · ${stars(o.r)}` },
+  { id: 'gem', ic: '💎', nm: 'Pépite méconnue', d: 'Bien notés par toi, peu vus par les autres', list: c => c.st.ranked.filter(o => o.r >= 3.5 && o.m?.ratingCount && o.m.ratingCount < 300000).sort((a, b) => b.r - a.r || a.m.ratingCount - b.m.ratingCount).slice(0, 5), sub: o => `${stars(o.r)} · ${fmtK(o.m.ratingCount)} notes` },
+  { id: 'director', ic: '🎥', nm: "Cinéaste de l'année", d: 'Au moins 2 films notés cette année', list: c => c.people('directors'), sub: p => `${p.n} films · ${comma(p.avg, 1)} ★ en moyenne` },
+  { id: 'actor', ic: '🎭', nm: "Interprète de l'année", d: 'Au moins 2 films notés cette année', list: c => c.people('actors', 5), sub: p => `${p.n} films · ${comma(p.avg, 1)} ★ en moyenne` },
+];
+const awId = o => o.person ? o.name : o.f.key;
+const awName = o => o.person ? o.name : titleOf(o);
+function awardsData(y) {
+  const st = wrapStats(y), first = new Set(st.entries.filter(e => !e.rewatch).map(e => e.key));
+  const fresh = st.ranked.filter(o => first.has(o.f.key)); // les revisionnages ne sont pas des découvertes
+  const c = {
+    y: +y, st, fresh,
+    diff: sign => fresh.filter(o => o.m?.avgRating && sign * (o.r - o.m.avgRating) >= .3).sort((a, b) => sign * ((b.r - b.m.avgRating) - (a.r - a.m.avgRating))).slice(0, 5),
+    people: (field, top = 9) => {
+      const by = new Map();
+      for (const o of st.ranked) for (const n of (o.m?.[field] || []).slice(0, top)) (by.get(n) || by.set(n, []).get(n)).push(o);
+      return [...by].filter(([, l]) => l.length > 1).map(([name, l]) => ({ person: true, name, n: l.length, avg: avg(l.map(o => o.r)), m: l[0].m, films: l }))
+        .sort((a, b) => (b.avg + .15 * Math.min(b.n, 6)) - (a.avg + .15 * Math.min(a.n, 6))).slice(0, 5);
+    },
+  };
+  const votes = lsGet('lbx-awards', {})[y] || {};
+  // au moins deux nommés pour qu'il y ait un choix ; un gagnant sorti de la liste entre-temps n'est plus compté
+  return AWARDS.map(a => ({ ...a, nominees: a.list(c) })).filter(a => a.nominees.length > 1)
+    .map(a => ({ ...a, win: a.nominees.find(o => awId(o) === votes[a.id]) || null }));
+}
+function awVote(cat, id) {
+  const all = lsGet('lbx-awards', {}), v = all[WR.year] ||= {};
+  if (v[cat] === id) delete v[cat]; else v[cat] = id;
+  lsSet('lbx-awards', all);
+  S.rendered.wrapped = false;
+  awards();
+}
+function awards() {
+  const years = [...new Set(S.lib.diary.map(e => e.watchedDate.slice(0, 4)))].sort().reverse();
+  WR.year = years.includes(WR.year) ? WR.year : years.includes(S.year) ? S.year : years[0];
+  $('#awYear').innerHTML = years.map(y => `<option>${y}</option>`).join(''); $('#awYear').value = WR.year || '';
+  const data = WR.year ? awardsData(WR.year) : [], done = data.filter(a => a.win).length;
+  $('#awSub').textContent = data.length ? `Les nommés viennent de tes notes de ${WR.year}. À toi de choisir : ${done}\u00a0/\u00a0${data.length} catégories départagées.` : 'Il faut quelques films notés dans ton journal cette année-là pour avoir des nommés.';
+  $('#awBar').style.width = (data.length ? 100 * done / data.length : 0) + '%';
+  $('#awBody').innerHTML = data.map(a => `<div class="card awcat"><h3>${a.ic} ${esc(a.nm)}</h3><p class="sub">${esc(a.d)}</p>
+    <div class="awlist">${a.nominees.map(o => { const on = a.win === o; return `<button class="awnom${on ? ' on' : ''}${a.win && !on ? ' off' : ''}" data-aw="${a.id}" data-id="${esc(awId(o))}" aria-pressed="${on}">${poster(o.m)}<b>${esc(awName(o))}</b><span>${a.sub(o)}</span>${on ? '<i>🏆</i>' : ''}</button>`; }).join('')}</div></div>`).join('');
+  $('#awResult').hidden = !done;
+  if (done) drawAwards(data.filter(a => a.win), WR.year);
+}
+async function drawAwards(list, y) {
+  const token = WR.awToken = {};
+  const imgs = await Promise.all(list.map(a => loadImg(a.win.m?.poster)));
+  if (WR.awToken !== token) return;
+  const k = canvasKit($('#awCv').getContext('2d')), W = 1080, P = 64;
+  k.bg(W, 1350, [[120, 60, HALO.o], [980, 300, HALO.b], [540, 1420, HALO.g]]);
+  k.font(800, 82); k.txt(`Mon palmarès ${y}`, P, 150);
+  k.font(500, 28); k.txt(S.lib.username ? '@' + S.lib.username : 'en films', P, 196, INK.sub);
+  const [a, ...rest] = list;
+  k.cover(imgs[0], P, 240, 240, 360, 16, awName(a.win));
+  const X = P + 284, TW = W - P - X;
+  k.font(700, 26); k.txt(`${a.ic}  ${a.nm}`, X, 318, INK.o);
+  k.font(800, 54); const ls = k.lines(awName(a.win), TW, 3); ls.forEach((l, i) => k.txt(l, X, 390 + i * 62));
+  k.font(500, 28); k.txt(k.cut(a.sub(a.win, 'moi'), TW), X, 390 + ls.length * 62, INK.g);
+  const cw = (W - 2 * P - 24) / 2;
+  rest.forEach((r, i) => {
+    const x = P + (i % 2) * (cw + 24), yy = 644 + Math.floor(i / 2) * 212;
+    k.g.fillStyle = INK.tile; k.g.beginPath(); k.g.roundRect(x, yy, cw, 192, 18); k.g.fill();
+    k.cover(imgs[i + 1], x + 16, yy + 16, 107, 160, 8);
+    const tx = x + 142, tw = cw - 158;
+    k.fitFont(`${r.ic} ${r.nm}`, 700, 21, tw); k.txt(`${r.ic} ${r.nm}`, tx, yy + 46, INK.o);
+    k.font(700, 27); const l2 = k.lines(awName(r.win), tw, 2); l2.forEach((l, j) => k.txt(l, tx, yy + 86 + j * 32));
+    k.fitFont(r.sub(r.win, 'moi'), 500, 20, tw); k.txt(r.sub(r.win, 'moi'), tx, yy + 92 + l2.length * 32, INK.sub);
+  });
+  k.font(500, 20); k.txt('Fait avec Letterboxd Stats', W / 2, 1318, INK.ter, 'center');
+}
+
+/* ===== Mon année en story ===== */
+// Chaque écran est une fonction (k, t) : k dessine, t est le temps écoulé en secondes.
+// L'image partagée est le même dessin, une fois l'animation terminée.
+const ST = { slides: [], i: 0, t: 0, last: 0, raf: 0, paused: false, year: null, focus: null, open: 0 };
+const SW = 1080, SH = 1920, ST_LEN = 6;
+const ease = (t, from, len = .7) => { const x = Math.min(1, Math.max(0, (t - from) / len)); return 1 - (1 - x) ** 3; };
+const CALM = matchMedia('(prefers-reduced-motion: reduce)');
+
+async function storySlides(y) {
+  const st = wrapStats(y), out = [];
+  if (!st.entries.length) return out;
+  const aw = awardsData(y), won = aw.filter(a => a.win), top = aw.find(a => a.id === 'best')?.win || st.ranked[0];
+  const ord = [...st.entries].sort((a, b) => a.watchedDate.localeCompare(b.watchedDate));
+  const first = st.films.find(o => o.f.key === ord[0].key);
+  const others = st.ranked.filter(o => o.f.key !== top?.f.key).slice(0, 4);
+  const dir = st.dir?.[1] > 1 ? st.dir : null;
+  const dirFilms = dir ? st.ranked.concat(st.films.filter(o => !o.r)).filter(o => o.m?.directors?.includes(dir[0])).slice(0, 3) : [];
+  const wall = st.ranked.concat(st.films.filter(o => !o.r)).filter(o => o.m?.poster).slice(0, 12);
+  const year = new Set(st.films.map(o => o.f.key)), who = personaStats(f => year.has(f.key));
+  const im = new Map();
+  const need = [...wall, first, top, ...others, ...dirFilms, st.take?.o, ...won.map(a => a.win)].filter(Boolean);
+  await Promise.all(need.map(async o => im.set(o.m?.poster, await loadImg(o.m?.poster))));
+  const pic = o => im.get(o.m?.poster) || null, mid = SW / 2;
+  const head = (k, t, s, color = INK.o) => k.show(ease(t, 0), () => { k.fitFont(s, 700, 46, SW - 140); k.txt(s, mid, 300, color, 'center'); });
+  const name = (k, s, yy, size = 76, max = 2) => { k.font(800, size); const l = k.lines(s, SW - 160, max); l.forEach((x, i) => k.txt(x, mid, yy + i * size * 1.15, INK.text, 'center')); return yy + l.length * size * 1.15; };
+  const small = (k, s, yy, color = INK.sub, size = 38) => { k.fitFont(s, 500, size, SW - 140); k.txt(s, mid, yy, color, 'center'); };
+  const add = (label, halos, draw) => out.push({ label, draw: (k, t) => { k.bg(SW, SH, halos); draw(k, t); k.font(500, 26); k.txt(`${S.lib.username ? '@' + S.lib.username + ' · ' : ''}Letterboxd Stats`, mid, SH - 190, INK.ter, 'center'); } });
+
+  add(`Mon année ${y} en films`, [[200, 300, HALO.o, .3], [900, 1500, HALO.b, .28]], (k, t) => {
+    wall.forEach((o, i) => { const p = ease(t, .05 * i, .9); k.g.save(); k.g.globalAlpha = .3 * p; k.cover(pic(o), 30 + (i % 3) * 345, 60 + Math.floor(i / 3) * 460 + (1 - p) * 80, 330, 440, 18); k.g.restore(); });
+    k.show(ease(t, .5), () => { k.font(700, 56); k.txt('Mon année', mid, 760, INK.text, 'center'); });
+    k.show(ease(t, .8), () => { k.font(900, 340); k.txt(y, mid, 1060, INK.text, 'center'); });
+    k.show(ease(t, 1.2), () => { k.font(700, 56); k.txt('en films', mid, 1170, INK.o, 'center'); });
+  });
+  add(`${st.films.length} films vus`, [[100, 500, HALO.g], [980, 1400, HALO.b]], (k, t) => {
+    head(k, t, "Cette année, j'ai vu");
+    const rows = [[st.films.length, st.films.length > 1 ? 'films' : 'film', INK.o], [Math.round(st.mins / 60), 'heures de cinéma', INK.g], [st.days, st.days > 1 ? 'jours avec un film' : 'jour avec un film', INK.b]];
+    rows.forEach(([n, l, c], i) => k.show(ease(t, .4 + i * .6), () => {
+      k.font(900, 230); k.txt(fmt(Math.round(n * ease(t, .4 + i * .6, 1.4))), mid, 640 + i * 380, c, 'center');
+      k.font(600, 50); k.txt(l, mid, 715 + i * 380, INK.text, 'center');
+    }));
+  });
+  add(`Premier film : ${titleOf(first)}`, [[900, 400, HALO.o], [200, 1500, HALO.g]], (k, t) => {
+    head(k, t, 'Tout a commencé avec');
+    k.show(ease(t, .4, .9), () => k.cover(pic(first), mid - 310, 390, 620, 930, 28, titleOf(first)), 90);
+    k.show(ease(t, 1.1), () => { const e = name(k, titleOf(first), 1430, 68); small(k, `le ${+ord[0].watchedDate.slice(8)} ${MONTHS_L[+ord[0].watchedDate.slice(5, 7) - 1]}${first.r ? ' · ' + stars(first.r) : ''}`, e + 10, INK.g, 42); });
+  });
+  const mx = Math.max(...st.months), mi = st.months.indexOf(mx);
+  if (st.months.filter(Boolean).length > 1) add(`Mois record : ${MONTHS_L[mi]}`, [[150, 1300, HALO.b, .26], [950, 350, HALO.g]], (k, t) => {
+    head(k, t, 'Mon mois record', INK.b);
+    k.show(ease(t, .3), () => { name(k, MONTHS_L[mi], 500, 150, 1); small(k, `${mx} visionnage${mx > 1 ? 's' : ''}`, 590, INK.b, 54); });
+    st.months.forEach((n, i) => {
+      const w = 66, x = 85 + i * 77, h = Math.max(6, 780 * n / mx * ease(t, .6 + i * .07, .9));
+      k.g.fillStyle = i === mi ? INK.b : n ? '#3a6c8c' : '#2a323b'; k.g.beginPath(); k.g.roundRect(x, 1500 - h, w, h, [12, 12, 0, 0]); k.g.fill();
+      k.font(600, 32); k.txt('JFMAMJJASOND'[i], x + w / 2, 1550, i === mi ? INK.text : INK.ter, 'center');
+    });
+  });
+  if (dir) add(`Cinéaste : ${dir[0]}`, [[880, 1400, HALO.o], [180, 420, HALO.b]], (k, t) => {
+    head(k, t, 'La personne derrière la caméra');
+    k.show(ease(t, .3), () => { const e = name(k, dir[0], 470, 100); small(k, `${dir[1]} films vus`, e + 10, INK.g, 50); });
+    const n = dirFilms.length, w = n === 3 ? 310 : 400, gap = 25, x0 = mid - (n * w + (n - 1) * gap) / 2;
+    dirFilms.forEach((o, i) => k.show(ease(t, .8 + i * .2, .8), () => { k.cover(pic(o), x0 + i * (w + gap), 820, w, w * 1.5, 18, titleOf(o)); if (o.r) { k.font(600, 34); k.txt(stars(o.r), x0 + i * (w + gap) + w / 2, 820 + w * 1.5 + 52, INK.g, 'center'); } }, 90));
+    if (st.gen) k.show(ease(t, 1.6), () => small(k, `Genre n° 1 : ${st.gen[0]} (${Math.round(100 * st.gen[1] / Math.max(1, st.withMeta))} % de mes films)`, 1610, INK.text, 40));
+  });
+  if (st.take && Math.abs(st.take.d) >= .5) add(`Désaccord : ${titleOf(st.take.o)}`, [[540, 900, st.take.d > 0 ? HALO.g : HALO.o, .24]], (k, t) => {
+    const { o, d } = st.take;
+    head(k, t, d > 0 ? 'J’ai adoré, pas les autres' : 'Les autres ont aimé, pas moi', d > 0 ? INK.g : INK.o);
+    k.show(ease(t, .3, .9), () => k.cover(pic(o), mid - 270, 380, 540, 810, 26, titleOf(o)), 90);
+    k.show(ease(t, .8), () => name(k, titleOf(o), 1290, 60));
+    [['moi', o.r, d > 0 ? INK.g : INK.o], ['le public', o.m.avgRating, INK.sub]].forEach(([l, v, c], i) => k.show(ease(t, 1.1 + i * .3), () => { const x = mid + (i ? 220 : -220); k.font(800, 96); k.txt(comma(v, 1) + ' ★', x, 1540, c, 'center'); k.font(600, 38); k.txt(l, x, 1600, INK.text, 'center'); }));
+  });
+  if (who.main) add(`Profil : ${who.main.nm}`, [[540, 700, HALO.b, .26], [540, 1700, HALO.g]], (k, t) => {
+    head(k, t, 'Mon profil cette année');
+    k.show(ease(t, .4, .9), () => { k.font(400, 300); k.txt(who.main.ic, mid, 760, INK.text, 'center'); }, 120);
+    k.show(ease(t, .9), () => { const e = name(k, who.main.nm, 960, 96); k.font(500, 42); k.lines(who.main.line, SW - 200, 3).forEach((l, i) => k.txt(l, mid, e + 10 + i * 56, INK.sub, 'center')); });
+    k.show(ease(t, 1.5), () => small(k, `et aussi : ${who.second.ic} ${who.second.nm}`, 1440, INK.text, 46));
+  });
+  if (others.length > 1) add('Les finalistes', [[160, 300, HALO.g], [960, 1300, HALO.o]], (k, t) => {
+    head(k, t, 'Ils ont failli gagner');
+    const n = others.length;
+    others.forEach((o, i) => k.show(ease(t, .4 + (n - 1 - i) * .35), () => { // du dernier au premier
+      const yy = 400 + i * 310;
+      k.cover(pic(o), 90, yy, 184, 276, 14);
+      k.font(800, 52); const l = k.lines(titleOf(o), 660, 2); l.forEach((x, j) => k.txt(x, 320, yy + 100 + j * 60));
+      k.font(600, 42); k.txt(stars(o.r), 320, yy + 115 + l.length * 60, INK.g);
+    }));
+  });
+  if (top) add(`Film de l'année : ${titleOf(top)}`, [[540, 800, HALO.o, .38], [540, 1800, HALO.g, .22]], (k, t) => {
+    head(k, t, `🏆 Mon film de l'année`);
+    const p = ease(t, .6, 1.1);
+    k.show(p, () => { k.g.translate(mid, 900); k.g.scale(.85 + .15 * p, .85 + .15 * p); k.g.translate(-mid, -900); k.g.shadowColor = 'rgba(255,128,0,.45)'; k.g.shadowBlur = 90; k.g.fillStyle = INK.tile; k.g.beginPath(); k.g.roundRect(mid - 340, 390, 680, 1020, 30); k.g.fill(); k.g.shadowBlur = 0; k.cover(pic(top), mid - 340, 390, 680, 1020, 30, titleOf(top)); }, 0);
+    k.show(ease(t, 1.5), () => { const e = name(k, titleOf(top), 1520, 70); if (top.r) small(k, stars(top.r), e + 10, INK.g, 60); });
+  });
+  const prizes = won.filter(a => a.id !== 'best');
+  if (prizes.length) add('Mon palmarès', [[150, 500, HALO.b], [950, 1500, HALO.o]], (k, t) => {
+    head(k, t, `Mon palmarès ${y}`);
+    prizes.forEach((a, i) => k.show(ease(t, .4 + i * .25), () => {
+      const yy = 380 + i * 215;
+      k.cover(pic(a.win), 90, yy, 124, 186, 12);
+      k.font(700, 32); k.txt(`${a.ic}  ${a.nm}`, 256, yy + 62, INK.o);
+      k.font(800, 50); k.txt(k.cut(awName(a.win), SW - 256 - 80), 256, yy + 128);
+    }));
+  });
+  return out;
+}
+
+async function storyOpen() {
+  const btn = $('#storyBtn'), label = btn.textContent; btn.disabled = true; btn.textContent = 'Préparation…';
+  try { ST.slides = await storySlides(WR.year); } catch (e) { toast('Story impossible : ' + e.message, true); ST.slides = []; }
+  btn.disabled = false; btn.textContent = label;
+  if (!ST.slides.length || S.tab !== 'wrapped') return;
+  ST.year = WR.year; ST.focus = btn;
+  $('#storyBars').innerHTML = ST.slides.map(() => '<i><b></b></i>').join('');
+  $('#story').hidden = false; document.body.classList.add('storyon');
+  $$('body > header, body > main').forEach(x => x.inert = true);
+  history.pushState({ story: 1 }, '', location.href);
+  storyPause(CALM.matches); // animations réduites : on avance à la main
+  storyGo(0);
+  $('#storyClose').focus();
+}
+function storyHide() {
+  cancelAnimationFrame(ST.raf);
+  $('#story').hidden = true; document.body.classList.remove('storyon');
+  $$('body > header, body > main').forEach(x => x.inert = false);
+  ST.focus?.focus();
+}
+function storyPause(on) { ST.paused = on; $('#story [data-st="pause"]').textContent = on ? '▶ Lecture' : '⏸ Pause'; }
+function storyGo(i) {
+  ST.i = Math.max(0, Math.min(ST.slides.length - 1, i)); ST.t = CALM.matches ? ST_LEN : 0; ST.last = 0;
+  $('#storyCv').setAttribute('aria-label', ST.slides[ST.i].label);
+  cancelAnimationFrame(ST.raf); ST.raf = requestAnimationFrame(storyTick);
+}
+function storyTick(now) {
+  if ($('#story').hidden) return;
+  if (ST.last && !ST.paused) ST.t += Math.min(.1, (now - ST.last) / 1000);
+  ST.last = now;
+  ST.slides[ST.i].draw(canvasKit($('#storyCv').getContext('2d')), ST.t);
+  $$('#storyBars b').forEach((b, j) => b.style.width = (j < ST.i ? 100 : j > ST.i ? 0 : Math.min(100, 100 * ST.t / ST_LEN)) + '%');
+  if (ST.t >= ST_LEN && !ST.paused) { if (ST.i < ST.slides.length - 1) return storyGo(ST.i + 1); return storyPause(true); } // fin : reste sur le dernier écran
+  if (!ST.paused) ST.raf = requestAnimationFrame(storyTick);
+}
+async function storyAct(act) {
+  if (act === 'close') return history.back(); // popstate ferme la story
+  if (act === 'next') return storyGo(ST.i + 1);
+  if (act === 'prev') return storyGo(ST.t > 1.5 && !ST.paused ? ST.i : ST.i - 1);
+  if (act === 'pause') {
+    const end = ST.paused && ST.t >= ST_LEN;
+    storyPause(!ST.paused);
+    if (end) return storyGo(ST.i < ST.slides.length - 1 ? ST.i + 1 : 0); // relance depuis le début après le dernier écran
+    ST.last = 0; cancelAnimationFrame(ST.raf); ST.raf = requestAnimationFrame(storyTick);
+  }
+  if (act === 'share') {
+    storyPause(true);
+    const cv = document.createElement('canvas'); cv.width = SW; cv.height = SH;
+    ST.slides[ST.i].draw(canvasKit(cv.getContext('2d')), 99);
+    await saveCanvas(cv, `mon-annee-${ST.year}-story-${ST.i + 1}.png`);
+  }
+}
+
 /* ===== Carte du monde ===== */
 // noms anglais de Letterboxd ↔ codes des pays : table fournie avec la carte (tools/make-world-map.mjs)
 const MAP = { codes: new Map(Object.entries(window.WORLD_MAP.names).map(([c, n]) => [n, c])), count: new Map(), films: [] };
@@ -2238,8 +2534,8 @@ const PERSONA = [
     LO: ['🦋', 'Papillon du cinéma', 'Une filmographie, un film, et tu files vers la suivante.'], HI: ['🤝', 'Âme fidèle', 'Quand un cinéaste te plaît, tu ne le lâches plus.'],
     d: a => `${pct(a.loyal)} de tes films viennent de cinéastes dont tu en as vu au moins 3.` },
 ];
-function personaStats() {
-  const films = badgeContext().films.filter(f => f.m);
+function personaStats(keep = () => true) {
+  const films = badgeContext().films.filter(f => f.m && keep(f));
   if (films.length < PERSONA_MIN) return { n: films.length };
   const rated = films.filter(f => f.r && f.m.avgRating), year = new Date().getFullYear();
   const share = (list, test) => list.length ? list.filter(test).length / list.length : 0;

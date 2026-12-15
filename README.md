@@ -30,6 +30,7 @@
   - [Roue du Top 500](#roue-du-top-500)
   - [Quiz](#quiz)
   - [Mon année](#mon-année)
+  - [Mon palmarès](#mon-palmarès)
   - [Défi Top 500](#défi-top-500)
   - [Mon classement](#mon-classement)
   - [Film du jour, série et badges](#film-du-jour-série-et-badges)
@@ -141,14 +142,14 @@ Les pages sont rangées en cinq rubriques :
 | **Accueil** | Vue d'ensemble, Journal, Badges |
 | **Découvrir** | Pour toi ✦, Roue du Top 500, Défi Top 500 |
 | **Jouer** | Quiz, Plus ou moins ?, Mon classement |
-| **Mes stats** | Mon profil, Mon année, Habitudes, Notes, Genres & thèmes, Cinéastes & acteurs, Monde & époques |
+| **Mes stats** | Mon profil, Mon année, Mon palmarès, Habitudes, Notes, Genres & thèmes, Cinéastes & acteurs, Monde & époques |
 | **Amis** | Entre amis |
 
 Chaque rubrique rouvre la dernière page que tu y as consultée.
 
 ### Vue d'ensemble
 
-*(capture en haut de cette page)*
+*(capture en haut de cette page ; toutes les captures montrent un compte inventé)*
 
 - **Chiffres clés :** films vus, heures de film, entrées au journal et revisionnages, note moyenne, coups de cœur, critiques, nombre de réalisateurs et de pays.
 - **Activité :** nombre de visionnages par mois, et répartition de tes notes de 0,5 à 5 ★.
@@ -162,15 +163,21 @@ En haut de la vue d'ensemble, un rendez-vous quotidien :
 - **Film du jour :** chaque jour, un film que tu n'as pas vu, choisi parmi les plus prometteurs pour toi (recommandations de *Pour toi ✦* et watchlist), avec la note que tu lui mettrais probablement et pourquoi. C'est le même toute la journée. **↻ Un autre** en propose un nouveau, trois fois par jour au plus. Si tu le regardes dans les 7 jours (et que tu le notes sur Letterboxd), il compte pour le badge *Bon conseil*.
 - **Ta série :** le nombre de jours d'affilée où tu as regardé un film, terminé un quiz ou voté 10 duels dans *Mon classement*. Les 14 derniers jours sont affichés en cases. **Un joker par semaine** : un jour manqué ne casse pas la série s'il n'y en a pas eu d'autre dans les 7 jours. Ton historique compte dès l'import.
 
+<img src="docs/captures/badges.png" width="900" alt="Page Badges : médailles gagnées et progression">
+
 **Onglet Badges :** 21 badges à trois niveaux (🥉 🥈 🥇), soit 63 médailles. Ils portent sur les films vus, les heures, les notes, les pays, les langues, les genres, les décennies, les films d'avant 1960, le réalisateur le plus suivi, les marathons, le Top 500, la série, les films du jour regardés, le quiz, les duels… Chaque badge montre ta progression vers le niveau suivant, et l'appli annonce chaque nouveau badge débloqué. Au premier lancement, ceux que ton historique mérite déjà se débloquent d'un coup.
 
 La série, les films du jour et les badges sont gardés sur chaque appareil, et passent d'un appareil à l'autre avec le [transfert PC ↔ téléphone](#passer-du-pc-au-téléphone).
 
 ### Plus ou moins ?
 
+<img src="docs/captures/plus-ou-moins.png" width="900" alt="Plus ou moins : deux films, lequel est le mieux noté par le public ?">
+
 Deux films : celui de droite est-il mieux ou moins bien noté par le public de Letterboxd que celui de gauche ? Une erreur et la partie s'arrête. Les notes se resserrent à mesure que tu avances, et ton record est gardé. Les films viennent de ton historique, de ta watchlist et de tes recommandations (il en faut au moins 20).
 
 ### Mon profil
+
+<img src="docs/captures/mon-profil.png" width="900" alt="Profil de cinéphile et ses sept traits">
 
 Ton profil de cinéphile, tiré de tout ton historique : « Globe-trotter », « Œil sévère », « Âme nostalgique »… L'appli mesure sept traits (sévérité, écart avec le public, âge des films, pays, popularité, durée, fidélité aux cinéastes) et retient le plus marqué. Les chiffres de chaque trait sont affichés, et le profil se télécharge ou se partage en image. Les repères qui séparent les profils sont choisis par l'appli : c'est un jeu, pas une science. Il faut au moins 15 films.
 
@@ -233,6 +240,28 @@ Ton récap de l'année en **une image prête à partager**, au format 4:5 (1080 
 - le réalisateur que tu as le plus regardé, ton genre n°1, et ton plus gros désaccord avec le public.
 
 Deux boutons : **Télécharger l'image**, qui l'enregistre en PNG dans ton dossier Téléchargements, et **Copier l'image**, pour la coller directement avec Ctrl+V dans une conversation.
+
+**En story animée :** le bouton **▶ Lancer la story** raconte ton année en plein écran, avec jusqu'à 10 écrans animés qui s'enchaînent tout seuls : tes chiffres, ton premier film, ton mois record, ton cinéaste, ton plus gros désaccord avec le public, ton profil de l'année, les finalistes, puis ton film de l'année et ton palmarès.
+
+<img src="docs/captures/story.png" width="900" alt="Les dix écrans de la story de l'année">
+
+- **Touche la droite ou la gauche** de l'écran pour avancer ou revenir (au clavier : **←** et **→**, **Espace** pour la pause, **Échap** pour fermer).
+- **⬇ Cette image** enregistre ou partage l'écran affiché, au format 9:16 (1080 × 1920).
+- Un écran sans matière (pas de cinéaste vu deux fois, pas de palmarès…) est simplement sauté.
+
+### Mon palmarès
+
+<p>
+  <img src="docs/captures/palmares.png" width="560" alt="Vote : cinq nommés par catégorie">
+  <img src="docs/captures/palmares-image.png" width="330" alt="Image du palmarès, prête à partager">
+</p>
+
+Ta cérémonie personnelle. Pour chaque année, l'appli tire jusqu'à cinq nommés de tes notes dans sept catégories, et **c'est toi qui votes** :
+- 🏆 film de l'année, 🎁 plus belle surprise, 🎈 plus grosse déception ;
+- 📼 meilleure découverte du passé (plus de 20 ans, vue pour la première fois), 💎 pépite méconnue ;
+- 🎥 cinéaste et 🎭 interprète de l'année (au moins 2 films notés dans l'année).
+
+Une catégorie n'apparaît que si elle a au moins deux nommés. Touche à nouveau ton choix pour l'annuler. Ton palmarès se télécharge ou se partage en image, et ton film de l'année est repris dans *Mon année* et dans la story.
 
 ### Défi Top 500
 
@@ -350,7 +379,7 @@ Ton journal complet, avec une recherche par film, réalisateur ou tag, et pour c
   <img src="docs/captures/theme-sepia.png" width="440" alt="Thème sépia">
 </p>
 
-Menu **⚙ → Couleurs** : **Auto** (suit le réglage clair / sombre de l'appareil), **Sombre**, **Noir** (fond noir pur, économe sur les écrans OLED), **Clair** ou **Sépia**. Les graphiques prennent les couleurs adaptées à chaque fond, et le widget PC suit le même choix. L'image « Mon année » et le widget Android restent sombres.
+Menu **⚙ → Couleurs** : **Auto** (suit le réglage clair / sombre de l'appareil), **Sombre**, **Noir** (fond noir pur, économe sur les écrans OLED), **Clair** ou **Sépia**. Les graphiques prennent les couleurs adaptées à chaque fond, et le widget PC suit le même choix. Les images à partager, la story et le widget Android restent sombres.
 
 ---
 
@@ -364,7 +393,7 @@ Les données du PC et du téléphone sont séparées. Pour les retrouver sur l'a
 2. Récupère ce fichier sur l'autre appareil.
 3. Ouvre l'appli : **⚙ → Recevoir des données d'un autre appareil…** et choisis le fichier. Sur une appli neuve, le lien **Recevoir le fichier de transfert** est en bas de l'écran de connexion.
 
-Le fichier contient ton journal, les fiches des films déjà récupérées, tes amis, tes duels, tes records du quiz et tes films masqués. **Les données sont fusionnées, pas écrasées :** l'import le plus récent sert de base, et ce que l'autre appareil a en plus (synchros RSS, films, duels) est ajouté. Tu peux donc faire le transfert dans les deux sens.
+Le fichier contient ton journal, les fiches des films déjà récupérées, tes amis, tes duels, ton palmarès, tes records du quiz et tes films masqués. **Les données sont fusionnées, pas écrasées :** l'import le plus récent sert de base, et ce que l'autre appareil a en plus (synchros RSS, films, duels) est ajouté. Tu peux donc faire le transfert dans les deux sens.
 
 ---
 
