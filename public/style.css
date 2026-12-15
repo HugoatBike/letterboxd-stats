@@ -22,6 +22,11 @@
   --radius: 14px;
   font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
 }
+/* images et icônes à la place des emojis (icons.js) */
+/* !important : les cartes ont leurs propres tailles pour « img » (affiches) */
+.em { display: inline-block !important; width: 1.25em !important; height: 1.25em !important; max-width: none !important; margin: 0 !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; object-fit: contain !important; vertical-align: -.28em; pointer-events: none; user-select: none; }
+.gi { width: 1.15em; height: 1.15em; vertical-align: -.2em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+
 /* ---------- Thèmes de couleurs (menu ⚙) ---------- */
 :root[data-theme="oled"] {
   --bg: #000; --surface-1: #0c0d0f; --surface-2: #16181b; --line: #25292e;
@@ -398,7 +403,8 @@ html.native .top { padding-top: calc(12px + env(safe-area-inset-top)); }
   .controls .select > span { display: none; }
   #yearSel { padding: 7px 8px; max-width: 118px; }
   #syncBtn { font-size: 0; padding: 8px 11px; }
-  #syncBtn::before { content: '↻'; font-size: 16px; }
+  #syncBtn .gi { font-size: 14px; }
+  #syncBtn, #menuBtn { padding: 8px 9px !important; }
   .menu { right: 0; top: 46px; min-width: 0; width: min(320px, calc(100vw - 24px)); }
   .menu button { padding: 14px 12px; }
   .progress { padding: 8px 14px; }
@@ -661,7 +667,7 @@ html.native .top { padding-top: calc(12px + env(safe-area-inset-top)); }
 .bdg.lvl1 { box-shadow: inset 0 0 0 1px #b0764a66; }
 .bdg.lvl2 { box-shadow: inset 0 0 0 1px #c0c6cf88; }
 .bdg.lvl3 { box-shadow: inset 0 0 0 2px #e2b33c; }
-.bdg .bic { font-size: 30px; line-height: 1; position: relative; width: fit-content; }
+.bdg .bic { font-size: 40px; line-height: 1; position: relative; width: fit-content; }
 .bdg .bic span { position: absolute; right: -14px; bottom: -6px; font-size: 18px; }
 .bdg .bnm { font-weight: 650; margin-top: 4px; }
 .bdg .bd { font-size: 12.5px; color: var(--text-secondary); min-height: 2.4em; }

@@ -1346,7 +1346,7 @@ async function challenge() {
   const badges = decList.map(([d, o]) => {
     const md = medalOf(o.seen / o.all.length), nx = nextMedal(o.seen, o.all.length);
     return `<div class="badge2 ${md ? 'got' : ''}">
-      <div class="medal">${md ? md[1] : '○'}</div>
+      <div class="medal">${md ? md[1] : '🥉'}</div>
       <div style="min-width:0;flex:1"><div class="row between"><b>${decadeLabel(d)}</b><span class="muted">${o.seen} / ${o.all.length}</span></div>
       ${bar(o.seen, o.all.length, md ? 'var(--lb-orange)' : 'var(--lb-blue)')}
       <div class="nx">${nx ? `encore ${nx.need} pour ${nx.ic}` : 'décennie complète !'}</div></div></div>`;
@@ -2184,11 +2184,11 @@ const BADGES = [
   { id: 'hours', ic: '⏱️', nm: "Temps d'écran", d: 'Heures de film', goals: [100, 500, 1500], v: c => Math.floor(c.mins / 60) },
   { id: 'rated', ic: '⭐', nm: 'Juge', d: 'Films notés', goals: [50, 250, 1000], v: c => c.films.filter(f => f.r).length },
   { id: 'five', ic: '💎', nm: "Chefs-d'œuvre", d: 'Films notés 5 ★', goals: [5, 25, 100], v: c => c.films.filter(f => f.r === 5).length },
-  { id: 'liked', ic: '♥', nm: "Cœur d'artichaut", d: 'Coups de cœur', goals: [10, 50, 200], v: c => c.films.filter(f => f.liked).length + c.diary.filter(e => e.liked && !c.likedKeys.has(e.key)).length },
+  { id: 'liked', ic: '❤️', nm: "Cœur d'artichaut", d: 'Coups de cœur', goals: [10, 50, 200], v: c => c.films.filter(f => f.liked).length + c.diary.filter(e => e.liked && !c.likedKeys.has(e.key)).length },
   { id: 'reviews', ic: '✍️', nm: 'Plume', d: 'Critiques écrites', goals: [1, 10, 50], v: c => c.diary.filter(e => e.review).length },
   { id: 'rewatch', ic: '🔁', nm: 'Encore une fois', d: 'Revisionnages', goals: [5, 25, 100], v: c => c.diary.filter(e => e.rewatch).length },
   { id: 'countries', ic: '🌍', nm: 'Globe-trotter', d: 'Pays différents', goals: [10, 25, 50], v: c => new Set(c.m.flatMap(m => m.countries || [])).size },
-  { id: 'langs', ic: '🗣️', nm: 'Polyglotte', d: 'Langues différentes', goals: [5, 12, 25], v: c => new Set(c.m.map(m => m.language).filter(Boolean)).size },
+  { id: 'langs', ic: '💬', nm: 'Polyglotte', d: 'Langues différentes', goals: [5, 12, 25], v: c => new Set(c.m.map(m => m.language).filter(Boolean)).size },
   { id: 'genres', ic: '🎭', nm: 'Touche-à-tout', d: 'Genres différents', goals: [8, 14, 19], v: c => new Set(c.m.flatMap(m => m.genres || [])).size },
   { id: 'decades', ic: '🕰️', nm: 'Voyageur du temps', d: 'Décennies de sortie différentes', goals: [5, 8, 11], v: c => new Set(c.m.filter(m => m.year).map(m => Math.floor(m.year / 10))).size },
   { id: 'old', ic: '📼', nm: 'Archéologue', d: 'Films sortis avant 1960', goals: [1, 10, 30], v: c => c.m.filter(m => m.year && m.year < 1960).length },
@@ -2286,6 +2286,7 @@ const filmTile = (m, sub) => `<a class="pf" href="https://letterboxd.com/film/${
 /* ---------- Dessin des images (palmarès, story) ---------- */
 const INK = { bg: '#14181c', tile: '#20262d', text: '#e8ecef', sub: '#a7b4c1', ter: '#7c8996', o: '#ff8000', g: '#00e054', b: '#40bcf4' };
 function canvasKit(g) {
+  emojiCanvas(g);
   const k = {
     g,
     font: (w, s) => { g.font = `${w} ${s}px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif`; },
@@ -2372,7 +2373,7 @@ function awards() {
 }
 async function drawAwards(list, y) {
   const token = WR.awToken = {};
-  const imgs = await Promise.all(list.map(a => loadImg(a.win.m?.poster)));
+  const [imgs] = await Promise.all([Promise.all(list.map(a => loadImg(a.win.m?.poster))), emojiReady()]);
   if (WR.awToken !== token) return;
   const k = canvasKit($('#awCv').getContext('2d')), W = 1080, P = 64;
   k.bg(W, 1350, [[120, 60, HALO.o], [980, 300, HALO.b], [540, 1420, HALO.g]]);
@@ -2504,9 +2505,9 @@ async function storySlides(y) {
 }
 
 async function storyOpen() {
-  const btn = $('#storyBtn'), label = btn.textContent; btn.disabled = true; btn.textContent = 'Préparation…';
-  try { ST.slides = await storySlides(WR.year); } catch (e) { toast('Story impossible : ' + e.message, true); ST.slides = []; }
-  btn.disabled = false; btn.textContent = label;
+  const btn = $('#storyBtn'), label = btn.innerHTML; btn.disabled = true; btn.textContent = 'Préparation…';
+  try { await emojiReady(); ST.slides = await storySlides(WR.year); } catch (e) { toast('Story impossible : ' + e.message, true); ST.slides = []; }
+  btn.disabled = false; btn.innerHTML = label;
   if (!ST.slides.length || S.tab !== 'wrapped') return;
   ST.year = WR.year; ST.focus = btn;
   $('#storyBars').innerHTML = ST.slides.map(() => '<i><b></b></i>').join('');
@@ -2667,10 +2668,10 @@ function persona() {
   $('#personaTraits').innerHTML = st.traits.map(t => `<div class="ptrait${t === st.main ? ' main' : ''}">
     <div class="row between"><span>${t.lo}</span><span>${t.hi}</span></div>
     <div class="ptrack"><i style="left:${t.pos}%"></i></div><p>${t.txt}</p></div>`).join('');
-  drawPersona(st);
+  emojiReady().then(() => drawPersona(st));
 }
 function drawPersona(st) {
-  const g = $('#personaCv').getContext('2d'), FW = 1080, FH = 1350, P = 70;
+  const g = emojiCanvas($('#personaCv').getContext('2d')), FW = 1080, FH = 1350, P = 70;
   const C = { bg: '#14181c', tile: '#20262d', text: '#e8ecef', sub: '#95a3b1', o: '#ff8000', g: '#00e054' };
   const font = (w, s) => g.font = `${w} ${s}px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif`;
   const txt = (s, x, y, color, align = 'left') => { g.fillStyle = color; g.textAlign = align; g.fillText(s, x, y); };

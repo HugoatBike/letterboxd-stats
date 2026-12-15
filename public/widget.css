@@ -26,4 +26,6 @@ header { display: flex; align-items: center; justify-content: space-between; }
 .idea a:hover { color: var(--g); }
 .idea a small { color: var(--t2); font-weight: 400; }
 .idea button { grid-column: 2; grid-row: 1 / 3; background: var(--bg); border: 1px solid var(--line); color: var(--t1); border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
+/* icônes (icons.js) */
+.gi { width: 1.15em; height: 1.15em; vertical-align: -.2em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .idea button:hover { border-color: var(--g); }

@@ -32,6 +32,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/widget_chip"
+            android:drawableStart="@drawable/widget_flame_off"
+            android:drawablePadding="4dp"
+            android:gravity="center_vertical"
             android:maxLines="1"
             android:paddingStart="8dp"
             android:paddingTop="2dp"
@@ -122,13 +125,12 @@
             <TextView android:id="@+id/w_idea" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:ellipsize="end" android:maxLines="1" android:text="–" android:textColor="#e8ecef" android:textSize="14sp" android:textStyle="bold" />
         </LinearLayout>
-        <TextView
+        <ImageView
             android:id="@+id/w_reroll"
             android:layout_width="40dp"
             android:layout_height="40dp"
-            android:gravity="center"
-            android:text="↻"
-            android:textColor="#e8ecef"
-            android:textSize="20sp" />
+            android:contentDescription="Autre idée"
+            android:padding="10dp"
+            android:src="@drawable/widget_refresh" />
     </LinearLayout>
 </LinearLayout>

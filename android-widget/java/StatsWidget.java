@@ -75,10 +75,11 @@ public class StatsWidget extends AppWidgetProvider {
         else if (s.optBoolean("today")) alive = gap == 1 || (gap == 2 && s.optBoolean("jokerReady")); // dernier jour validé : asOf
         else alive = cur > 0 && gap == 1 && s.optBoolean("jokerReady"); // asOf manqué : sauvé par le joker
         String t;
-        if (lit) t = "🔥 " + cur + (cur > 1 ? " jours" : " jour");
-        else if (alive && cur > 0) t = "🔥 " + cur + " · à prolonger";
-        else t = "🔥 Lance ta série";
+        if (lit) t = cur + (cur > 1 ? " jours" : " jour");
+        else if (alive && cur > 0) t = cur + " · à prolonger";
+        else t = "Lance ta série";
         v.setTextViewText(R.id.w_streak, t);
+        v.setTextViewCompoundDrawablesRelative(R.id.w_streak, lit ? R.drawable.widget_flame : R.drawable.widget_flame_off, 0, 0, 0);
         v.setTextColor(R.id.w_streak, lit ? 0xFFFF8000 : 0xFF95A3B1);
         v.setViewVisibility(R.id.w_streak, View.VISIBLE);
     }

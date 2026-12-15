@@ -551,6 +551,7 @@ Variables d'environnement :
 | `public/index.html` · `style.css` · `app.js` | Interface : onglets, graphiques, modèle de recommandation, roue, quiz, image « Mon année », défi Top 500, duels, amis, transfert, thèmes |
 | `public/widget.html` · `widget.css` · `widget.js` · `widget-data.js` | Mini-fenêtre widget du PC ; `widget-data.js` prépare aussi les données du widget Android |
 | `android-widget/` · `tools/add-android-widget.mjs` | Widget d'écran d'accueil Android et mise à jour intégrée (Java + mises en page), ajoutés au projet Capacitor pendant la construction |
+| `public/icons.js` · `public/emoji/` | Images et icônes affichées à la place des emojis : [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) de Microsoft (licence MIT) et icônes maison |
 | `public/vendor/chart.umd.min.js` | [Chart.js](https://www.chartjs.org/) 4.4.7 (licence MIT) |
 | `tools/make-icon.mjs` | Génère `public/icon.ico` |
 | `tools/build-exe.mjs` · `.github/workflows/windows.yml` | Fabrication de l'exe Windows et sa construction automatique sur GitHub |
@@ -599,4 +600,4 @@ Variables d'environnement :
 
 ---
 
-<sub>Projet personnel, non affilié à Letterboxd. Les données des films, les affiches et les listes proviennent de [letterboxd.com](https://letterboxd.com).</sub>
+<sub>Projet personnel, non affilié à Letterboxd. Les données des films, les affiches et les listes proviennent de [letterboxd.com](https://letterboxd.com). Images des badges : [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) © Microsoft, licence MIT.</sub>
