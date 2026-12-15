@@ -107,7 +107,9 @@ L'application existe aussi en version Android native. Elle a les mêmes onglets,
 
 > Android peut afficher un avertissement Play Protect (« appli inconnue »). C'est normal pour une appli qui ne vient pas du Play Store : choisis **Installer quand même**.
 
-**Mettre à jour :** en haut de la page, l'appli indique **✓ À jour** avec son numéro de version, ou **Mise à jour … disponible**. Touche **Mettre à jour** : l'appli télécharge la nouvelle version, puis Android te demande de confirmer l'installation. La première fois, il demande aussi d'autoriser Letterboxd Stats à installer des applis : accepte, puis reviens en arrière. Tes données sont conservées. (Jusqu'à la version 1.1.23, il faut encore télécharger le fichier APK à la main, sur la même page.)
+**Mettre à jour :** en haut de la page, l'appli indique **✓ À jour** avec son numéro de version, ou **Mise à jour … disponible**. Touche **Mettre à jour** : l'appli télécharge la nouvelle version, puis Android te demande de confirmer l'installation. La première fois, il demande aussi d'autoriser Letterboxd Stats à installer des applis : accepte, puis reviens en arrière. Tes données sont conservées.
+
+> **Si tu as la version 1.1.24 ou une plus ancienne**, Android refuse la nouvelle version (« conflit avec un package existant »), car ces versions n'avaient pas toutes la même signature. Une seule fois : fais **⚙ → Envoyer mes données vers un autre appareil…** et garde le fichier (Drive, mail…), désinstalle l'appli, installe la nouvelle version, puis touche **Recevoir le fichier de transfert** sur l'écran de connexion. Ensuite, les mises à jour se font depuis l'appli.
 
 ### Sur le téléphone
 
