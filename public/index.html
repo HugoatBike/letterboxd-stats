@@ -149,6 +149,7 @@
     <nav class="subtabs" id="subtabs" aria-label="Pages de la rubrique">
       <button data-tab="overview" data-in="home" class="on">Vue d'ensemble</button>
       <button data-tab="diary" data-in="home">Journal</button>
+      <button data-tab="goals" data-in="home">Objectifs</button>
       <button data-tab="badges" data-in="home">Badges</button>
       <button data-tab="tonight" data-in="find" hidden>Ce soir</button>
       <button data-tab="watchlist" data-in="find" hidden>Ma watchlist</button>
@@ -173,6 +174,7 @@
 
   <section data-panel="overview">
     <div class="card today" id="today"></div>
+    <div class="card" id="goalsHome" hidden></div>
     <div class="kpis" id="kpis"></div>
     <div class="grid">
       <div class="card span2"><h3>Activité</h3><p class="sub" id="actSub"></p><div class="ch tall"><canvas id="cActivity"></canvas></div></div>
@@ -182,6 +184,21 @@
     </div>
   </section>
 
+  <section data-panel="goals" hidden>
+    <div class="card">
+      <h3>Mes objectifs</h3>
+      <p class="sub">Choisis ce que tu veux atteindre : l'appli suit ta progression avec les films datés de ton journal et te donne le rythme à tenir.</p>
+      <form id="goalForm" class="row wrap filters">
+        <select id="goType" aria-label="Objectif"></select>
+        <select id="goGenre" aria-label="Genre" hidden></select>
+        <input id="goN" type="number" inputmode="numeric" min="1" max="9999" required aria-label="Nombre à atteindre">
+        <select id="goWhen" aria-label="Période"></select>
+        <button class="btn">Ajouter</button>
+      </form>
+      <p class="sub" id="goHint"></p>
+    </div>
+    <div id="goalList"></div>
+  </section>
   <section data-panel="badges" hidden>
     <div class="grid">
       <div class="card span3"><div id="badgeHead"></div></div>
@@ -295,6 +312,14 @@
             <button data-v="500">Top 500</button>
             <button data-v="pop">Populaires</button>
             <button data-v="mine">Mes films vus</button>
+          </div>
+        </div>
+        <div class="qopt" id="quizLevelRow"><span>Difficulté</span>
+          <div class="seg" id="quizLevel">
+            <button data-v="0">Facile</button>
+            <button data-v="1" class="on">Moyen</button>
+            <button data-v="2">Difficile</button>
+            <button data-v="">Mélangé</button>
           </div>
         </div>
         <p class="sub qnote" id="quizNote"></p>

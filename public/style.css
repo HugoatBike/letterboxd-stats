@@ -257,6 +257,30 @@ table.diary { width: 100%; border-collapse: collapse; }
 .seg { display: inline-flex; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
 .seg button { background: none; border: 0; color: var(--text-secondary); font: inherit; padding: 6px 14px; border-radius: 8px; cursor: pointer; }
 .seg button.on { background: var(--surface-1); color: var(--text-primary); box-shadow: 0 1px 0 rgba(0,0,0,.3); }
+/* objectifs */
+#goalsHome { margin-bottom: 16px; }
+#goalForm input { width: 92px; flex: 0 0 auto; background: var(--surface-2); color: var(--text-primary); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font: inherit; }
+#goHint { margin: 10px 0 0; min-height: 1.3em; }
+#goalList h4 { margin: 20px 4px 10px; color: var(--text-secondary); font-size: 13px; }
+.golist { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 14px; }
+.goal { background: var(--surface-1); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+.goal.done { border-color: var(--lb-green); }
+.goal .gh { display: flex; align-items: flex-start; gap: 10px; }
+.goal .gh > i { font-style: normal; font-size: 24px; line-height: 1.1; }
+.goal .gh > div { flex: 1; min-width: 0; font-weight: 600; }
+.goal .gh small { display: block; font-weight: 400; font-size: 12.5px; color: var(--text-secondary); }
+.goal .gx { background: none; border: 0; color: var(--text-tertiary); cursor: pointer; padding: 4px 6px; font: inherit; }
+.goal .gx:hover { color: var(--text-primary); }
+.goal .gv { margin: 10px 0 6px; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.goal .gv small { font-size: 13px; font-weight: 400; color: var(--text-secondary); }
+.gbar { position: relative; height: 8px; border-radius: 4px; background: var(--surface-2); }
+.gbar div { height: 100%; border-radius: 4px; background: var(--lb-green); }
+.gbar u { position: absolute; top: -3px; width: 2px; height: 14px; background: var(--text-primary); }
+.goal p { margin: 10px 0 0; font-size: 13px; color: var(--text-secondary); }
+.goal p b.late { color: var(--lb-orange); } .goal p b.ok { color: var(--lb-green); }
+#goalsHome .ghome { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px 24px; margin-top: 12px; }
+.ghome .l { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; margin-bottom: 6px; }
+.ghome .l b { font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* ce soir, watchlist, rappel */
 .tnrow { margin-bottom: 14px; }
 .tnrow > b { display: block; font-size: 12.5px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; }
@@ -813,7 +837,7 @@ body.storyon { overflow: hidden; }
 .hrow.ko em { color: var(--red); font-weight: 600; }
 .hwarn { color: var(--lb-orange); font-weight: 600; }
 @media (max-width: 720px) {
-  #quizMode, #quizPool { flex-wrap: wrap; }
+  #quizMode, #quizPool, #quizLevel { flex-wrap: wrap; }
   .qcast li { padding: 9px 14px; font-size: 15px; }
   .lkcast { grid-template-columns: 1fr; }
 }

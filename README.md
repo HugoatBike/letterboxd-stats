@@ -36,6 +36,7 @@
   - [Défi Top 500](#défi-top-500)
   - [Mon classement](#mon-classement)
   - [Film du jour, série et badges](#film-du-jour-série-et-badges)
+  - [Objectifs](#objectifs)
   - [Plus ou moins ?](#plus-ou-moins-)
   - [Relie les acteurs](#relie-les-acteurs)
   - [Mon profil](#mon-profil)
@@ -147,7 +148,7 @@ Les pages sont rangées en cinq rubriques :
 
 | Rubrique | Pages |
 |---|---|
-| **Accueil** | Vue d'ensemble, Journal, Badges |
+| **Accueil** | Vue d'ensemble, Journal, Objectifs, Badges |
 | **Découvrir** | Ce soir, Ma watchlist, Pour toi ✦, Roue du Top 500, Défi Top 500 |
 | **Jouer** | Quiz, Plus ou moins ?, Relie les acteurs, Mon classement |
 | **Mes stats** | Mon profil, Mon année, Mon palmarès, Habitudes, Notes, Genres & thèmes, Cinéastes & acteurs, Monde & époques |
@@ -176,6 +177,18 @@ En haut de la vue d'ensemble, un rendez-vous quotidien :
 **Onglet Badges :** 21 badges à trois niveaux (🥉 🥈 🥇), soit 63 médailles. Ils portent sur les films vus, les heures, les notes, les pays, les langues, les genres, les décennies, les films d'avant 1960, le réalisateur le plus suivi, les marathons, le Top 500, la série, les films du jour regardés, le quiz, les duels… Chaque badge montre ta progression vers le niveau suivant, et l'appli annonce chaque nouveau badge débloqué. Au premier lancement, ceux que ton historique mérite déjà se débloquent d'un coup.
 
 La série, les films du jour et les badges sont gardés sur chaque appareil, et passent d'un appareil à l'autre avec le [transfert PC ↔ téléphone](#passer-du-pc-au-téléphone).
+
+### Objectifs
+
+<img src="docs/captures/objectifs.png" width="900" alt="Page Objectifs : progression et rythme à tenir pour chaque objectif">
+
+Fixe-toi un but pour ce mois-ci, cette année ou l'an prochain : nombre de films, heures, nouveaux pays, nouveaux cinéastes, films du Top 500, films d'avant 1980, films pas en anglais, films d'un genre ou critiques. L'appli propose un nombre réaliste d'après ta période précédente.
+
+- **Ta progression**, avec un repère qui montre où tu devrais en être aujourd'hui, ton avance ou ton retard, et le **rythme à tenir** pour y arriver.
+- Les objectifs en cours s'affichent aussi sur la **Vue d'ensemble**, et l'appli te prévient quand tu en atteins un.
+- Une fois fini, un objectif se **reprend** pour la période suivante en un clic. Ajouter un objectif qui existe déjà en change le nombre.
+
+Seuls les films **datés dans ton journal** comptent. Les objectifs suivent le [transfert PC ↔ téléphone](#passer-du-pc-au-téléphone) et les sauvegardes.
 
 ### Plus ou moins ?
 
@@ -267,7 +280,7 @@ Devine le film en 10 questions, avec 4 propositions à chaque fois. Avec l'indic
 - **Films utilisés :** **tous** (les 7 800 films du catalogue livré avec l'appli, des classiques aux plus rares), Top 100, Top 500, **populaires** (près de 900 films vus par plus d'un million de membres de Letterboxd, bien notés ou non) ou **tes propres films vus**. La liste des films populaires est [tenue à jour par @alexanderh](https://letterboxd.com/alexanderh/list/letterboxd-one-million-watched-club/) sur Letterboxd, et relue une fois par mois.
 - **Points :** chaque question rapporte jusqu'à 100 points, et un peu moins à mesure que les secondes passent (20 secondes par question).
 - **Indice :** affiche le réalisateur, mais divise les points de la question par deux.
-- **Difficulté :** les mauvaises réponses sont des films de la même époque que la bonne.
+- **Difficulté :** avec **tous** les films, choisis **facile** (les 1 200 plus connus), **moyen**, **difficile** (peu connus) ou **mélangé**. Les mauvaises réponses sont des films de la même époque que la bonne.
 - **Séries 🔥** de bonnes réponses, et un **record** gardé pour chaque combinaison indice + films.
 - **Clavier :** touches **1** à **4** pour répondre, **Entrée** pour passer à la question suivante.
 

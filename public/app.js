@@ -42,7 +42,7 @@ async function refresh() {
   $('#onboard').hidden = has; $('#dash').hidden = !has; $('#controls').hidden = !has; if (!has) BK.list().then(b => { $('#obBackup').hidden = !b.files.length; }).catch(() => { });
   if (has) { buildYearSel(); renderAll(); }
   if (has) pushWidget();
-  if (has) checkBadges();
+  if (has) { checkBadges(); checkGoals(); }
   updateProgress(s.status);
   if (s.status.running) startPolling();
 }
@@ -153,7 +153,7 @@ function renderTab(t) {
   if (S.rendered[t]) return;
   S.rendered[t] = true;
   const D = dataset();
-  ({ overview, tonight, watchlist, reco, wheel, quiz, wrapped, awards, challenge, duel, hilo, link, persona, badges: badgesTab, friends, habits, ratings, genres, people, world, diary })[t](D);
+  ({ overview, goals: goalsTab, tonight, watchlist, reco, wheel, quiz, wrapped, awards, challenge, duel, hilo, link, persona, badges: badgesTab, friends, habits, ratings, genres, people, world, diary })[t](D);
 }
 
 function renderHeader() {
@@ -218,6 +218,7 @@ function overview(D) {
   calendar(entries);
   highlights(D);
   renderToday();
+  goalsHome();
 }
 
 function calendar(entries) {
@@ -1001,20 +1002,22 @@ function renderHistory() {
 // les 7 800 films connus livrés avec l'appli, et leurs acteurs (vendor/casts.json, tiré de Wikidata par tools/make-casts.mjs)
 let catalogData = null;
 const catalog = async () => catalogData ||= await fetch('vendor/casts.json').then(r => r.ok ? r.json() : null).catch(() => null);
-const Q = { mode: 'poster', pool: 'all', all: [], order: [], cursor: 0, qs: [], i: 0, score: 0, streak: 0, results: [], t0: 0, raf: 0, answered: true, hint: false, cur: null, DUR: 20000, N: 10 };
+const Q = { mode: 'poster', pool: 'all', level: '1', all: [], order: [], cursor: 0, qs: [], i: 0, score: 0, streak: 0, results: [], t0: 0, raf: 0, answered: true, hint: false, cur: null, DUR: 20000, N: 10 };
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 // « Image du film » se joue sans fin : une erreur permise, la deuxième termine la partie
 const ERR_MAX = 1;
 const endless = () => Q.mode === 'still';
 const quizErrors = () => Q.results.filter(r => !r.ok).length;
 const quizOver = () => endless() ? quizErrors() > ERR_MAX : Q.i >= Q.N - 1;
-const quizKey = () => `${endless() ? 'still-inf' : Q.mode}-${Q.pool}`;
+const quizKey = () => `${endless() ? 'still-inf' : Q.mode}-${Q.pool}${Q.pool === 'all' && Q.level !== '' ? '-' + Q.level : ''}`;
+const QUIZ_LEVELS = { 0: 'parmi les 1 200 films les plus connus', 1: 'des films assez connus', 2: 'des films peu connus, pour les spécialistes', '': "des classiques aux plus rares" };
 const quizBests = () => JSON.parse(localStorage.getItem('lbx-quiz-best') || '{}');
 
 function quiz() {
   $('#quizRules').textContent = endless() ? "Partie sans fin, 4 propositions à chaque fois. Tu as droit à une seule erreur : à la deuxième, c'est perdu. Un temps écoulé compte comme une erreur." : `${Q.N} questions, 4 propositions à chaque fois.`;
   if (Q.mode === 'cast') $('#quizRules').textContent += ' Les acteurs apparaissent un par un, des seconds rôles à la tête d\'affiche.';
-  $('#quizNote').textContent = Q.pool === 'pop' ? "Populaires : les films vus par plus d'un million de membres de Letterboxd, les bons comme les mauvais." : Q.pool === 'all' ? `Tous : les ${catalogData ? fmt(catalogData.films.length) : '7 800'} films du catalogue de l'appli, des classiques aux plus rares.` : '';
+  $('#quizNote').textContent = Q.pool === 'pop' ? "Populaires : les films vus par plus d'un million de membres de Letterboxd, les bons comme les mauvais." : Q.pool === 'all' ? `Tous : tirés du grand catalogue de l'appli, ${QUIZ_LEVELS[Q.level]}.` : '';
+  $('#quizLevelRow').hidden = Q.pool !== 'all';
   const b = quizBests()[quizKey()];
   $('#quizBest').textContent = b != null ? `Ton record dans ce mode : ${fmt(b)} points${endless() ? '' : ` sur ${Q.N * 100}`}.` : 'Pas encore de record dans ce mode.';
 }
@@ -1027,7 +1030,8 @@ async function quizPool() {
     const cat = await catalog();
     if (!cat) throw new Error('Le catalogue de films ne se charge pas. Choisis un autre groupe de films.');
     Q.casts ||= new Map(cat.films.map(f => [f[0], f[4]]));
-    return Q.films ||= cat.films.map(([slug, name, year]) => ({ slug, name, year }));
+    Q.films ||= cat.films.map(([slug, name, year, , , level]) => ({ slug, name, year, level }));
+    return Q.level === '' ? Q.films : Q.films.filter(f => f.level === +Q.level);
   }
   if (Q.pool === 'pop') return (Q.popular ||= await api('popular')).films;
   if (!W.top) W.top = await api('top500');
@@ -1672,7 +1676,7 @@ async function addFriendZip(file) {
 }
 
 /* ===== Transfert entre appareils (PC ↔ téléphone) ===== */
-const LOCAL_KEYS = ['lbx-duel', 'lbx-quiz-best', 'lbx-hidden', 'lbx-wheel-hist', 'lbx-activity', 'lbx-daily', 'lbx-badges', 'lbx-hilo-best', 'lbx-awards', 'lbx-link'];
+const LOCAL_KEYS = ['lbx-duel', 'lbx-quiz-best', 'lbx-hidden', 'lbx-wheel-hist', 'lbx-activity', 'lbx-daily', 'lbx-badges', 'lbx-hilo-best', 'lbx-awards', 'lbx-link', 'lbx-goals'];
 
 // toutes les données de l'appli, dans un fichier compressé (transfert et sauvegardes)
 async function packData() {
@@ -1780,6 +1784,9 @@ function mergeLocal(local) {
   localStorage.setItem('lbx-hilo-best', String(Math.max(get('lbx-hilo-best') || 0, parse(local['lbx-hilo-best']) || 0)));
   const l1 = get('lbx-link') || {}, l2 = parse(local['lbx-link']) || {};
   localStorage.setItem('lbx-link', JSON.stringify({ won: Math.max(l1.won || 0, l2.won || 0), perfect: Math.max(l1.perfect || 0, l2.perfect || 0) }));
+  const g1 = get('lbx-goals') || [], g2 = parse(local['lbx-goals']) || [];
+  for (const g of g2) if (!g1.some(x => goalId(x) === goalId(g))) g1.push(g); // objectifs : ceux de cet appareil priment
+  if (g1.length) localStorage.setItem('lbx-goals', JSON.stringify(g1));
   // activité (série), films du jour et badges : on garde le meilleur des deux appareils
   const a1 = get('lbx-activity') || {}, a2 = parse(local['lbx-activity']) || {};
   for (const [d, v] of Object.entries(a2)) { const o = a1[d] ||= {}; for (const k in v) o[k] = Math.max(o[k] || 0, v[k]); }
@@ -1934,6 +1941,7 @@ function wire() {
     quiz();
   });
   segPick('#quizPool', v => { Q.pool = v; quiz(); });
+  segPick('#quizLevel', v => { Q.level = v; quiz(); });
   $('#quizStart').onclick = startQuiz;
   $('#qChoices').onclick = e => { const b = e.target.closest('[data-a]'); if (b) answer(+b.dataset.a); };
   $('#qNext').onclick = nextQ;
@@ -1998,6 +2006,15 @@ function wire() {
   $('#mapRandom').onclick = randomCountry;
   // plus ou moins ?
   $('#linkBody').onclick = e => { const b = e.target.closest('[data-lk]'); if (b && !b.disabled) linkAct(b); };
+  // objectifs
+  $('#goalForm').onsubmit = e => { e.preventDefault(); goalAdd(); };
+  $('#goType').onchange = $('#goWhen').onchange = $('#goGenre').onchange = goalSuggest;
+  $('#goalList').onclick = e => {
+    const b = e.target.closest('[data-goal]'); if (!b) return;
+    const list = goalsGet(), g = list.find(x => goalId(x) === b.dataset.goal); if (!g) return;
+    if (b.dataset.act === 'again') { const p = goalAgain(g.period); goalsPut([...list.filter(x => goalId(x) !== goalId({ ...g, period: p })), { type: g.type, arg: g.arg, target: g.target, period: p }]); toast(`Objectif repris pour ${goalWhen(p)}.`); }
+    else goalsPut(list.filter(x => x !== g));
+  };
   // ce soir, watchlist, rappel
   $('#tnOpts').onclick = e => { const b = e.target.closest('[data-tn]'); if (!b) return; TN.pick[b.dataset.tn] = b.dataset.v; lsSet('lbx-tonight', TN.pick); TN.shown.clear(); tonight(); };
   $('#tnMore').onclick = tnRender;
@@ -2814,6 +2831,126 @@ function hiloAnswer(up) {
   HL.score++;
   hiloRender(true);
   setTimeout(() => { if (HL.run !== run || !HL.on) return; HL.cur = HL.next; HL.next = hiloPick(); HL.lock = false; hiloRender(); }, 1300);
+}
+
+/* ===== Objectifs ===== */
+// Un objectif : { type, arg (genre), target, period: 'AAAA' ou 'AAAA-MM', done: date d'annonce }
+const GOALS = {
+  films: { ic: '🎬', nm: 'Regarder des films', u: ['film', 'films'], def: 100, d: 'revisionnages compris', v: c => c.entries.length },
+  hours: { ic: '⏱️', nm: 'Passer des heures devant des films', u: ['heure', 'heures'], def: 200, v: c => Math.floor(c.entries.reduce((s, e) => s + (c.m(e.key)?.runtime || 0), 0) / 60) },
+  countries: { ic: '🌍', nm: 'Découvrir de nouveaux pays', u: ['pays', 'pays'], def: 10, d: 'pays dont tu n’avais encore vu aucun film', v: c => c.fresh('countries') },
+  directors: { ic: '🎥', nm: 'Découvrir des cinéastes', u: ['cinéaste', 'cinéastes'], def: 30, d: 'dont tu n’avais encore vu aucun film', v: c => c.fresh('directors') },
+  top500: { ic: '🏅', nm: 'Voir des films du Top 500', u: ['film', 'films'], def: 30, d: 'vus pour la première fois', v: c => W.top ? c.news.filter(k => c.top.has(S.lib.films[k]?.slug)).length : null },
+  old: { ic: '📼', nm: 'Voir des films d’avant 1980', u: ['film', 'films'], def: 20, v: c => c.keys.filter(k => (c.m(k)?.year || S.lib.films[k]?.year || 9999) < 1980).length },
+  foreign: { ic: '💬', nm: 'Voir des films pas en anglais', u: ['film', 'films'], def: 30, v: c => c.keys.filter(k => c.m(k)?.language && c.m(k).language !== 'English').length },
+  genre: { ic: '🎭', nm: 'Voir des films d’un genre', u: ['film', 'films'], def: 15, v: (c, arg) => c.keys.filter(k => c.m(k)?.genres?.includes(arg)).length },
+  reviews: { ic: '✍️', nm: 'Écrire des critiques', u: ['critique', 'critiques'], def: 20, v: c => c.entries.filter(e => e.review).length },
+};
+const goalId = g => [g.type, g.arg || '', g.period].join('|');
+const goalsGet = () => lsGet('lbx-goals', []).filter(g => GOALS[g.type]);
+function goalsPut(list) { lsSet('lbx-goals', list); checkGoals(); goalsTab(); goalsHome(); }
+const goalNext = p => p.length === 4 ? String(+p + 1) : (d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`)(new Date(+p.slice(0, 4), +p.slice(5), 1));
+const goalAgain = p => { const n = goalNext(p), now = dayKey().slice(0, p.length); return n < now ? now : n; }; // période où reprendre un objectif fini
+const goalPrev = p => p.length === 4 ? String(p - 1) : (d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`)(new Date(+p.slice(0, 4), +p.slice(5) - 2, 1));
+const goalWhen = p => p.length === 4 ? p : `${MONTHS_L[+p.slice(5) - 1]} ${p.slice(0, 4)}`;
+const goalStart = p => p.length === 4 ? `${p}-01-01` : `${p}-01`;
+const goalUnit = (g, n) => GOALS[g.type].u[n >= 2 ? 1 : 0];
+const goalName = g => g.type === 'genre' ? `Voir des films du genre ${g.arg}` : GOALS[g.type].nm;
+// ce qui a été vu pendant la période, et ce qui est vraiment nouveau
+function goalContext(period) {
+  const start = goalStart(period), first = new Map();
+  for (const e of S.lib.diary) { const o = first.get(e.key); if (!o || e.watchedDate < o.watchedDate) first.set(e.key, e); }
+  const entries = S.lib.diary.filter(e => e.watchedDate.startsWith(period)), keys = [...new Set(entries.map(e => e.key))];
+  const m = k => S.meta[S.lib.films[k]?.slug];
+  // déjà vu avant : une entrée plus ancienne, un film vu sans date, ou un premier passage au journal noté « revu »
+  const before = k => { const e = first.get(k); return !e || e.watchedDate < start || !!e.rewatch; };
+  const known = Object.values(S.lib.films).filter(f => f.watched && before(f.key)).map(f => f.key);
+  return {
+    entries, keys, m, news: keys.filter(k => !before(k)), top: new Set(W.top?.films.map(f => f.slug)),
+    fresh: field => { const old = new Set(known.flatMap(k => m(k)?.[field] || [])); return new Set(keys.flatMap(k => m(k)?.[field] || []).filter(x => !old.has(x))).size; },
+  };
+}
+const goalValue = (g, ctx = goalContext(g.period)) => GOALS[g.type].v(ctx, g.arg);
+function goalState(g) {
+  const v = goalValue(g), today = dayKey(), start = goalStart(g.period), end = goalStart(goalNext(g.period));
+  const total = dayDiff(end, start), left = Math.max(0, dayDiff(end, today)), gone = Math.min(total, Math.max(0, total - left + (left ? 1 : 0)));
+  const due = g.target * gone / total, rest = Math.max(0, g.target - (v || 0));
+  return { v, left, due, rest, when: today < start ? 'later' : today >= end ? 'past' : 'now', done: v != null && v >= g.target, start };
+}
+function goalPace(g, s) {
+  if (s.v == null) return 'Chargement du Top 500…';
+  if (s.done) return `<b class="ok">✓ Objectif atteint${s.v > g.target ? `, et même dépassé de ${fmt(s.v - g.target)}` : ''} !</b>`;
+  if (s.when === 'later') return `Commence le ${new Date(s.start + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/^1 /, '1er ')}.`;
+  if (s.when === 'past') return `Terminé : il en manquait ${fmt(s.rest)}.`;
+  const diff = s.v - s.due, n = Math.round(Math.abs(diff)), perWeek = s.rest / (s.left / 7);
+  const pos = n < 1 ? '<b class="ok">Dans les temps.</b>' : diff > 0 ? `<b class="ok">En avance de ${fmt(n)}.</b>` : `<b class="late">En retard de ${fmt(n)}.</b>`;
+  const unit = x => goalUnit(g, x), days = `${s.left} jour${s.left > 1 ? 's' : ''}`;
+  const pace = s.left < 14 ? `Encore ${fmt(s.rest)} ${unit(s.rest)} en ${days}.`
+    : perWeek >= 1 ? `Rythme à tenir : ${comma(Math.ceil(perWeek * 10) / 10, 1).replace(',0', '')} ${unit(perWeek)} par semaine (encore ${fmt(s.rest)} en ${days}).`
+    : `Rythme à tenir : ${['hours', 'reviews'].includes(g.type) ? 'une' : 'un'} ${unit(1)} tous les ${Math.max(1, Math.floor(s.left / s.rest))} jours (encore ${fmt(s.rest)} en ${days}).`;
+  return `${pos} ${pace}`;
+}
+function goalCard(g) {
+  const s = goalState(g), pct = Math.min(100, 100 * (s.v || 0) / g.target), id = esc(goalId(g)), d = GOALS[g.type].d;
+  return `<div class="goal ${s.done ? 'done' : ''}"><div class="gh"><i>${GOALS[g.type].ic}</i><div>${esc(goalName(g))}<small>${goalWhen(g.period)}${d ? ' · ' + d : ''}</small></div><button class="gx" data-goal="${id}" data-act="del" aria-label="Supprimer cet objectif" data-tip="Supprimer">✕</button></div>
+    <div class="gv">${s.v == null ? '…' : fmt(s.v)} <small>/ ${fmt(g.target)} ${goalUnit(g, g.target)}</small></div>
+    <div class="gbar" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><div style="width:${pct}%"></div>${s.when === 'now' && !s.done ? `<u style="left:${Math.min(99.5, 100 * s.due / g.target)}%" data-tip="Où tu devrais en être aujourd'hui"></u>` : ''}</div>
+    <p>${goalPace(g, s)}</p>${(s.when === 'past' || s.done) && !goalsGet().some(x => goalId(x) === goalId({ ...g, period: goalAgain(g.period) })) ? `<div class="row" style="margin-top:10px"><button class="btn ghost small" data-goal="${id}" data-act="again">Reprendre pour ${goalWhen(goalAgain(g.period))}</button></div>` : ''}</div>`;
+}
+function goalsTab() {
+  if (!W.top) api('top500').then(t => { W.top = t; if (S.tab === 'goals') goalsTab(); checkGoals(); }).catch(() => { });
+  const type = $('#goType');
+  if (!type.options.length) {
+    type.innerHTML = Object.entries(GOALS).map(([k, g]) => `<option value="${k}">${g.nm}</option>`).join('');
+    const now = new Date(), y = String(now.getFullYear()), m = dayKey().slice(0, 7);
+    $('#goWhen').innerHTML = `<option value="${y}">cette année (${y})</option><option value="${m}">ce mois-ci (${goalWhen(m)})</option><option value="${+y + 1}">l'an prochain (${+y + 1})</option>`;
+    if (now.getMonth() === 11) $('#goWhen').value = String(+y + 1); // en décembre, on prépare plutôt l'année suivante
+  }
+  const gs = $('#goGenre'), cur = gs.value;
+  gs.innerHTML = countBy(Object.values(S.meta), m => m.genres).map(([x]) => `<option>${esc(x)}</option>`).join('');
+  if (cur) gs.value = cur;
+  goalSuggest();
+  const all = goalsGet(), st = new Map(all.map(g => [g, goalState(g)])), of = w => all.filter(g => st.get(g).when === w);
+  const block = (t, l) => l.length ? `${t ? `<h4>${t}</h4>` : ''}<div class="golist">${l.map(goalCard).join('')}</div>` : '';
+  $('#goalList').innerHTML = all.length ? block('En cours', of('now')) + block('À venir', of('later')) + block('Terminés', of('past'))
+    : '<div class="card" style="margin-top:16px"><div class="empty">Pas encore d’objectif. Ajoutes-en un juste au-dessus !</div></div>';
+}
+// nombre proposé d'après la période précédente, pour rester réaliste
+function goalSuggest() {
+  const type = $('#goType').value, period = $('#goWhen').value, arg = type === 'genre' ? $('#goGenre').value : undefined;
+  $('#goGenre').hidden = type !== 'genre';
+  const month = period.length === 7, has = p => S.lib.diary.some(e => e.watchedDate.startsWith(p));
+  // période pas commencée : la plus parlante est celle en cours ; sinon la précédente
+  const ref = goalPrev(period), v = has(ref) ? GOALS[type].v(goalContext(ref), arg) : null;
+  const def = month ? Math.max(1, Math.round(GOALS[type].def / 12)) : GOALS[type].def;
+  const nice = x => x < 10 ? Math.ceil(x) : Math.ceil(x / 5) * 5;
+  $('#goN').value = v ? nice(v * 1.1) : def;
+  const running = ref === dayKey().slice(0, ref.length);
+  $('#goHint').textContent = v != null ? `${running ? `Déjà ${fmt(v)}` : fmt(v)} ${goalUnit({ type }, v)} en ${goalWhen(ref)}${v ? ' : je te propose un peu plus, change le nombre si tu veux.' : '.'}` : '';
+}
+function goalAdd() {
+  const type = $('#goType').value, target = Math.round(+$('#goN').value), period = $('#goWhen').value;
+  if (!(target >= 1 && target <= 9999)) return toast('Choisis un nombre entre 1 et 9999.', true);
+  const g = { type, target, period }; if (type === 'genre') g.arg = $('#goGenre').value;
+  const list = goalsGet(), i = list.findIndex(x => goalId(x) === goalId(g));
+  if (goalValue(g) >= target) g.done = dayKey(); // déjà atteint : rien à annoncer
+  if (i >= 0) list[i] = g; else list.push(g);
+  goalsPut(list);
+  toast(i >= 0 ? 'Objectif modifié.' : g.done ? 'Objectif ajouté… et déjà atteint ! Vise plus haut ?' : 'Objectif ajouté. C’est parti !');
+}
+// annonce des objectifs atteints, une seule fois chacun
+function checkGoals() {
+  if (!S.lib) return;
+  const list = goalsGet(), fresh = list.filter(g => !g.done && goalState(g).done);
+  if (!fresh.length) return;
+  for (const g of fresh) g.done = dayKey();
+  lsSet('lbx-goals', list);
+  setTimeout(() => toast(`🎯 Objectif atteint : ${goalName(fresh[0]).toLowerCase()} (${fmt(fresh[0].target)}) !${fresh.length > 1 ? ` Et ${fresh.length - 1} autre${fresh.length > 2 ? 's' : ''}.` : ''}`, false, 7000), 5000); // après l'annonce d'un badge
+}
+function goalsHome() {
+  const el = $('#goalsHome'), list = goalsGet().map(g => [g, goalState(g)]).filter(([, s]) => s.when === 'now').slice(0, 6);
+  el.hidden = !list.length;
+  el.innerHTML = list.length ? `<div class="row between"><h3>Mes objectifs</h3><a href="#" data-goto-tab="goals">Tout voir</a></div><div class="ghome">${list.map(([g, s]) => `<div><div class="l"><span>${GOALS[g.type].ic} ${esc(goalName(g))}</span><b>${s.v == null ? '…' : fmt(s.v)} / ${fmt(g.target)}</b></div><div class="gbar"><div style="width:${Math.min(100, 100 * (s.v || 0) / g.target)}%"></div>${s.done ? '' : `<u style="left:${Math.min(99.5, 100 * s.due / g.target)}%"></u>`}</div></div>`).join('')}</div>` : '';
 }
 
 /* ===== Ce soir, on regarde quoi ? ===== */
