@@ -153,7 +153,7 @@ function renderTab(t) {
   if (S.rendered[t]) return;
   S.rendered[t] = true;
   const D = dataset();
-  ({ overview, reco, wheel, quiz, wrapped, challenge, duel, badges: badgesTab, friends, habits, ratings, genres, people, world, diary })[t](D);
+  ({ overview, reco, wheel, quiz, wrapped, challenge, duel, hilo, persona, badges: badgesTab, friends, habits, ratings, genres, people, world, diary })[t](D);
 }
 
 function renderHeader() {
@@ -531,6 +531,7 @@ function renderPerson() {
 
 /* ===== Monde & époques ===== */
 function world({ films }) {
+  worldMap(films);
   const withMeta = films.filter(f => f.m);
   const c = countBy(withMeta, f => f.m.countries).slice(0, 18);
   mount('cCountries', c.length ? barCfg(c.map(x => x[0]), c.map(x => x[1]), { horizontal: true, color: SER(3), tip: x => `${x.raw} films` }) : null, NEEDS_META);
@@ -1623,7 +1624,7 @@ async function addFriendZip(file) {
 }
 
 /* ===== Transfert entre appareils (PC ↔ téléphone) ===== */
-const LOCAL_KEYS = ['lbx-duel', 'lbx-quiz-best', 'lbx-hidden', 'lbx-wheel-hist', 'lbx-activity', 'lbx-daily', 'lbx-badges'];
+const LOCAL_KEYS = ['lbx-duel', 'lbx-quiz-best', 'lbx-hidden', 'lbx-wheel-hist', 'lbx-activity', 'lbx-daily', 'lbx-badges', 'lbx-hilo-best'];
 
 async function exportTransfer() {
   toast('Préparation du fichier…');
@@ -1669,6 +1670,7 @@ function mergeLocal(local) {
   const h = new Set([...(get('lbx-hidden') || []), ...(parse(local['lbx-hidden']) || [])]);
   if (h.size) localStorage.setItem('lbx-hidden', JSON.stringify([...h]));
   if (!get('lbx-wheel-hist')?.length && local['lbx-wheel-hist']) localStorage.setItem('lbx-wheel-hist', local['lbx-wheel-hist']);
+  localStorage.setItem('lbx-hilo-best', String(Math.max(get('lbx-hilo-best') || 0, parse(local['lbx-hilo-best']) || 0)));
   // activité (série), films du jour et badges : on garde le meilleur des deux appareils
   const a1 = get('lbx-activity') || {}, a2 = parse(local['lbx-activity']) || {};
   for (const [d, v] of Object.entries(a2)) { const o = a1[d] ||= {}; for (const k in v) o[k] = Math.max(o[k] || 0, v[k]); }
@@ -1698,9 +1700,18 @@ function applyTheme(t, save) {
 }
 themeMQ.addEventListener?.('change', () => { if ((localStorage.getItem('lbx-theme') || 'auto') === 'auto') applyTheme('auto'); });
 
+const NAV_LAST = {}; // dernière page ouverte dans chaque rubrique
 function showTab(t, initial) {
   S.tab = t;
-  $$('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === t));
+  // deux niveaux : la rubrique, puis ses pages
+  const sub = $(`#subtabs [data-tab="${t}"]`), group = sub.dataset.in;
+  NAV_LAST[group] = t;
+  const mark = (x, on) => { x.classList.toggle('on', on); if (on) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); };
+  $$('#tabs button').forEach(x => mark(x, x.dataset.group === group));
+  $$('#subtabs button').forEach(x => { x.hidden = x.dataset.in !== group; mark(x, x.dataset.tab === t); });
+  const bar = $('#subtabs');
+  bar.hidden = $$(`#subtabs [data-in="${group}"]`).length < 2;
+  bar.scrollLeft = sub.offsetLeft - bar.offsetLeft - (bar.clientWidth - sub.offsetWidth) / 2;
   $$('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== t);
   history.replaceState(null, '', '#' + t);
   if (!initial && S.lib) renderTab(t);
@@ -1761,9 +1772,10 @@ function wire() {
   };
   $('#syncBtn').onclick = () => syncRSS(false);
   $('#yearSel').onchange = e => { S.year = e.target.value; renderAll(); };
-  $('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); };
+  $('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) showTab(NAV_LAST[b.dataset.group] || $(`#subtabs [data-in="${b.dataset.group}"]`).dataset.tab); };
+  $('#subtabs').onclick = e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); };
   const fromHash = location.hash.slice(1);
-  if ($(`#tabs [data-tab="${fromHash}"]`)) showTab(fromHash, true);
+  if ($$('#subtabs button').some(b => b.dataset.tab === fromHash)) showTab(fromHash, true);
   $('#recoBtn').onclick = async () => {
     if (S.status?.running) return toast('Attends la fin de la récupération des fiches film : le modèle a besoin de toutes tes notes.', true);
     $('#recoBtn').disabled = true;
@@ -1841,23 +1853,26 @@ function wire() {
   });
   // mon année
   $('#wrapYear').onchange = e => { WR.year = e.target.value; drawWrapped(); };
-  const wrapBlob = () => new Promise(ok => $('#wrapCv').toBlob(ok, 'image/png'));
-  if (window.LBX_NATIVE) { $('#wrapDl').textContent = '↗ Partager / enregistrer l\'image'; $('#wrapCopy').hidden = true; $('#wrapHelp').textContent = "Ouvre le menu de partage d'Android : enregistre l'image dans ta galerie ou envoie-la directement."; }
-  $('#wrapDl').onclick = async () => {
-    if (window.LBX_SAVE_IMAGE) {
-      try { await window.LBX_SAVE_IMAGE(await wrapBlob(), `mon-annee-${WR.year}-letterboxd.png`); }
-      catch (err) { toast('Partage impossible : ' + err.message, true); }
-      return;
-    }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(await wrapBlob());
-    a.download = `mon-annee-${WR.year}-letterboxd.png`; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    toast('Image enregistrée dans ton dossier Téléchargements.');
-  };
-  $('#wrapCopy').onclick = async () => {
-    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': wrapBlob() })]); toast('Image copiée : colle-la où tu veux avec Ctrl+V.'); }
-    catch (err) { toast('Copie impossible : ' + err.message, true); }
-  };
+  if (window.LBX_NATIVE) {
+    $('#wrapDl').textContent = $('#personaDl').textContent = '↗ Partager / enregistrer l\'image';
+    $('#wrapCopy').hidden = $('#personaCopy').hidden = true;
+    $('#wrapHelp').textContent = "Ouvre le menu de partage d'Android : enregistre l'image dans ta galerie ou envoie-la directement.";
+  }
+  $('#wrapDl').onclick = () => saveCanvas($('#wrapCv'), `mon-annee-${WR.year}-letterboxd.png`);
+  $('#wrapCopy').onclick = () => copyCanvas($('#wrapCv'));
+  $('#personaDl').onclick = () => saveCanvas($('#personaCv'), 'mon-profil-cinephile.png');
+  $('#personaCopy').onclick = () => copyCanvas($('#personaCv'));
+  // carte du monde
+  $('#worldMap').onclick = e => { const p = e.target.closest('[data-cc]'); if (p?.dataset.cc) openCountry(p.dataset.cc); };
+  $('#mapLegend').onclick = e => { const b = e.target.closest('[data-cc]'); if (b) openCountry(b.dataset.cc); };
+  $('#mapSel').onchange = e => { if (e.target.value) openCountry(e.target.value); };
+  $('#mapRandom').onclick = randomCountry;
+  // plus ou moins ?
+  $('#hiloBody').onclick = e => { const b = e.target.closest('[data-hl]'); if (!b) return; if (b.dataset.hl === 'start') hiloStart(); else hiloAnswer(b.dataset.hl === 'up'); };
+  document.addEventListener('keydown', e => {
+    if (S.tab !== 'hilo' || !HL.on || e.target.matches?.('input, select, textarea')) return;
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); hiloAnswer(e.key === 'ArrowUp'); }
+  });
   let t; $('#diarySearch').oninput = () => { clearTimeout(t); t = setTimeout(() => diary(dataset()), 150); };
 
   $('#transferInput').onchange = e => { importTransfer(e.target.files[0]); e.target.value = ''; };
@@ -2123,6 +2138,224 @@ function badgesTab() {
       ${date ? `<div class="bdate">depuis le ${new Date(date + 'T12:00:00').toLocaleDateString('fr-FR')}</div>` : ''}
     </div>`;
   }).join('');
+}
+
+/* ---------- Images à partager ---------- */
+const canvasBlob = cv => new Promise(ok => cv.toBlob(ok, 'image/png'));
+async function saveCanvas(cv, name) {
+  if (window.LBX_SAVE_IMAGE) {
+    try { await window.LBX_SAVE_IMAGE(await canvasBlob(cv), name); }
+    catch (err) { toast('Partage impossible : ' + err.message, true); }
+    return;
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(await canvasBlob(cv));
+  a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  toast('Image enregistrée dans ton dossier Téléchargements.');
+}
+async function copyCanvas(cv) {
+  try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': canvasBlob(cv) })]); toast('Image copiée : colle-la où tu veux avec Ctrl+V.'); }
+  catch (err) { toast('Copie impossible : ' + err.message, true); }
+}
+const filmTile = (m, sub) => `<a class="pf" href="https://letterboxd.com/film/${esc(m.slug)}/" target="_blank" rel="noopener">${poster(m)}<div class="t">${esc(m.title)}<span>${m.year || ''}</span></div><div class="s">${sub}</div></a>`;
+
+/* ===== Carte du monde ===== */
+// noms anglais de Letterboxd ↔ codes des pays : table fournie avec la carte (tools/make-world-map.mjs)
+const MAP = { codes: new Map(Object.entries(window.WORLD_MAP.names).map(([c, n]) => [n, c])), count: new Map(), films: [] };
+const CC_FR = { HK: 'Hong Kong', MO: 'Macao' }; // noms officiels trop longs
+const regionFR = new Intl.DisplayNames('fr', { type: 'region' });
+// pays disparus (USSR, Yugoslavia…) : pas de code, ils sont listés sous la carte sous leur nom
+const ccOf = name => MAP.codes.get(name) || name;
+const ccName = cc => CC_FR[cc] || (/^[A-Z]{2}$/.test(cc) ? regionFR.of(cc) : cc);
+const filmsWord = n => `${fmt(n)} film${n > 1 ? 's' : ''}`;
+
+function worldMap(films) {
+  const withMeta = films.filter(f => f.m);
+  MAP.films = withMeta;
+  MAP.count = new Map(countBy(withMeta, f => [...new Set((f.m.countries || []).map(ccOf))]));
+  const W = window.WORLD_MAP, onMap = new Set(W.paths.map(p => p[0]).filter(Boolean));
+  const level = n => !n ? 0 : n < 3 ? 1 : n < 10 ? 2 : n < 30 ? 3 : 4;
+  $('#worldMap').innerHTML = `<svg viewBox="0 0 ${W.w} ${W.h}" role="img" aria-label="Carte du monde des pays vus">${W.paths.map(([cc, d]) => {
+    const n = MAP.count.get(cc) || 0;
+    return `<path class="c${level(n)}" ${cc ? `data-cc="${cc}" data-tip="${esc(ccName(cc))} · ${n ? filmsWord(n) : 'pas encore vu'}"` : ''} d="${d}"/>`;
+  }).join('')}</svg>`;
+  const seen = [...MAP.count.keys()], off = seen.filter(c => !onMap.has(c));
+  $('#mapSub').textContent = withMeta.length ? `${seen.length} pays vu${seen.length > 1 ? 's' : ''}${S.year === 'all' ? '' : ' en ' + S.year}. Clique sur un pays pour voir tes films, ou des idées s'il te manque.` : NEEDS_META;
+  $('#mapLegend').innerHTML = `<span><i class="c1"></i>1–2</span><span><i class="c2"></i>3–9</span><span><i class="c3"></i>10–29</span><span><i class="c4"></i>30 films et plus</span>${off.length ? `<span>Trop petits pour la carte, ou disparus : ${off.map(c => `<button class="linkbtn" data-cc="${esc(c)}">${esc(ccName(c))} (${MAP.count.get(c)})</button>`).join(' ')}</span>` : ''}`;
+  const all = [...new Set([...onMap, ...seen])].map(c => [c, ccName(c), MAP.count.get(c) || 0]).sort((a, b) => a[1].localeCompare(b[1], 'fr'));
+  $('#mapSel').innerHTML = '<option value="">Choisir un pays…</option>' + all.map(([c, n, k]) => `<option value="${esc(c)}">${esc(n)}${k ? ` (${k})` : ''}</option>`).join('');
+  $('#mapOut').innerHTML = '';
+}
+const ideasFor = cc => dailyPool().filter(x => (x.m.countries || []).some(c => ccOf(c) === cc));
+function openCountry(cc) {
+  $$('#worldMap path').forEach(p => p.classList.toggle('sel', p.dataset.cc === cc));
+  $('#mapSel').value = cc;
+  const mine = MAP.films.filter(f => (f.m.countries || []).some(c => ccOf(c) === cc)).sort((a, b) => (b.r || 0) - (a.r || 0));
+  const rated = mine.filter(f => f.r), ideas = ideasFor(cc).slice(0, 8);
+  const lbx = /^[A-Z]{2}$/.test(cc) ? window.WORLD_MAP.names[cc] : cc;
+  $('#mapOut').innerHTML = `<div class="ph-head"><h2>${esc(ccName(cc))}</h2>
+      <div class="sub">${mine.length ? `${filmsWord(mine.length)} vu${mine.length > 1 ? 's' : ''}${rated.length ? ` · ta moyenne ${comma(avg(rated.map(f => f.r)), 1)} ★` : ''}` : `Aucun film vu${S.year === 'all' ? '' : ' en ' + S.year}`}${lbx ? ` · <a href="https://letterboxd.com/films/country/${slugify(lbx)}/" target="_blank" rel="noopener">Ses films sur Letterboxd</a>` : ''}</div></div>
+    ${ideas.length ? `<h4>À découvrir, du plus prometteur pour toi au moins prometteur</h4><div class="pgrid">${ideas.map(x => filmTile(x.m, `<b>≈ ${comma(x.p, 1)} ★ pour toi</b>${x.wl ? ' · <i class="wl">watchlist</i>' : ''}`)).join('')}</div>`
+      : `<p class="sub">Aucun film de ce pays parmi tes recommandations ni ta watchlist : le lien Letterboxd ci-dessus t'en montrera.</p>`}
+    ${mine.length ? `<h4>Déjà vus</h4><div class="pgrid">${mine.slice(0, 24).map(f => filmTile(f.m, f.r ? `<span class="mine">${stars(f.r)}</span>` : 'vu')).join('')}</div>${mine.length > 24 ? `<p class="sub">et ${fmt(mine.length - 24)} de plus</p>` : ''}` : ''}`;
+  $('#mapOut').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+// un pays sans aucun film vu (tout l'historique), de préférence un pays pour lequel on a une idée
+function randomCountry() {
+  const seen = new Set(Object.values(S.lib.films).filter(f => f.watched && f.slug).flatMap(f => S.meta[f.slug]?.countries || []).map(ccOf));
+  const withIdeas = [...new Set(dailyPool().flatMap(x => x.m.countries || []).map(ccOf))].filter(c => !seen.has(c));
+  const list = withIdeas.length ? withIdeas : window.WORLD_MAP.paths.map(p => p[0]).filter(c => c && !seen.has(c));
+  const others = list.filter(c => c !== $('#mapSel').value);
+  const pick = (others.length ? others : list)[Math.floor(rnd() * (others.length || list.length))];
+  if (pick) openCountry(pick); else toast('Tu as vu des films de tous les pays de la carte !');
+}
+
+/* ===== Mon profil ===== */
+// Chaque axe donne un écart à un repère (z) ; l'écart le plus fort donne le profil.
+// Les repères (centre, échelle) sont choisis à la main : le profil est un jeu.
+const PERSONA_MIN = 15;
+const pct = x => Math.round(100 * x) + ' %';
+const PERSONA = [
+  { id: 'sev', lo: 'Généreux', hi: 'Sévère', z: a => a.harsh == null ? null : a.harsh / .35,
+    LO: ['💛', 'Cœur généreux', 'Tu vois le bon côté des films, et tes notes le disent.'], HI: ['🧐', 'Œil sévère', 'Tes étoiles se méritent : tu notes plus bas que le public.'],
+    d: a => `Tu notes ${comma(Math.abs(a.harsh), 2)} ★ ${a.harsh > 0 ? 'en dessous' : 'au-dessus'} du public en moyenne.` },
+  { id: 'own', lo: 'Dans le ton', hi: 'À contre-courant', z: a => a.gap == null ? null : (a.gap - .5) / .2,
+    LO: ['🎼', 'Diapason', 'Toi et le public, vous êtes presque toujours d’accord.'], HI: ['⚡', 'Électron libre', 'L’avis général ? Tu as le tien, merci.'],
+    d: a => `Ta note s'écarte de ${comma(a.gap, 2)} ★ de celle du public en moyenne.` },
+  { id: 'old', lo: 'Récent', hi: 'Ancien', z: a => (a.old - .35) / .22,
+    LO: ['📱', 'Esprit du moment', 'Tu vis le cinéma au présent.'], HI: ['📼', 'Âme nostalgique', 'Les films d’hier ont encore beaucoup à te dire.'],
+    d: a => `${pct(a.old)} de tes films ont plus de 20 ans.` },
+  { id: 'world', lo: 'Hollywood', hi: 'Monde entier', z: a => (a.world - .35) / .2,
+    LO: ['🌴', "Cœur d'Hollywood", 'Les collines de Los Angeles sont ta deuxième maison.'], HI: ['🌍', 'Globe-trotter', 'Ton passeport cinéma est plein de tampons.'],
+    d: a => `${pct(a.world)} de tes films se sont faits sans les États-Unis (${a.countries} pays vus).` },
+  { id: 'rare', lo: 'Grands succès', hi: 'Pépites', z: a => a.pop == null ? null : (5.6 - Math.log10(a.pop)) / .6,
+    LO: ['🍿', 'Fan de grands succès', 'Les films dont tout le monde parle, tu les as vus.'], HI: ['💎', 'Flair à pépites', 'Tu trouves les films que les autres ratent.'],
+    d: a => `La moitié de tes films ont plus de ${fmtK(a.pop)} notes sur Letterboxd.` },
+  { id: 'long', lo: 'Court', hi: 'Long', z: a => a.rt == null ? null : (a.rt - 112) / 11,
+    LO: ['⏱️', 'Sprint cinéma', 'Un bon film n’a pas besoin de trois heures.'], HI: ['🏔️', 'Endurance d’acier', 'Trois heures de film ? Tu prends juste un plus gros pop-corn.'],
+    d: a => `Tes films durent ${Math.round(a.rt)} min en moyenne.` },
+  { id: 'loyal', lo: 'Papillonne', hi: 'Fidèle', z: a => (a.loyal - .25) / .15,
+    LO: ['🦋', 'Papillon du cinéma', 'Une filmographie, un film, et tu files vers la suivante.'], HI: ['🤝', 'Âme fidèle', 'Quand un cinéaste te plaît, tu ne le lâches plus.'],
+    d: a => `${pct(a.loyal)} de tes films viennent de cinéastes dont tu en as vu au moins 3.` },
+];
+function personaStats() {
+  const films = badgeContext().films.filter(f => f.m);
+  if (films.length < PERSONA_MIN) return { n: films.length };
+  const rated = films.filter(f => f.r && f.m.avgRating), year = new Date().getFullYear();
+  const share = (list, test) => list.length ? list.filter(test).length / list.length : 0;
+  const dirs = countBy(films, f => f.m.directors), byDir = new Map(dirs);
+  const pops = films.map(f => f.m.ratingCount).filter(Boolean).sort((a, b) => a - b);
+  const rts = films.map(f => f.m.runtime).filter(r => r > 40);
+  const a = {
+    harsh: rated.length >= 10 ? avg(rated.map(f => f.m.avgRating - f.r)) : null,
+    gap: rated.length >= 10 ? avg(rated.map(f => Math.abs(f.r - f.m.avgRating))) : null,
+    old: share(films.filter(f => f.m.year), f => year - f.m.year > 20),
+    world: share(films.filter(f => f.m.countries?.length), f => !f.m.countries.includes('USA')),
+    countries: countBy(films, f => f.m.countries).length,
+    pop: pops.length ? pops[pops.length >> 1] : null,
+    rt: avg(rts),
+    loyal: share(films, f => (f.m.directors || []).some(d => byDir.get(d) >= 3)),
+  };
+  const traits = PERSONA.map(p => ({ ...p, v: p.z(a) })).filter(p => p.v != null).map(p => {
+    const [ic, nm, line] = p.v >= 0 ? p.HI : p.LO;
+    return { ...p, ic, nm, line, txt: p.d(a), pos: 50 + 50 * Math.tanh(p.v / 1.5) };
+  });
+  const ranked = [...traits].sort((x, y) => Math.abs(y.v) - Math.abs(x.v));
+  return { n: films.length, traits, main: ranked[0], second: ranked[1], genre: countBy(films, f => f.m.genres)[0]?.[0], director: dirs[0]?.[1] > 1 ? dirs[0][0] : null };
+}
+function persona() {
+  const st = personaStats(), ok = !!st.main;
+  $('#personaBody').hidden = !ok; $('#personaEmpty').hidden = ok;
+  if (!ok) { $('#personaEmpty').innerHTML = `<div class="empty">Il faut au moins ${PERSONA_MIN} films avec leur fiche pour dessiner ton profil (${st.n} pour l'instant).</div>`; return; }
+  $('#personaTraits').innerHTML = st.traits.map(t => `<div class="ptrait${t === st.main ? ' main' : ''}">
+    <div class="row between"><span>${t.lo}</span><span>${t.hi}</span></div>
+    <div class="ptrack"><i style="left:${t.pos}%"></i></div><p>${t.txt}</p></div>`).join('');
+  drawPersona(st);
+}
+function drawPersona(st) {
+  const g = $('#personaCv').getContext('2d'), FW = 1080, FH = 1350, P = 70;
+  const C = { bg: '#14181c', tile: '#20262d', text: '#e8ecef', sub: '#95a3b1', o: '#ff8000', g: '#00e054' };
+  const font = (w, s) => g.font = `${w} ${s}px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif`;
+  const txt = (s, x, y, color, align = 'left') => { g.fillStyle = color; g.textAlign = align; g.fillText(s, x, y); };
+  // réduit la police jusqu'à ce que le texte tienne sur la ligne
+  const fitFont = (s, w, size, max) => { do font(w, size); while (g.measureText(s).width > max && (size -= 2) > 18); };
+  g.textBaseline = 'alphabetic';
+  g.fillStyle = C.bg; g.fillRect(0, 0, FW, FH);
+  for (const [x, y, c] of [[120, 60, '255,128,0'], [980, 300, '64,188,244'], [540, 1420, '0,224,84']]) {
+    const gr = g.createRadialGradient(x, y, 0, x, y, 600); gr.addColorStop(0, `rgba(${c},.18)`); gr.addColorStop(1, `rgba(${c},0)`);
+    g.fillStyle = gr; g.fillRect(0, 0, FW, FH);
+  }
+  font(700, 24); txt('MON PROFIL DE CINÉPHILE', FW / 2, 92, C.o, 'center');
+  font(400, 130); txt(st.main.ic, FW / 2, 250, C.text, 'center');
+  fitFont(st.main.nm, 800, 88, FW - 2 * P); txt(st.main.nm, FW / 2, 362, C.text, 'center');
+  fitFont(st.main.line, 500, 32, FW - 2 * P); txt(st.main.line, FW / 2, 418, C.sub, 'center');
+  const also = `et aussi : ${st.second.ic} ${st.second.nm}`;
+  fitFont(also, 600, 30, FW - 2 * P); txt(also, FW / 2, 474, C.text, 'center');
+  g.fillStyle = C.tile; g.beginPath(); g.roundRect(P, 516, FW - 2 * P, 652, 26); g.fill();
+  st.traits.forEach((t, i) => {
+    const y = 576 + i * 88, x0 = P + 40, w = FW - 2 * P - 80, on = t === st.main;
+    font(600, 25); txt(t.lo, x0, y, t.v < 0 ? C.text : C.sub); txt(t.hi, x0 + w, y, t.v >= 0 ? C.text : C.sub, 'right');
+    g.fillStyle = '#39434e'; g.beginPath(); g.roundRect(x0, y + 22, w, 8, 4); g.fill();
+    g.fillStyle = on ? C.o : C.g; g.beginPath(); g.arc(x0 + 12 + (w - 24) * t.pos / 100, y + 26, on ? 15 : 12, 0, TAU); g.fill();
+  });
+  const fav = [st.genre ? `Genre le plus vu : ${st.genre}` : '', st.director ? `Cinéaste : ${st.director}` : ''].filter(Boolean).join('   ·   ');
+  fitFont(fav, 600, 28, FW - 2 * P); txt(fav, FW / 2, 1226, C.text, 'center');
+  font(500, 24); txt(`${S.lib.username ? '@' + S.lib.username + ' · ' : ''}${filmsWord(st.n)} · Letterboxd Stats`, FW / 2, 1284, C.sub, 'center');
+}
+
+/* ===== Plus ou moins ? ===== */
+const HL = { on: false, lock: false, run: 0, pool: [], cur: null, next: null, score: 0, recent: [] };
+const hiloBest = () => +(localStorage.getItem('lbx-hilo-best') || 0);
+// la note affichée a deux décimales : l'écart minimal évite les ex æquo
+const hiloGap = () => Math.max(.05, .5 - .04 * HL.score);
+function hilo() {
+  if (HL.on) return; // une partie est en cours : on la garde
+  $('#hiloBody').innerHTML = `<div class="card qend"><h3>Plus ou moins ?</h3>
+    <p class="sub">Le film de droite est-il mieux ou moins bien noté par le public de Letterboxd que celui de gauche ? Une erreur et c'est fini. Les notes se resserrent à mesure que tu avances. Raccourcis : ↑ et ↓.</p>
+    <button class="btn big" data-hl="start">Commencer</button>${hiloBest() ? `<p class="muted qbest">Ton record : ${hiloBest()}</p>` : ''}</div>`;
+}
+function hiloPick() {
+  const ok = HL.pool.filter(m => m.slug !== HL.cur.slug && Math.abs(m.avgRating - HL.cur.avgRating) >= .05);
+  const fresh = ok.filter(m => !HL.recent.includes(m.slug)), base = fresh.length ? fresh : ok;
+  const wide = base.filter(m => Math.abs(m.avgRating - HL.cur.avgRating) >= hiloGap());
+  let list = wide.length ? wide : base;
+  if (HL.score >= 5) list = [...list].sort((a, b) => Math.abs(a.avgRating - HL.cur.avgRating) - Math.abs(b.avgRating - HL.cur.avgRating)).slice(0, 25); // plus serré
+  const m = list[Math.floor(rnd() * list.length)];
+  HL.recent.push(m.slug); HL.recent = HL.recent.slice(-40);
+  return m;
+}
+function hiloStart() {
+  HL.pool = Object.values(S.meta).filter(m => m.avgRating && m.poster && (m.ratingCount || 0) >= 1000);
+  if (HL.pool.length < 20 || new Set(HL.pool.map(m => m.avgRating)).size < 5) return toast('Il faut au moins 20 fiches de films : importe ton historique ou lance une recherche dans « Pour toi ».', true, 7000);
+  Object.assign(HL, { on: true, lock: false, run: HL.run + 1, score: 0, recent: [] });
+  HL.cur = HL.pool[Math.floor(rnd() * HL.pool.length)]; HL.recent.push(HL.cur.slug);
+  HL.next = hiloPick();
+  hiloRender();
+}
+function hiloRender(result) {
+  const side = (m, note) => `<div class="hlside">${poster(m)}<div class="hlt">${esc(m.title)}<span>${m.year || ''}</span></div>${note}</div>`;
+  const note = m => `<div class="hlnote">${comma(m.avgRating, 2)} ★</div><div class="sub">${fmtK(m.ratingCount)} notes</div>`;
+  const lost = result === false;
+  $('#hiloBody').innerHTML = `<div class="card hlcard">
+    <div class="qhead"><span>Score : <b>${HL.score}</b></span><span class="muted">Record : ${hiloBest()}</span></div>
+    <div class="hl2">${side(HL.cur, note(HL.cur))}<div class="hlvs ${result == null ? '' : result ? 'ok' : 'ko'}">${result == null ? 'ou' : result ? '✓' : '✗'}</div>
+      ${side(HL.next, result == null ? `<div class="hlbtns"><button class="btn" data-hl="up">▲ Mieux noté</button><button class="btn ghost" data-hl="down">▼ Moins bien noté</button></div>` : note(HL.next))}</div>
+    ${lost ? `<div class="hlend"><p><b>${HL.score}</b> bonne${HL.score > 1 ? 's' : ''} réponse${HL.score > 1 ? 's' : ''} d'affilée${HL.record ? ' · <span class="rec">🏆 nouveau record !</span>' : ''}</p><button class="btn big" data-hl="start">Rejouer</button></div>` : ''}
+  </div>`;
+}
+function hiloAnswer(up) {
+  if (!HL.on || HL.lock) return;
+  HL.lock = true;
+  const good = (HL.next.avgRating > HL.cur.avgRating) === up, run = HL.run;
+  if (!good) {
+    HL.record = HL.score > hiloBest();
+    if (HL.record) localStorage.setItem('lbx-hilo-best', String(HL.score));
+    HL.on = false;
+    return hiloRender(false);
+  }
+  HL.score++;
+  hiloRender(true);
+  setTimeout(() => { if (HL.run !== run || !HL.on) return; HL.cur = HL.next; HL.next = hiloPick(); HL.lock = false; hiloRender(); }, 1300);
 }
 
 /* ---------- Mise à jour de l'exe Windows ---------- */

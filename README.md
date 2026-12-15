@@ -33,6 +33,8 @@
   - [Défi Top 500](#défi-top-500)
   - [Mon classement](#mon-classement)
   - [Film du jour, série et badges](#film-du-jour-série-et-badges)
+  - [Plus ou moins ?](#plus-ou-moins-)
+  - [Mon profil](#mon-profil)
   - [Entre amis](#entre-amis)
   - [Widget](#widget)
   - [Couleurs](#couleurs)
@@ -132,6 +134,18 @@ Après l'import, l'application lit la fiche Letterboxd de chaque film : genres, 
 
 Le menu **Période**, en haut à droite, filtre presque tous les onglets : tout ton historique, ou une seule année.
 
+Les pages sont rangées en cinq rubriques :
+
+| Rubrique | Pages |
+|---|---|
+| **Accueil** | Vue d'ensemble, Journal, Badges |
+| **Découvrir** | Pour toi ✦, Roue du Top 500, Défi Top 500 |
+| **Jouer** | Quiz, Plus ou moins ?, Mon classement |
+| **Mes stats** | Mon profil, Mon année, Habitudes, Notes, Genres & thèmes, Cinéastes & acteurs, Monde & époques |
+| **Amis** | Entre amis |
+
+Chaque rubrique rouvre la dernière page que tu y as consultée.
+
 ### Vue d'ensemble
 
 *(capture en haut de cette page)*
@@ -151,6 +165,14 @@ En haut de la vue d'ensemble, un rendez-vous quotidien :
 **Onglet Badges :** 21 badges à trois niveaux (🥉 🥈 🥇), soit 63 médailles. Ils portent sur les films vus, les heures, les notes, les pays, les langues, les genres, les décennies, les films d'avant 1960, le réalisateur le plus suivi, les marathons, le Top 500, la série, les films du jour regardés, le quiz, les duels… Chaque badge montre ta progression vers le niveau suivant, et l'appli annonce chaque nouveau badge débloqué. Au premier lancement, ceux que ton historique mérite déjà se débloquent d'un coup.
 
 La série, les films du jour et les badges sont gardés sur chaque appareil, et passent d'un appareil à l'autre avec le [transfert PC ↔ téléphone](#passer-du-pc-au-téléphone).
+
+### Plus ou moins ?
+
+Deux films : celui de droite est-il mieux ou moins bien noté par le public de Letterboxd que celui de gauche ? Une erreur et la partie s'arrête. Les notes se resserrent à mesure que tu avances, et ton record est gardé. Les films viennent de ton historique, de ta watchlist et de tes recommandations (il en faut au moins 20).
+
+### Mon profil
+
+Ton profil de cinéphile, tiré de tout ton historique : « Globe-trotter », « Œil sévère », « Âme nostalgique »… L'appli mesure sept traits (sévérité, écart avec le public, âge des films, pays, popularité, durée, fidélité aux cinéastes) et retient le plus marqué. Les chiffres de chaque trait sont affichés, et le profil se télécharge ou se partage en image. Les repères qui séparent les profils sont choisis par l'appli : c'est un jeu, pas une science. Il faut au moins 15 films.
 
 ### Pour toi ✦ : recommandations
 
@@ -309,6 +331,8 @@ La première ouverture d'une fiche prend quelques secondes, le temps de lire les
 
 <img src="docs/captures/world.png" width="900" alt="Pays, langues, décennies et durées">
 
+**Carte du monde :** les pays se colorent selon le nombre de films vus. Clique sur un pays (ou choisis-le dans la liste) pour voir tes films et ceux qui devraient te plaire parmi tes recommandations et ta watchlist. **🎲 Un pays jamais vu** en tire un au hasard. La carte fonctionne hors ligne.
+
 Pays de production, langues, décennies de sortie, répartition par durée, et les extrêmes : film le plus long, le plus court, le plus ancien…
 
 ### Journal
@@ -452,6 +476,7 @@ Variables d'environnement :
 | `public/vendor/chart.umd.min.js` | [Chart.js](https://www.chartjs.org/) 4.4.7 (licence MIT) |
 | `tools/make-icon.mjs` | Génère `public/icon.ico` |
 | `tools/build-exe.mjs` · `.github/workflows/windows.yml` | Fabrication de l'exe Windows et sa construction automatique sur GitHub |
+| `tools/make-world-map.mjs` · `public/vendor/world-map.js` | Carte du monde (Natural Earth, domaine public) et script qui la génère |
 | `tools/build-www.mjs` | Prépare `www/`, le contenu de l'appli Android (interface + cœur + scripts Capacitor) |
 | `tools/make-android-assets.mjs` | Génère l'icône et l'écran de lancement Android (`assets/`) |
 | `capacitor.config.json` · `.github/workflows/android.yml` | Configuration de l'appli Android et sa construction automatique sur GitHub |
