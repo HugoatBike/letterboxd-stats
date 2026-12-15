@@ -62,7 +62,7 @@ async function setup() {
   const core = await createCore({ http, store, inflateRaw });
 
   /* ---------- nouvelle version ? ---------- */
-  // Android n'installe rien tout seul : l'appli compare son numéro à celui publié et donne le lien.
+  // l'appli compare son numéro à celui publié sur GitHub
   const REPO = 'https://github.com/HugoatBike/letterboxd-stats/releases/';
   async function checkUpdate() {
     const current = TEST ? new URLSearchParams(location.search).get('v') : (await P.App?.getInfo?.().catch(() => null))?.version;
@@ -73,6 +73,43 @@ async function setup() {
     const n = v => v.split('.').reduce((s, x) => s * 1e5 + +x, 0);
     return { phone: true, current, latest, available: n(latest) > n(current), page: REPO + 'tag/android' };
   }
+
+  // l'appli télécharge la nouvelle version, puis Android demande de confirmer l'installation
+  const plugin = name => { const r = window.capacitorExports?.registerPlugin || window.Capacitor?.registerPlugin; return !TEST && r ? r(name) : null; };
+  const updater = plugin('AppUpdater');
+  if (updater) window.LBX_INSTALL_UPDATE = async onProgress => {
+    const l = await updater.addListener('progress', p => onProgress(p.percent));
+    try { await updater.install(); } finally { l.remove(); }
+  };
+
+  /* ---------- sauvegardes automatiques ---------- */
+  // rangées dans Documents : elles survivent à la désinstallation de l'appli. Si Android refuse
+  // (anciennes versions), elles restent dans l'espace privé de l'appli.
+  const BK_DIR = 'Letterboxd Stats', BK_KEEP = 10, BK_NAME = /^sauvegarde-[\d-]+\.lbxs$/;
+  const toB64 = blob => new Promise((ok, ko) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = () => ko(fr.error); fr.readAsDataURL(blob); });
+  if (P.Filesystem && !TEST) window.LBX_BACKUPS = {
+    async list() {
+      const files = [];
+      for (const directory of ['DOCUMENTS', 'DATA']) {
+        const r = await P.Filesystem.readdir({ path: BK_DIR, directory }).catch(() => ({ files: [] }));
+        for (const f of r.files) if (BK_NAME.test(f.name)) files.push({ name: f.name, size: f.size, directory });
+      }
+      files.sort((a, b) => a.name < b.name ? 1 : -1);
+      return { where: files[0]?.directory === 'DATA' ? 'la mémoire privée de l’appli' : `Documents/${BK_DIR}`, files };
+    },
+    async save(name, blob) {
+      const data = await toB64(blob), put = directory => P.Filesystem.writeFile({ path: `${BK_DIR}/${name}`, data, directory, recursive: true });
+      try { await put('DOCUMENTS'); } catch { await put('DATA'); }
+      for (const f of (await this.list()).files.slice(BK_KEEP)) await P.Filesystem.deleteFile({ path: `${BK_DIR}/${f.name}`, directory: f.directory }).catch(() => {});
+    },
+    async read(name) {
+      const f = (await this.list()).files.find(x => x.name === name);
+      if (!f) throw new Error('Sauvegarde introuvable.');
+      const r = await P.Filesystem.readFile({ path: `${BK_DIR}/${name}`, directory: f.directory });
+      return new Blob([b64ToBytes(r.data)]);
+    },
+    async clear() { for (const f of (await this.list()).files) await P.Filesystem.deleteFile({ path: `${BK_DIR}/${f.name}`, directory: f.directory }); },
+  };
 
   /* ---------- api() de app.js ---------- */
   window.LOCAL_API = async (path, opts = {}) => {
@@ -102,8 +139,7 @@ async function setup() {
   window.LBX_SAVE_IMAGE = (blob, name) => window.LBX_SHARE_FILE(blob, name, 'Mon année en films');
 
   // widget de l'écran d'accueil : l'appli lui envoie un résumé à chaque actualisation
-  const reg = window.capacitorExports?.registerPlugin || window.Capacitor?.registerPlugin;
-  const widget = !TEST && reg ? reg('WidgetBridge') : null;
+  const widget = plugin('WidgetBridge');
   window.LBX_WIDGET_UPDATE = d => {
     if (widget) widget.update({ data: JSON.stringify(d) }).catch(() => {});
   };

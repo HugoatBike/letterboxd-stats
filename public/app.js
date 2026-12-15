@@ -39,7 +39,7 @@ async function refresh() {
   S.lib = s.lib; S.meta = s.meta; S.status = s.status; S.reco = s.reco; S.recoStatus = s.recoStatus;
   if (s.recoStatus?.running) pollReco();
   const has = Object.keys(S.lib.films).length > 0;
-  $('#onboard').hidden = has; $('#dash').hidden = !has; $('#controls').hidden = !has;
+  $('#onboard').hidden = has; $('#dash').hidden = !has; $('#controls').hidden = !has; if (!has) BK.list().then(b => { $('#obBackup').hidden = !b.files.length; }).catch(() => { });
   if (has) { buildYearSel(); renderAll(); }
   if (has) pushWidget();
   if (has) checkBadges();
@@ -1656,13 +1656,18 @@ async function addFriendZip(file) {
 /* ===== Transfert entre appareils (PC ↔ téléphone) ===== */
 const LOCAL_KEYS = ['lbx-duel', 'lbx-quiz-best', 'lbx-hidden', 'lbx-wheel-hist', 'lbx-activity', 'lbx-daily', 'lbx-badges', 'lbx-hilo-best', 'lbx-awards', 'lbx-link'];
 
+// toutes les données de l'appli, dans un fichier compressé (transfert et sauvegardes)
+async function packData() {
+  const data = await api('backup');
+  const local = {}; for (const k of LOCAL_KEYS) { const v = localStorage.getItem(k); if (v != null) local[k] = v; }
+  const json = JSON.stringify({ app: 'letterboxd-stats', kind: 'transfer', v: 1, exportedAt: new Date().toISOString(), from: window.LBX_NATIVE ? 'Android' : 'PC', data, local });
+  const blob = await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
+  return { blob, data, local };
+}
 async function exportTransfer() {
   toast('Préparation du fichier…');
   try {
-    const data = await api('backup');
-    const local = {}; for (const k of LOCAL_KEYS) { const v = localStorage.getItem(k); if (v != null) local[k] = v; }
-    const json = JSON.stringify({ app: 'letterboxd-stats', kind: 'transfer', v: 1, exportedAt: new Date().toISOString(), from: window.LBX_NATIVE ? 'Android' : 'PC', data, local });
-    const blob = await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
+    const { blob } = await packData();
     const name = `letterboxd-stats-transfert-${new Date().toISOString().slice(0, 10)}.lbxs`;
     if (window.LBX_SHARE_FILE) { await window.LBX_SHARE_FILE(blob, name, 'Transfert Letterboxd Stats'); return; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
@@ -1671,7 +1676,7 @@ async function exportTransfer() {
   } catch (e) { toast('Export impossible : ' + e.message, true, 8000); }
 }
 
-async function importTransfer(file) {
+async function importTransfer(file, backup = false) {
   if (!file) return;
   toast('Lecture du fichier…');
   try {
@@ -1683,9 +1688,60 @@ async function importTransfer(file) {
     mergeLocal(j.local || {});
     FR.data = null; RS.model = null; DU.st = null;
     await refresh();
-    toast(`Données reçues${j.from ? ' de ton ' + j.from : ''} : ${fmt(r.films)} films (${r.added >= 0 ? '+' + fmt(r.added) : fmt(r.added)}), ${fmt(r.diary)} entrées de journal${r.friends ? `, ${r.friends} ami${r.friends > 1 ? 's' : ''}` : ''}.`, false, 9000);
+    toast(`${backup ? 'Sauvegarde restaurée' : 'Données reçues' + (j.from ? ' de ton ' + j.from : '')} : ${fmt(r.films)} films (${r.added >= 0 ? '+' + fmt(r.added) : fmt(r.added)}), ${fmt(r.diary)} entrées de journal${r.friends ? `, ${r.friends} ami${r.friends > 1 ? 's' : ''}` : ''}.`, false, 9000);
     startPolling();
+    return true;
   } catch (e) { toast(e.message, true, 9000); }
+}
+
+/* ===== Sauvegardes automatiques ===== */
+// PC : dossier « sauvegardes » des données (server.mjs) ; Android : Documents (native.mjs)
+const BK = window.LOCAL_API || window.LBX_NATIVE ? {
+  list: async () => { await window.lbxReady; return window.LBX_BACKUPS ? window.LBX_BACKUPS.list() : { where: '', files: [] }; },
+  save: (name, blob) => window.LBX_BACKUPS.save(name, blob),
+  read: name => window.LBX_BACKUPS.read(name),
+  clear: () => window.LBX_BACKUPS.clear(),
+} : {
+  list: () => api('backups'),
+  save: (name, blob) => api('backups?name=' + name, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: blob }),
+  read: async name => { const r = await fetch('/api/backups/file?name=' + name); if (!r.ok) throw new Error('Sauvegarde introuvable.'); return r.blob(); },
+  clear: () => api('backups/clear', { method: 'POST' }),
+};
+const hasData = () => !!S.lib && (!!S.lib.username || Object.keys(S.lib.films).length > 0);
+let bkBusy = false;
+async function backupNow(force) {
+  if (bkBusy || !hasData()) return false; // jamais de sauvegarde vide : elle chasserait les bonnes
+  bkBusy = true;
+  try {
+    const { blob, data, local } = await packData();
+    // empreinte du contenu : rien de neuf, rien à refaire
+    const hash = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(JSON.stringify([data.lib, data.friends, Object.keys(data.meta).length, local])));
+    const print = [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, '0')).join('');
+    const last = lsGet('lbx-backup', {}), { files } = await BK.list();
+    if (force || !files.length || last.print !== print) {
+      const d = new Date(), p = n => String(n).padStart(2, '0');
+      await BK.save(`sauvegarde-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.lbxs`, blob);
+    }
+    lsSet('lbx-backup', { at: Date.now(), print });
+    return true;
+  } finally { bkBusy = false; }
+}
+async function autoBackup() {
+  if (!hasData() || S.status.running || Date.now() - (lsGet('lbx-backup', {}).at || 0) < 20 * 3600e3) return;
+  await backupNow().catch(e => console.warn('sauvegarde :', e.message));
+}
+async function renderBackups() {
+  const { where, files } = await BK.list().catch(() => ({ where: '', files: [] }));
+  $('#backupNow').hidden = !hasData();
+  $('#backupList').innerHTML = (files.map(f => {
+    const [, y, m, d, h, mn] = f.name.match(/(\d{4})-(\d\d)-(\d\d)-(\d\d)(\d\d)/);
+    return `<div class="hrow"><i></i><div><b>${new Date(y, m - 1, d, h, mn).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' })}</b><span>${f.size < 1e6 ? Math.ceil(f.size / 1e3) + ' Ko' : comma(f.size / 1e6, 1) + ' Mo'}</span></div><button class="btn ghost" data-bk="${esc(f.name)}">Restaurer</button></div>`;
+  }).join('') || '<p class="muted">Aucune sauvegarde pour l’instant.</p>') + (files.length && where ? `<p class="muted">Rangées dans : ${esc(where)}</p>` : '');
+}
+async function openBackups() { await renderBackups(); if (!$('#backupDlg').open) $('#backupDlg').showModal(); }
+async function restoreBackup(name) {
+  if (hasData() && !confirm('Restaurer cette sauvegarde ? Ce qu’elle contient est ajouté à tes données actuelles, rien n’est supprimé.')) return;
+  try { if (await importTransfer(await BK.read(name), true)) $('#backupDlg').close(); } catch (e) { toast(e.message, true, 8000); }
 }
 
 // fusion des données gardées dans le navigateur : duels, records du quiz, films masqués, historique de la roue
@@ -1924,6 +1980,11 @@ function wire() {
   $('#mapRandom').onclick = randomCountry;
   // plus ou moins ?
   $('#linkBody').onclick = e => { const b = e.target.closest('[data-lk]'); if (b && !b.disabled) linkAct(b); };
+  $('#backupList').onclick = e => { const b = e.target.closest('[data-bk]'); if (b) restoreBackup(b.dataset.bk); };
+  $('#backupNow').onclick = async () => { try { await backupNow(true); await renderBackups(); } catch (e) { toast('Sauvegarde impossible : ' + e.message, true, 8000); } };
+  $('#backupClose').onclick = () => $('#backupDlg').close();
+  $('#backupDlg').onclick = e => { if (e.target === $('#backupDlg')) $('#backupDlg').close(); };
+  $('#obBackup a').onclick = e => { e.preventDefault(); openBackups(); };
   $('#healthRun').onclick = runHealth;
   $('#healthClose').onclick = () => $('#healthDlg').close();
   $('#healthDlg').onclick = e => { if (e.target === $('#healthDlg')) $('#healthDlg').close(); }; // clic à côté de la fenêtre
@@ -1965,9 +2026,12 @@ function wire() {
       else api('open-widget', { method: 'POST' }).catch(err => toast(err.message, true));
     }
     if (act === 'health') { openHealth(); if (Date.now() - (lsGet('lbx-health', null)?.at || 0) > 60e3) runHealth(); }
+    if (act === 'backups') openBackups();
     if (act === 'retry') { await api('enrich?retry=1', { method: 'POST' }); startPolling(); toast('Enrichissement relancé.'); }
     if (act === 'reset' && confirm('Effacer ton journal importé de cette appli ? (Ton compte Letterboxd n’est pas touché.)')) {
-      try { await api('reset', { method: 'POST' }); S.year = 'all'; FR.data = null; await refresh(); } catch (err) { toast(err.message, true); }
+      try { await api('reset', { method: 'POST' }); S.year = 'all'; FR.data = null;
+        if ((await BK.list()).files.length && confirm('Effacer aussi les sauvegardes automatiques ? Sans elles, tu ne pourras plus revenir en arrière.')) { await BK.clear(); localStorage.removeItem('lbx-backup'); }
+        await refresh(); } catch (err) { toast(err.message, true); }
     }
   };
 
@@ -2880,7 +2944,7 @@ async function autoHealth() {
 async function checkUpdate() {
   const u = await api('update').catch(() => null);
   renderVersion(u);
-  if (!u?.available || u.phone || localStorage.getItem('lbx-skip-update') === u.latest) return; // téléphone : pas d'installation automatique
+  if (!u?.available || (u.phone && !window.LBX_INSTALL_UPDATE) || localStorage.getItem('lbx-skip-update') === u.latest) return;
   updateBar(u);
 }
 // en haut de la page : l'appli est-elle à jour ?
@@ -2888,8 +2952,9 @@ function renderVersion(u) {
   const el = $('#ver');
   el.hidden = false; el.className = '';
   if (u?.available) {
-    el.innerHTML = u.phone ? `<a href="${esc(u.page)}">Mise à jour ${esc(u.latest)}<span> disponible</span></a>` : `<button>Mise à jour ${esc(u.latest)}<span> disponible</span></button>`;
-    if (!u.phone) el.firstChild.onclick = () => updateBar(u);
+    const link = u.phone && !window.LBX_INSTALL_UPDATE; // sans le module Android : simple lien
+    el.innerHTML = link ? `<a href="${esc(u.page)}">Mise à jour ${esc(u.latest)}<span> disponible</span></a>` : `<button>Mise à jour ${esc(u.latest)}<span> disponible</span></button>`;
+    if (!link) el.firstChild.onclick = () => updateBar(u);
   } else if (u?.latest) { el.className = 'ok'; el.textContent = `✓ À jour · ${u.current}`; }
   else if (u?.current) el.textContent = `Version ${u.current} · mise à jour non vérifiée`;
   else if (u && u.exe === false) el.textContent = 'Version dossier · mise à jour non vérifiée';
@@ -2905,6 +2970,18 @@ function updateBar(u) {
     const act = e.target.dataset.upd;
     if (act === 'later') { localStorage.setItem('lbx-skip-update', u.latest); bar.hidden = true; return; }
     if (act !== 'go') return;
+    if (u.phone) {
+      const html = bar.innerHTML, page = u.page;
+      bar.innerHTML = '<span>Préparation de la mise à jour…</span>';
+      try {
+        await backupNow().catch(() => { }); // une copie des données, au cas où
+        await window.LBX_INSTALL_UPDATE(p => { bar.innerHTML = `<span>Téléchargement de la nouvelle version… ${p} %</span>`; });
+        bar.innerHTML = html; // Android affiche sa demande d'installation ; si elle est refusée, on peut recommencer
+      } catch (err) {
+        bar.innerHTML = `<span>${esc(err.message)}</span><button class="btn" data-upd="go">Réessayer</button><a class="btn ghost" href="${esc(page)}">Page GitHub</a>`;
+      }
+      return;
+    }
     bar.innerHTML = '<span>Téléchargement de la nouvelle version… L’appli va redémarrer toute seule.</span>';
     const before = (await fetch('/api/version').then(r => r.json()).catch(() => ({}))).version;
     try { await api('update', { method: 'POST' }); }
@@ -2924,6 +3001,8 @@ wire();
 setTimeout(checkUpdate, 3000);
 setInterval(checkUpdate, 3600e3 + 60e3);
 setTimeout(autoHealth, 9000);
+setTimeout(autoBackup, 20000);
+setInterval(autoBackup, 10 * 60e3); // appli laissée ouverte, ou fiches en cours de lecture au lancement
 setInterval(autoHealth, 15 * 60e3); // ne relance un test que si le dernier est trop vieux
 refresh().then(() => {
   if (S.lib?.username) syncRSS(true);

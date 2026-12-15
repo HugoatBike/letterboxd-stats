@@ -35,7 +35,12 @@ const APP_VERSION = typeof __LBX_VERSION__ === 'string' ? __LBX_VERSION__ : null
 const FILES = { library: 'library.json', films: 'films.json', reco: 'reco.json', top500: 'top500.json', popular: 'popular.json', friends: 'friends.json', prefs: 'prefs.json' };
 const store = {
   load: (name, d) => { try { return JSON.parse(fs.readFileSync(path.join(DATA, FILES[name]), 'utf8')); } catch { return d; } },
-  save: (name, obj) => fs.writeFileSync(path.join(DATA, FILES[name]), JSON.stringify(obj)),
+  // écrit à côté puis remplace : une coupure en pleine écriture n'abîme pas les données
+  save: (name, obj) => {
+    const f = path.join(DATA, FILES[name]), text = JSON.stringify(obj);
+    try { fs.writeFileSync(f + '.tmp', text); fs.renameSync(f + '.tmp', f); }
+    catch { fs.writeFileSync(f, text); } // fichier tenu par un antivirus, par exemple
+  },
   remove: name => fs.rmSync(path.join(DATA, FILES[name]), { force: true }),
 };
 async function nodeHttp(url, { redirect = 'follow', binary = false, headers = UA } = {}) {
@@ -43,6 +48,23 @@ async function nodeHttp(url, { redirect = 'follow', binary = false, headers = UA
   const body = binary ? new Uint8Array(await r.arrayBuffer()) : await r.text();
   return { status: r.status, ok: r.ok, url: r.url, location: r.headers.get('location'), type: r.headers.get('content-type'), body };
 }
+/* ---------- Sauvegardes automatiques ---------- */
+// L'interface les prépare (journal, fiches, records des jeux…) ; ici on ne fait que les ranger.
+const BACKUPS = path.join(DATA, 'sauvegardes'), BACKUP_KEEP = 10;
+const BACKUP_NAME = /^sauvegarde-\d{4}-\d{2}-\d{2}-\d{6}\.lbxs$/;
+const backups = {
+  list: () => { try { return fs.readdirSync(BACKUPS).filter(n => BACKUP_NAME.test(n)).sort().reverse().map(name => ({ name, size: fs.statSync(path.join(BACKUPS, name)).size })); } catch { return []; } },
+  save: (name, bytes) => {
+    if (!BACKUP_NAME.test(name) || bytes[0] !== 0x1f || bytes[1] !== 0x8b) throw new HttpError(400, 'sauvegarde invalide');
+    fs.mkdirSync(BACKUPS, { recursive: true });
+    const f = path.join(BACKUPS, name);
+    fs.writeFileSync(f + '.tmp', bytes); fs.renameSync(f + '.tmp', f);
+    for (const old of backups.list().slice(BACKUP_KEEP)) fs.rmSync(path.join(BACKUPS, old.name), { force: true });
+    return { ok: true };
+  },
+  read: name => { if (!BACKUP_NAME.test(name)) throw new HttpError(400, 'sauvegarde invalide'); try { return fs.readFileSync(path.join(BACKUPS, name)); } catch { throw new HttpError(404, 'Sauvegarde introuvable.'); } },
+  clear: () => { for (const b of backups.list()) fs.rmSync(path.join(BACKUPS, b.name), { force: true }); return { ok: true }; },
+};
 let core; // prêt avant l'ouverture du port (voir la fin du fichier)
 
 /* ---------- HTTP ---------- */
@@ -73,6 +95,12 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(200, { 'Content-Type': img.type, 'Cache-Control': 'max-age=86400' });
         return res.end(img.bytes);
       }
+      if (u.pathname === '/api/backups') {
+        if (req.method !== 'POST') return json(res, 200, { where: BACKUPS, files: backups.list() });
+        return json(res, 200, backups.save(u.searchParams.get('name') || '', await body(req)));
+      }
+      if (u.pathname === '/api/backups/file') { const b = backups.read(u.searchParams.get('name') || ''); res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' }); return res.end(b); }
+      if (req.method === 'POST' && u.pathname === '/api/backups/clear') return json(res, 200, backups.clear());
       let payload;
       if (req.method === 'POST') {
         const raw = await body(req);

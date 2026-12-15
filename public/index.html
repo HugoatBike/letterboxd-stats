@@ -46,6 +46,7 @@
       <div class="mlabel">Données</div>
       <button data-act="send">Envoyer mes données vers un autre appareil…</button>
       <button data-act="receive">Recevoir des données d'un autre appareil…</button>
+      <button data-act="backups">Sauvegardes automatiques…</button>
       <button data-act="import">Importer un nouvel export…</button>
       <button data-act="widget">Ouvrir le widget</button>
       <button data-act="health">État des sources…</button>
@@ -67,6 +68,13 @@
   <p class="sub">L'appli lit ces pages pour fonctionner. Si l'une d'elles ferme ou change, c'est indiqué ici.</p>
   <div id="healthList"></div>
   <div class="row between"><button id="healthRun" class="btn ghost">↻ Vérifier maintenant</button><button id="healthClose" class="btn">Fermer</button></div>
+</dialog>
+
+<dialog id="backupDlg" class="dlg" aria-labelledby="backupTitle">
+  <h3 id="backupTitle">Sauvegardes automatiques</h3>
+  <p class="sub">Une copie de tes données est faite chaque jour où elles ont changé. Les 10 dernières sont gardées.</p>
+  <div id="backupList"></div>
+  <div class="row between"><button id="backupNow" class="btn ghost">Sauvegarder maintenant</button><button id="backupClose" class="btn">Fermer</button></div>
 </dialog>
 
 <!-- story « Mon année » : plein écran -->
@@ -116,6 +124,7 @@
     </div>
   </div>
   <p class="obtransfer muted">Déjà configurée sur ton PC ou ton téléphone ? <a href="#" id="obTransfer">Recevoir le fichier de transfert</a> (créé avec ⚙ → Envoyer mes données).</p>
+  <p id="obBackup" class="obtransfer muted" hidden>Des sauvegardes automatiques existent sur cet appareil. <a href="#">Restaurer une sauvegarde</a></p>
 </main>
 
 <!-- ============ Tableau de bord ============ -->

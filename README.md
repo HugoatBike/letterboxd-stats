@@ -48,6 +48,7 @@
   - [Cinéastes & acteurs](#cinéastes--acteurs)
   - [Monde & époques](#monde--époques)
   - [Journal](#journal)
+- [Sauvegardes automatiques](#sauvegardes-automatiques)
 - [Comment ça marche](#comment-ça-marche)
 - [Confidentialité](#confidentialité)
 - [Dépannage](#dépannage)
@@ -106,7 +107,7 @@ L'application existe aussi en version Android native. Elle a les mêmes onglets,
 
 > Android peut afficher un avertissement Play Protect (« appli inconnue »). C'est normal pour une appli qui ne vient pas du Play Store : choisis **Installer quand même**.
 
-**Mettre à jour :** en haut de la page, l'appli indique **✓ À jour** avec son numéro de version, ou **Mise à jour … disponible** : touche ce lien pour ouvrir la page de téléchargement. Chaque modification envoyée sur GitHub construit automatiquement une nouvelle version, publiée au même endroit. Télécharge-la et installe-la par-dessus l'ancienne : tes données sont conservées.
+**Mettre à jour :** en haut de la page, l'appli indique **✓ À jour** avec son numéro de version, ou **Mise à jour … disponible**. Touche **Mettre à jour** : l'appli télécharge la nouvelle version, puis Android te demande de confirmer l'installation. La première fois, il demande aussi d'autoriser Letterboxd Stats à installer des applis : accepte, puis reviens en arrière. Tes données sont conservées. (Jusqu'à la version 1.1.23, il faut encore télécharger le fichier APK à la main, sur la même page.)
 
 ### Sur le téléphone
 
@@ -428,6 +429,19 @@ Le fichier contient ton journal, les fiches des films déjà récupérées, tes 
 
 ---
 
+## Sauvegardes automatiques
+
+Chaque jour où tes données ont changé, l'appli en fait une copie toute seule : journal, fiches des films, amis, duels, palmarès, records et badges. Les **10 dernières** sont gardées.
+
+- **Les voir, en restaurer une ou en faire une tout de suite :** menu **⚙ → Sauvegardes automatiques…** Restaurer ajoute le contenu de la sauvegarde à tes données actuelles, sans rien supprimer.
+- **Si l'appli est vide**, l'écran de connexion propose de restaurer une sauvegarde, s'il y en a une sur l'appareil.
+- **Sur PC**, elles sont dans le dossier `sauvegardes`, à côté de tes données.
+- **Sur Android**, elles sont dans **Documents/Letterboxd Stats** et restent là même si tu désinstalles l'appli. Après une réinstallation, l'appli ne les voit plus dans sa liste : utilise **Recevoir le fichier de transfert** sur l'écran de connexion et choisis la plus récente. (Sur les anciennes versions d'Android, elles sont dans la mémoire de l'appli et disparaissent avec elle.)
+
+Ces copies restent sur l'appareil. Pour te protéger d'une panne ou d'une perte, garde aussi de temps en temps un fichier ailleurs, avec **⚙ → Envoyer mes données vers un autre appareil…**
+
+---
+
 ## Comment ça marche
 
 ```
@@ -474,11 +488,12 @@ Le fichier contient ton journal, les fiches des films déjà récupérées, tes 
   - `films.json` : les fiches des films gardées en mémoire ;
   - `reco.json` : les recommandations ;
   - `top500.json` et `popular.json` : les listes du Top 500 et des films populaires ;
+  - `sauvegardes/` : les 10 dernières sauvegardes automatiques ;
   - `window-profile/` : le profil de la fenêtre de l'application.
 - **Le dossier `data/` est exclu de git** (version « dossier ») par le fichier `.gitignore` : il ne part jamais sur GitHub.
 - **L'application contacte Letterboxd**, pour lire des pages publiques (fiches films, flux RSS, listes), et son serveur d'images pour les affiches. Pour les filmographies, elle interroge aussi **Wikidata** (la base ouverte de Wikipédia) : elle n'envoie que le nom du cinéaste ou de l'acteur et quelques titres de ses films. L'exe et l'appli Android interrogent aussi GitHub pour savoir si une nouvelle version existe : ils n'y envoient aucune donnée.
 - **Le serveur local n'écoute que sur `127.0.0.1`.** Il refuse les requêtes envoyées par d'autres sites.
-- **Pour tout effacer :** menu **⚙ → Déconnecter / effacer mes données**. Ton compte Letterboxd, lui, n'est jamais modifié : l'application ne fait que lire.
+- **Pour tout effacer :** menu **⚙ → Déconnecter / effacer mes données**. L'appli demande ensuite si tu veux aussi effacer les sauvegardes automatiques. Ton compte Letterboxd, lui, n'est jamais modifié : l'application ne fait que lire.
 
 ---
 
@@ -533,7 +548,7 @@ Variables d'environnement :
 | `public/native.mjs` | Appli Android : branche le cœur sur le réseau natif et le stockage du téléphone (sans effet sur PC) |
 | `public/index.html` · `style.css` · `app.js` | Interface : onglets, graphiques, modèle de recommandation, roue, quiz, image « Mon année », défi Top 500, duels, amis, transfert, thèmes |
 | `public/widget.html` · `widget.css` · `widget.js` · `widget-data.js` | Mini-fenêtre widget du PC ; `widget-data.js` prépare aussi les données du widget Android |
-| `android-widget/` · `tools/add-android-widget.mjs` | Widget d'écran d'accueil Android (Java + mises en page), ajouté au projet Capacitor pendant la construction |
+| `android-widget/` · `tools/add-android-widget.mjs` | Widget d'écran d'accueil Android et mise à jour intégrée (Java + mises en page), ajoutés au projet Capacitor pendant la construction |
 | `public/vendor/chart.umd.min.js` | [Chart.js](https://www.chartjs.org/) 4.4.7 (licence MIT) |
 | `tools/make-icon.mjs` | Génère `public/icon.ico` |
 | `tools/build-exe.mjs` · `.github/workflows/windows.yml` | Fabrication de l'exe Windows et sa construction automatique sur GitHub |
@@ -564,6 +579,8 @@ Variables d'environnement :
 | `POST /api/friend/rss` · `POST /api/friend/import` | Ajoute ou met à jour un ami par son pseudo (`{ "username": "…" }`) ou son export ZIP |
 | `POST /api/friend/enrich` · `POST /api/friend/remove` | Récupère les fiches de ses coups de cœur · retire un ami (`{ "id": "…" }`) |
 | `GET /api/backup` · `POST /api/restore` | Données à transférer · fusion des données reçues d'un autre appareil |
+| `GET /api/backups` · `POST /api/backups?name=…` | Liste des sauvegardes automatiques · en range une nouvelle (PC) |
+| `GET /api/backups/file?name=…` · `POST /api/backups/clear` | Lit une sauvegarde · les efface toutes (PC) |
 | `GET /api/prefs` · `POST /api/prefs` | Préférences partagées entre la fenêtre et le widget PC (thème) |
 
 ---

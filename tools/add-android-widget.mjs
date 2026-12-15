@@ -1,4 +1,4 @@
-// Ajoute le widget d'écran d'accueil au projet Android généré par Capacitor (lancé après « npx cap add android »).
+// Ajoute le widget d'écran d'accueil et la mise à jour intégrée au projet Android généré par Capacitor (lancé après « npx cap add android »).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,6 +24,8 @@ if (!xml.includes('.StatsWidget')) {
         </receiver>
     </application>`;
   xml = xml.replace(/\s*<\/application>/, receiver);
-  fs.writeFileSync(manifest, xml);
 }
-console.log('Widget Android ajouté (StatsWidget, WidgetBridge, MainActivity, ressources, manifeste).');
+// autorisation de proposer l'installation de la nouvelle version (AppUpdater)
+if (!xml.includes('REQUEST_INSTALL_PACKAGES')) xml = xml.replace(/\s*<\/manifest>/, '\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n</manifest>');
+fs.writeFileSync(manifest, xml);
+console.log('Widget Android ajouté (StatsWidget, WidgetBridge, AppUpdater, MainActivity, ressources, manifeste).');
