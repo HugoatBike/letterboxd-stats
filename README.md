@@ -183,11 +183,12 @@ Deux films : celui de droite est-il mieux ou moins bien noté par le public de L
 
 Va d'un acteur à un autre en passant par leurs films communs : choisis un film du premier, puis un acteur de ce film, et ainsi de suite, en un minimum de films.
 
-- **Trois niveaux :** le chemin le plus court passe par 2 films (facile), 3 (moyen) ou 4 (difficile).
+- **Trois niveaux :** le chemin le plus court passe par 2 films (facile), 3 (moyen) ou 4 (difficile). On part toujours d'un acteur très connu ; plus c'est difficile, moins l'arrivée l'est.
+- Les 24 films les plus connus de l'acteur s'affichent d'abord ; un bouton montre les autres.
 - **← Revenir** annule le dernier choix, et **Voir la solution** montre un des chemins les plus courts.
 - L'appli compte tes parties réussies, et celles gagnées avec le chemin le plus court.
 
-Le jeu ne connaît que les films dont l'appli a déjà lu la fiche (il en faut au moins 60) : deux acteurs peuvent avoir un autre film en commun qui n'y figure pas. Plus tu utilises l'appli, plus il s'enrichit.
+Le jeu utilise un catalogue de films connus livré avec l'appli (d'après [Wikidata](https://www.wikidata.org/)), complété par les fiches que l'appli a déjà lues : il marche dès la première ouverture. Deux acteurs peuvent avoir un autre film en commun, moins connu, qui n'y figure pas. Les acteurs présents dans un seul film ne sont pas proposés, puisqu'ils ne mènent nulle part.
 
 ### Mon profil
 
@@ -536,6 +537,7 @@ Variables d'environnement :
 | `public/vendor/chart.umd.min.js` | [Chart.js](https://www.chartjs.org/) 4.4.7 (licence MIT) |
 | `tools/make-icon.mjs` | Génère `public/icon.ico` |
 | `tools/build-exe.mjs` · `.github/workflows/windows.yml` | Fabrication de l'exe Windows et sa construction automatique sur GitHub |
+| `tools/make-casts.mjs` · `public/vendor/casts.json` | Films connus et leurs acteurs pour « Relie les acteurs » (Wikidata, CC0) et script qui les génère |
 | `tools/make-world-map.mjs` · `public/vendor/world-map.js` | Carte du monde (Natural Earth, domaine public) et script qui la génère |
 | `tools/build-www.mjs` | Prépare `www/`, le contenu de l'appli Android (interface + cœur + scripts Capacitor) |
 | `tools/make-android-assets.mjs` | Génère l'icône et l'écran de lancement Android (`assets/`) |

@@ -2692,19 +2692,49 @@ function hiloAnswer(up) {
 }
 
 /* ===== Relie les acteurs ===== */
-// Deux acteurs, reliés de film en film. Le graphe vient des distributions déjà lues par l'appli.
-const LK = { g: null, level: 2, on: false, a: '', b: '', min: 0, path: [], film: null, end: null };
+// Deux acteurs, reliés de film en film. Le graphe réunit le catalogue livré avec l'appli
+// (vendor/casts.json, tiré de Wikidata par tools/make-casts.mjs) et les fiches déjà lues.
+const LK = { g: null, level: 2, on: false, a: '', b: '', min: 0, path: [], film: null, end: null, all: false };
 const LK_LEVELS = [[2, 'Facile'], [3, 'Moyen'], [4, 'Difficile']];
-const LK_MIN_FILMS = 60;
+const LK_MIN_FILMS = 60, LK_SHOW = 24;
+let lkCatalog = null;
 async function linkGraph() {
-  const films = await api('casts'), by = new Map();
+  lkCatalog ||= await fetch('vendor/casts.json').then(r => r.ok ? r.json() : null).catch(() => null);
+  const cat = lkCatalog || { stars: 0, names: [], films: [] }, key = f => f.title.toLowerCase() + '|' + f.year;
+  let films = cat.films.map(([slug, title, year, n, cast]) => ({ slug, title, year, n, actors: cast.map(i => cat.names[i]) }));
+  const bySlug = new Map(films.map(f => [f.slug, f])), byKey = new Map(films.map(f => [key(f), f]));
+  for (const m of await api('casts')) {
+    const f = bySlug.get(m.slug) || byKey.get(key(m));
+    if (f) { f.slug = m.slug; f.poster = m.poster; f.title = m.title; f.actors = [...new Set([...f.actors, ...m.actors])]; }
+    else films.push({ ...m, n: Math.round(Math.sqrt(m.n) / 15) }); // même échelle que le catalogue
+  }
+  // un acteur présent dans un seul film est une impasse : on ne le propose pas
+  const count = new Map();
+  for (const f of films) for (const n of f.actors) count.set(n, (count.get(n) || 0) + 1);
+  for (const f of films) f.actors = f.actors.filter(n => count.get(n) > 1).sort((x, y) => count.get(y) - count.get(x));
+  films = films.filter(f => f.actors.length > 1);
+  const by = new Map();
   for (const f of films) for (const n of f.actors) (by.get(n) || by.set(n, []).get(n)).push(f);
   for (const l of by.values()) l.sort((x, y) => y.n - x.n);
-  // têtes d'affiche de films très vus : des noms que le joueur a des chances de connaître
-  const fame = new Map();
-  for (const f of films) f.actors.slice(0, 5).forEach((n, i) => fame.set(n, (fame.get(n) || 0) + f.n / (i + 1)));
-  const stars = [...fame].filter(([n]) => by.get(n).length > 1).sort((x, y) => y[1] - x[1]).slice(0, 150).map(x => x[0]);
+  let stars = cat.names.slice(0, cat.stars).filter(n => by.has(n));
+  if (!stars.length) stars = [...by].sort((x, y) => y[1].length - x[1].length).slice(0, 150).map(x => x[0]);
   return { films, by, stars };
+}
+// affiches des films pas encore lus : demandées seulement pour les vignettes visibles, trois à la fois
+const LKP = { q: [], busy: 0, seen: null };
+function linkPosters() {
+  LKP.seen?.disconnect(); LKP.q = [];
+  LKP.seen = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { LKP.seen.unobserve(e.target); LKP.q.push(e.target); } linkPosterNext(); });
+  document.querySelectorAll('#linkBody [data-need]').forEach(el => LKP.seen.observe(el));
+}
+async function linkPosterNext() {
+  while (LKP.busy < 3 && LKP.q.length) {
+    const el = LKP.q.shift(), f = LK.g.by.get(LK.path.at(-1).actor)?.[+el.dataset.i];
+    if (!el.isConnected || !f || f.poster) continue;
+    LKP.busy++;
+    api('film?slug=' + f.slug).then(m => { f.poster = m.poster; if (m.poster && el.isConnected) el.querySelector('.ph').outerHTML = poster(m); })
+      .catch(() => { f.noPoster = true; }).finally(() => { LKP.busy--; linkPosterNext(); });
+  }
 }
 // nombre de films entre « from » et tous les autres, avec le chemin pour revenir
 function linkReach(g, from) {
@@ -2718,7 +2748,10 @@ function linkReach(g, from) {
 function linkPair(g, level) {
   for (let want = level; want >= 2; want--) { // pas de paire aussi éloignée : on rapproche
     for (const a of shuffle([...g.stars]).slice(0, 40)) {
-      const reach = linkReach(g, a), ok = g.stars.filter(b => reach.get(b)?.d === want);
+      const reach = linkReach(g, a), at = b => reach.get(b)?.d === want;
+      let ok = g.stars.filter(at);
+      // les vedettes sont presque toutes à deux films l'une de l'autre : plus loin, l'arrivée est un acteur moins connu
+      if (ok.length < 5) ok = [...g.by.keys()].filter(b => b !== a && g.by.get(b).length >= 4 && at(b)).sort((x, y) => g.by.get(y).length - g.by.get(x).length).slice(0, 40);
       if (ok.length) return { a, b: ok[Math.floor(rnd() * ok.length)], min: want };
     }
   }
@@ -2738,10 +2771,10 @@ function linkHome() {
 async function linkStart(btn) {
   btn.disabled = true;
   try {
-    const g = await linkGraph(); // relu à chaque partie : il s'enrichit avec les fiches consultées
+    const g = await linkGraph(); // refait à chaque partie : il s'enrichit avec les fiches consultées
     const pair = g.films.length >= LK_MIN_FILMS ? linkPair(g, LK.level) : null;
     if (!pair) throw new Error(`Il faut au moins ${LK_MIN_FILMS} fiches de films : importe ton historique, lance « Pour toi » ou fais quelques quiz.`);
-    Object.assign(LK, { g, on: true, film: null, end: null, ...pair, path: [{ actor: pair.a }] });
+    Object.assign(LK, { g, on: true, film: null, end: null, all: false, ...pair, path: [{ actor: pair.a }] });
     linkRender();
   } catch (e) { toast(e.message, true, 7000); }
   btn.disabled = false;
@@ -2763,14 +2796,16 @@ function linkRender() {
     const been = new Set(LK.path.map(s => s.actor));
     main = `<h4>Avec qui continuer, dans ${esc(LK.film.title)} ?</h4><div class="lkcast">${LK.film.actors.map((a, i) => been.has(a) ? '' : `<button data-lk="actor" data-i="${i}">${esc(a)}<small>${filmsWord(LK.g.by.get(a).length)}</small></button>`).join('')}</div>`;
   } else {
-    const used = new Set(LK.path.map(s => s.film?.slug));
-    main = `<h4>Un film avec ${esc(here)}</h4><div class="pgrid">${LK.g.by.get(here).map((f, i) => used.has(f.slug) ? '' : `<button class="pf" data-lk="film" data-i="${i}">${poster(f)}<div class="t">${esc(f.title)}<span>${f.year || ''}</span></div></button>`).join('')}</div>`;
+    const used = new Set(LK.path.map(s => s.film?.slug)), list = LK.g.by.get(here), max = LK.all ? Infinity : LK_SHOW;
+    main = `<h4>Un film avec ${esc(here)}</h4><div class="pgrid">${list.map((f, i) => i >= max || used.has(f.slug) ? '' : `<button class="pf" data-lk="film" data-i="${i}" ${f.poster || f.noPoster ? '' : 'data-need'}>${poster(f)}<div class="t">${esc(f.title)}<span>${f.year || ''}</span></div></button>`).join('')}</div>
+      ${list.length > max ? `<div class="row" style="justify-content:center;margin-top:14px"><button class="btn ghost" data-lk="all">Voir ses ${list.length} films</button></div>` : ''}`;
   }
   $('#linkBody').innerHTML = `<div class="card lkcard">
     <div class="qhead"><span>Relie <b class="lka">${esc(LK.a)}</b> à <b class="lka">${esc(LK.b)}</b></span><span class="muted">${filmsWord(n + (LK.film ? 1 : 0))} · possible en ${LK.min}</span></div>
     ${trail}${main}
     ${done ? '' : `<div class="row between lkfoot"><button class="btn ghost" data-lk="back" ${n || LK.film ? '' : 'disabled'}>← Revenir</button><button class="btn ghost" data-lk="give">Voir la solution</button></div>`}
   </div>`;
+  linkPosters();
 }
 function linkAct(b) {
   const act = b.dataset.lk, i = +b.dataset.i;
@@ -2778,6 +2813,8 @@ function linkAct(b) {
   if (act === 'start') return linkStart(b);
   if (act === 'home') { LK.on = false; return linkHome(); }
   if (!LK.on || LK.end) return;
+  if (act === 'all') { LK.all = true; return linkRender(); }
+  LK.all = false;
   if (act === 'film') {
     const f = LK.g.by.get(LK.path.at(-1).actor)[i];
     if (f.actors.includes(LK.b)) { // l'arrivée joue dedans : c'est gagné
