@@ -181,7 +181,7 @@ La série, les films du jour et les badges sont gardés sur chaque appareil, et 
 
 <img src="docs/captures/plus-ou-moins.png" width="900" alt="Plus ou moins : deux films, lequel est le mieux noté par le public ?">
 
-Deux films : celui de droite est-il mieux ou moins bien noté par le public de Letterboxd que celui de gauche ? Une erreur et la partie s'arrête. Les notes se resserrent à mesure que tu avances, et ton record est gardé. Les films viennent de ton historique, de ta watchlist et de tes recommandations (il en faut au moins 20).
+Deux films : celui de droite est-il mieux ou moins bien noté par le public de Letterboxd que celui de gauche ? Une erreur et la partie s'arrête. Les notes se resserrent à mesure que tu avances, et ton record est gardé. Les films sont tirés parmi les 7 800 du catalogue livré avec l'appli ; leurs notes sont lues sur Letterboxd pendant la partie. Sans connexion, le jeu se rabat sur ton historique, ta watchlist et tes recommandations.
 
 ### Relie les acteurs
 
@@ -189,7 +189,7 @@ Deux films : celui de droite est-il mieux ou moins bien noté par le public de L
 
 Va d'un acteur à un autre en passant par leurs films communs : choisis un film du premier, puis un acteur de ce film, et ainsi de suite, en un minimum de films.
 
-- **Trois niveaux :** le chemin le plus court passe par 2 films (facile), 3 (moyen) ou 4 (difficile). On part toujours d'un acteur très connu ; plus c'est difficile, moins l'arrivée l'est.
+- **Trois niveaux, selon la célébrité des deux acteurs :** très connus (facile), assez connus (moyen) ou très peu connus (difficile). Le chemin le plus court passe par 2 films en facile, 2 ou 3 en moyen, 3 ou plus en difficile.
 - Les 24 films les plus connus de l'acteur s'affichent d'abord ; un bouton montre les autres.
 - **← Revenir** annule le dernier choix, et **Voir la solution** montre un des chemins les plus courts.
 - L'appli compte tes parties réussies, et celles gagnées avec le chemin le plus court.
@@ -264,7 +264,7 @@ Devine le film en 10 questions, avec 4 propositions à chaque fois. Avec l'indic
   - **résumé**, avec les mots du titre cachés ;
   - **acteurs** : six noms qui apparaissent un à un, du moins connu à la tête d'affiche ;
   - **mélange** des quatre.
-- **Films utilisés :** Top 100, Top 500, **populaires** (près de 900 films vus par plus d'un million de membres de Letterboxd, bien notés ou non) ou **tes propres films vus**. La liste des films populaires est [tenue à jour par @alexanderh](https://letterboxd.com/alexanderh/list/letterboxd-one-million-watched-club/) sur Letterboxd, et relue une fois par mois.
+- **Films utilisés :** **tous** (les 7 800 films du catalogue livré avec l'appli, des classiques aux plus rares), Top 100, Top 500, **populaires** (près de 900 films vus par plus d'un million de membres de Letterboxd, bien notés ou non) ou **tes propres films vus**. La liste des films populaires est [tenue à jour par @alexanderh](https://letterboxd.com/alexanderh/list/letterboxd-one-million-watched-club/) sur Letterboxd, et relue une fois par mois.
 - **Points :** chaque question rapporte jusqu'à 100 points, et un peu moins à mesure que les secondes passent (20 secondes par question).
 - **Indice :** affiche le réalisateur, mais divise les points de la question par deux.
 - **Difficulté :** les mauvaises réponses sont des films de la même époque que la bonne.
@@ -574,7 +574,7 @@ Variables d'environnement :
 | `public/vendor/chart.umd.min.js` | [Chart.js](https://www.chartjs.org/) 4.4.7 (licence MIT) |
 | `tools/make-icon.mjs` | Génère `public/icon.ico` |
 | `tools/build-exe.mjs` · `.github/workflows/windows.yml` | Fabrication de l'exe Windows et sa construction automatique sur GitHub |
-| `tools/make-casts.mjs` · `public/vendor/casts.json` | Films connus et leurs acteurs pour « Relie les acteurs » (Wikidata, CC0) et script qui les génère |
+| `tools/make-casts.mjs` · `public/vendor/casts.json` | Catalogue des jeux : films connus, leurs acteurs et leur niveau de célébrité (Wikidata, CC0) et script qui les génère |
 | `tools/make-world-map.mjs` · `public/vendor/world-map.js` | Carte du monde (Natural Earth, domaine public) et script qui la génère |
 | `tools/build-www.mjs` | Prépare `www/`, le contenu de l'appli Android (interface + cœur + scripts Capacitor) |
 | `tools/make-android-assets.mjs` | Génère l'icône et l'écran de lancement Android (`assets/`) |

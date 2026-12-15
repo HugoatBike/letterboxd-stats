@@ -1,6 +1,6 @@
-// Génère public/vendor/casts.json : films connus et leurs acteurs, pour le jeu « Relie les acteurs ».
+// Génère public/vendor/casts.json : films connus et leurs acteurs, pour les jeux (Quiz, Plus ou moins ?, Relie les acteurs).
 // Source : Wikidata (données libres, CC0). Usage : node tools/make-casts.mjs [popular.json]
-// popular.json (liste « populaires » lue par l'appli, dans son dossier de données) sert à choisir les vedettes.
+// popular.json (liste « populaires » lue par l'appli, dans son dossier de données) sert à repérer les acteurs les plus connus.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,7 +8,9 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const MIN_LINKS = 20, MAX_CAST = 25, STARS = 300;
+const MIN_LINKS = 20, MAX_CAST = 25;
+// difficulté de « Relie les acteurs » : rangs de célébrité retenus, parmi les acteurs vus dans au moins 3 films du catalogue
+const LEVELS = [[0, 150], [500, 2000], [6000, Infinity]]; // très connus, entre les deux, très peu connus
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // chaque réponse est gardée sur le disque : relancé après une coupure, le script reprend où il en était
 // (supprimer ce dossier pour repartir de données fraîches)
@@ -67,15 +69,19 @@ for (const f of list) for (const p of f.cast) count.set(p, (count.get(p) || 0) +
 for (const f of list) f.cast = f.cast.filter(p => count.get(p) > 1);
 const keep = list.filter(f => f.cast.length > 1).sort((x, y) => y.n - x.n);
 
-// vedettes : ceux qu'on voit le plus dans les films populaires
+// célébrité : présence dans les Wikipédias du monde, dans les films populaires et dans le catalogue
 let pop = null;
 try { const j = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')); pop = new Set((j.films || j.items || j).map(f => f.slug)); } catch { console.log('sans liste des films populaires'); }
-const fame = new Map();
-for (const f of keep) if (!pop || pop.has(f.slug)) for (const p of f.cast) fame.set(p, (fame.get(p) || 0) + 1);
-const stars = [...fame].filter(([p]) => count.get(p) >= 8).sort((x, y) => y[1] - x[1] || people.get(y[0]).links - people.get(x[0]).links).slice(0, STARS).map(x => x[0]);
+const popular = new Map();
+for (const f of keep) if (pop?.has(f.slug)) for (const p of f.cast) popular.set(p, (popular.get(p) || 0) + 1);
+// présence dans les Wikipédias limitée selon le nombre de films : un président ou un chanteur vu dans trois films n'est pas une vedette de cinéma
+const fame = p => Math.log(1 + Math.min(people.get(p).links, 6 * count.get(p))) + 1.1 * Math.log(1 + (popular.get(p) || 0)) + .5 * Math.log(count.get(p));
+const all = [...new Set(keep.flatMap(f => f.cast))];
+const ranked = all.filter(p => count.get(p) >= 3 && people.get(p).links <= 25 * count.get(p)).sort((x, y) => fame(y) - fame(x) || (x < y ? -1 : 1));
+const tiers = LEVELS.map(([from, to]) => ranked.slice(from, to));
 
-const ids = [...new Set([...stars, ...keep.flatMap(f => f.cast)])], at = new Map(ids.map((p, i) => [p, i]));
-const out = { stars: stars.length, names: ids.map(p => people.get(p).name), films: keep.map(f => [f.slug, f.title, f.year, f.n, f.cast.map(p => at.get(p))]) };
+const ids = [...new Set([...tiers.flat(), ...all])], at = new Map(ids.map((p, i) => [p, i])); // les noms commencent par les trois niveaux
+const out = { levels: tiers.map(t => t.length), names: ids.map(p => people.get(p).name), films: keep.map(f => [f.slug, f.title, f.year, f.n, f.cast.map(p => at.get(p))]) };
 const file = path.join(ROOT, 'public', 'vendor', 'casts.json');
 fs.writeFileSync(file, JSON.stringify(out));
 console.log(`${keep.length} films, ${ids.length} acteurs, ${Math.round(fs.statSync(file).size / 1024)} Ko`);

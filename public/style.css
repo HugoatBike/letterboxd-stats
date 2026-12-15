@@ -813,7 +813,7 @@ body.storyon { overflow: hidden; }
 .hrow.ko em { color: var(--red); font-weight: 600; }
 .hwarn { color: var(--lb-orange); font-weight: 600; }
 @media (max-width: 720px) {
-  #quizMode { flex-wrap: wrap; }
+  #quizMode, #quizPool { flex-wrap: wrap; }
   .qcast li { padding: 9px 14px; font-size: 15px; }
   .lkcast { grid-template-columns: 1fr; }
 }

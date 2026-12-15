@@ -340,10 +340,19 @@ function ratings({ entries, films }) {
     type: 'scatter',
     data: { datasets: [
       { label: 'Films', data: both.map(f => ({ x: f.m.avgRating, y: f.r, f })), backgroundColor: alpha(SER(1), .55), borderColor: css('--surface-1'), borderWidth: 1, pointRadius: 5, pointHoverRadius: 8, pointHoverBackgroundColor: SER(1) },
-      { type: 'line', label: 'Même note que le public', data: [{ x: .5, y: .5 }, { x: 5, y: 5 }], borderColor: css('--text-tertiary'), borderDash: [4, 4], borderWidth: 1, pointRadius: 0 },
+      { type: 'line', label: 'Même note que le public', data: [{ x: .5, y: .5 }, { x: 5, y: 5 }], borderColor: css('--text-tertiary'), borderDash: [4, 4], borderWidth: 1, pointRadius: 0, pointHitRadius: 0 },
     ] },
     options: {
-      plugins: { legend: { position: 'top', align: 'end' }, tooltip: { filter: i => i.datasetIndex === 0, callbacks: { title: it => `${it[0].raw.f.name} (${it[0].raw.f.year || '?'})`, label: c => [`Toi : ${String(c.raw.y).replace('.', ',')} ★`, `Public : ${c.raw.x.toFixed(2).replace('.', ',')} ★`] } } },
+      interaction: { mode: 'nearest', intersect: true }, // le mode par défaut des nuages de points prend tous les points superposés
+      plugins: { legend: { position: 'top', align: 'end' }, tooltip: {
+        // uniquement le point le plus proche ; plusieurs titres seulement si les films ont exactement les mêmes notes
+        filter: (i, _, all) => i.datasetIndex === 0 && i.raw.x === all[0].raw.x && i.raw.y === all[0].raw.y,
+        callbacks: {
+          title: it => it.map(i => `${i.raw.f.name} (${i.raw.f.year || '?'})`),
+          beforeBody: ([i]) => [`Toi : ${String(i.raw.y).replace('.', ',')} ★`, `Public : ${i.raw.x.toFixed(2).replace('.', ',')} ★`],
+          label: () => [],
+        },
+      } },
       scales: { x: axis({ min: .5, max: 5, title: { display: true, text: 'Note moyenne Letterboxd' } }), y: axis({ min: 0, max: 5.3, afterBuildTicks: a => { a.ticks = [0, 1, 2, 3, 4, 5].map(value => ({ value })); }, title: { display: true, text: 'Ta note' } }) },
     },
   } : null, both.length ? '' : NEEDS_META);
@@ -989,7 +998,10 @@ function renderHistory() {
 }
 
 /* ===== Quiz ===== */
-const Q = { mode: 'poster', pool: '100', all: [], order: [], cursor: 0, qs: [], i: 0, score: 0, streak: 0, results: [], t0: 0, raf: 0, answered: true, hint: false, cur: null, DUR: 20000, N: 10 };
+// les 7 800 films connus livrés avec l'appli, et leurs acteurs (vendor/casts.json, tiré de Wikidata par tools/make-casts.mjs)
+let catalogData = null;
+const catalog = async () => catalogData ||= await fetch('vendor/casts.json').then(r => r.ok ? r.json() : null).catch(() => null);
+const Q = { mode: 'poster', pool: 'all', all: [], order: [], cursor: 0, qs: [], i: 0, score: 0, streak: 0, results: [], t0: 0, raf: 0, answered: true, hint: false, cur: null, DUR: 20000, N: 10 };
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 // « Image du film » se joue sans fin : une erreur permise, la deuxième termine la partie
 const ERR_MAX = 1;
@@ -1002,7 +1014,7 @@ const quizBests = () => JSON.parse(localStorage.getItem('lbx-quiz-best') || '{}'
 function quiz() {
   $('#quizRules').textContent = endless() ? "Partie sans fin, 4 propositions à chaque fois. Tu as droit à une seule erreur : à la deuxième, c'est perdu. Un temps écoulé compte comme une erreur." : `${Q.N} questions, 4 propositions à chaque fois.`;
   if (Q.mode === 'cast') $('#quizRules').textContent += ' Les acteurs apparaissent un par un, des seconds rôles à la tête d\'affiche.';
-  $('#quizNote').textContent = Q.pool === 'pop' ? "Populaires : les films vus par plus d'un million de membres de Letterboxd, les bons comme les mauvais." : '';
+  $('#quizNote').textContent = Q.pool === 'pop' ? "Populaires : les films vus par plus d'un million de membres de Letterboxd, les bons comme les mauvais." : Q.pool === 'all' ? `Tous : les ${catalogData ? fmt(catalogData.films.length) : '7 800'} films du catalogue de l'appli, des classiques aux plus rares.` : '';
   const b = quizBests()[quizKey()];
   $('#quizBest').textContent = b != null ? `Ton record dans ce mode : ${fmt(b)} points${endless() ? '' : ` sur ${Q.N * 100}`}.` : 'Pas encore de record dans ce mode.';
 }
@@ -1010,6 +1022,12 @@ function quiz() {
 async function quizPool() {
   if (Q.pool === 'mine') {
     return Object.values(S.lib.films).filter(f => f.watched && f.slug).map(f => ({ slug: f.slug, name: f.name, year: f.year }));
+  }
+  if (Q.pool === 'all') {
+    const cat = await catalog();
+    if (!cat) throw new Error('Le catalogue de films ne se charge pas. Choisis un autre groupe de films.');
+    Q.casts ||= new Map(cat.films.map(f => [f[0], f[4]]));
+    return Q.films ||= cat.films.map(([slug, name, year]) => ({ slug, name, year }));
   }
   if (Q.pool === 'pop') return (Q.popular ||= await api('popular')).films;
   if (!W.top) W.top = await api('top500');
@@ -1022,7 +1040,7 @@ const bigWords = s => new Set(String(s).toLowerCase().split(/[^\p{L}\p{N}]+/u).f
 function sameCast(f, x, m) {
   const a = bigWords(f.name), b = bigWords(x.name);
   if ([...a].some(w => b.has(w))) return true;
-  const shown = m.actors.slice(0, CAST_N), other = S.meta[x.slug]?.actors || [];
+  const shown = m.actors.slice(0, CAST_N), other = S.meta[x.slug]?.actors || (Q.casts?.get(x.slug) || []).map(i => catalogData.names[i]);
   return shown.filter(n => other.includes(n)).length >= 2;
 }
 function quizChoices(f, cast) {
@@ -1997,7 +2015,7 @@ function wire() {
   $('#healthRun').onclick = runHealth;
   $('#healthClose').onclick = () => $('#healthDlg').close();
   $('#healthDlg').onclick = e => { if (e.target === $('#healthDlg')) $('#healthDlg').close(); }; // clic à côté de la fenêtre
-  $('#hiloBody').onclick = e => { const b = e.target.closest('[data-hl]'); if (!b) return; if (b.dataset.hl === 'start') hiloStart(); else hiloAnswer(b.dataset.hl === 'up'); };
+  $('#hiloBody').onclick = e => { const b = e.target.closest('[data-hl]'); if (!b) return; if (b.dataset.hl === 'start') hiloStart(b); else hiloAnswer(b.dataset.hl === 'up'); };
   document.addEventListener('keydown', e => {
     if (S.tab !== 'hilo' || !HL.on || e.target.matches?.('input, select, textarea')) return;
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); hiloAnswer(e.key === 'ArrowUp'); }
@@ -2712,7 +2730,7 @@ function drawPersona(st) {
 }
 
 /* ===== Plus ou moins ? ===== */
-const HL = { on: false, lock: false, run: 0, pool: [], cur: null, next: null, score: 0, recent: [] };
+const HL = { on: false, lock: false, run: 0, order: [], busy: 0, miss: 0, filling: null, pool: [], cur: null, next: null, score: 0, recent: [] };
 const hiloBest = () => +(localStorage.getItem('lbx-hilo-best') || 0);
 // la note affichée a deux décimales : l'écart minimal évite les ex æquo
 const hiloGap = () => Math.max(.05, .5 - .04 * HL.score);
@@ -2722,23 +2740,55 @@ function hilo() {
     <p class="sub">Le film de droite est-il mieux ou moins bien noté par le public de Letterboxd que celui de gauche ? Une erreur et c'est fini. Les notes se resserrent à mesure que tu avances. Raccourcis : ↑ et ↓.</p>
     <button class="btn big" data-hl="start">Commencer</button>${hiloBest() ? `<p class="muted qbest">Ton record : ${hiloBest()}</p>` : ''}</div>`;
 }
+// Les films viennent du catalogue. Leur note n'y est pas : les fiches sont lues au fil de la partie, avec une petite avance.
+const HL_AHEAD = 14, hiloOk = m => m.avgRating && m.poster && (m.ratingCount || 0) >= 1000;
+const hiloFresh = () => HL.pool.filter(m => !HL.recent.includes(m.slug));
+async function hiloFill() {
+  const cat = await catalog();
+  if (!cat) { HL.miss = 99; return; }
+  const worker = async () => {
+    while (hiloFresh().length < HL_AHEAD && HL.miss < 10) {
+      if (!HL.order.length) HL.order = shuffle(cat.films.map(f => f[0]));
+      const slug = HL.order.pop();
+      try { const m = await api('film?slug=' + encodeURIComponent(slug)); HL.miss = 0; if (hiloOk(m) && !HL.pool.some(x => x.slug === m.slug)) HL.pool.push(m); }
+      catch { HL.miss++; } // dix échecs de suite : pas de connexion, on joue avec les fiches déjà lues
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+}
+const hiloRefill = () => HL.filling ||= hiloFill().finally(() => { HL.filling = null; });
+const hiloKnown = () => Object.values(S.meta).filter(hiloOk);
 function hiloPick() {
-  const ok = HL.pool.filter(m => m.slug !== HL.cur.slug && Math.abs(m.avgRating - HL.cur.avgRating) >= .05);
-  const fresh = ok.filter(m => !HL.recent.includes(m.slug)), base = fresh.length ? fresh : ok;
+  const far = m => m.slug !== HL.cur.slug && Math.abs(m.avgRating - HL.cur.avgRating) >= .05;
+  let base = hiloFresh().filter(far);
+  if (!base.length) base = hiloKnown().filter(m => far(m) && !HL.recent.includes(m.slug));
+  if (!base.length) base = [...HL.pool, ...hiloKnown()].filter(far); // tout est passé : on reprend d'anciens films
   const wide = base.filter(m => Math.abs(m.avgRating - HL.cur.avgRating) >= hiloGap());
   let list = wide.length ? wide : base;
-  if (HL.score >= 5) list = [...list].sort((a, b) => Math.abs(a.avgRating - HL.cur.avgRating) - Math.abs(b.avgRating - HL.cur.avgRating)).slice(0, 25); // plus serré
+  if (HL.score >= 5) list = [...list].sort((a, b) => Math.abs(a.avgRating - HL.cur.avgRating) - Math.abs(b.avgRating - HL.cur.avgRating)).slice(0, 5); // plus serré
   const m = list[Math.floor(rnd() * list.length)];
-  HL.recent.push(m.slug); HL.recent = HL.recent.slice(-40);
+  hiloSeen(m);
   return m;
 }
-function hiloStart() {
-  HL.pool = Object.values(S.meta).filter(m => m.avgRating && m.poster && (m.ratingCount || 0) >= 1000);
-  if (HL.pool.length < 20 || new Set(HL.pool.map(m => m.avgRating)).size < 5) return toast('Il faut au moins 20 fiches de films : importe ton historique ou lance une recherche dans « Pour toi ».', true, 7000);
-  Object.assign(HL, { on: true, lock: false, run: HL.run + 1, score: 0, recent: [] });
-  HL.cur = HL.pool[Math.floor(rnd() * HL.pool.length)]; HL.recent.push(HL.cur.slug);
-  HL.next = hiloPick();
-  hiloRender();
+function hiloSeen(m) { HL.recent.push(m.slug); HL.recent = HL.recent.slice(-200); hiloRefill(); }
+async function hiloStart(btn) {
+  if (HL.starting) return;
+  HL.starting = true; HL.miss = 0;
+  if (btn) { btn.disabled = true; btn.textContent = 'Préparation…'; }
+  try {
+    const fill = hiloRefill().then(() => true);
+    while (hiloFresh().length < 6 && !await Promise.race([fill, new Promise(r => setTimeout(r, 150, false))])); // six films suffisent pour commencer
+    if (hiloFresh().length < 6) { // pas de connexion : les fiches déjà lues
+      const known = hiloKnown();
+      if (known.length < 20 || new Set(known.map(m => m.avgRating)).size < 5) throw new Error('Impossible de lire les films pour le moment : vérifie ta connexion, puis réessaie.');
+      HL.pool = [...HL.pool, ...known.filter(m => !HL.pool.some(x => x.slug === m.slug))]; HL.recent = [];
+    }
+    Object.assign(HL, { on: true, lock: false, run: HL.run + 1, score: 0 });
+    const l = hiloFresh(); HL.cur = l[Math.floor(rnd() * l.length)]; hiloSeen(HL.cur);
+    HL.next = hiloPick();
+    hiloRender();
+  } catch (e) { toast(e.message, true, 7000); if (btn) { btn.disabled = false; btn.textContent = 'Commencer'; } }
+  HL.starting = false;
 }
 function hiloRender(result) {
   const side = (m, note) => `<div class="hlside">${poster(m)}<div class="hlt">${esc(m.title)}<span>${m.year || ''}</span></div>${note}</div>`;
@@ -2876,15 +2926,17 @@ async function initReminder() {
 }
 
 /* ===== Relie les acteurs ===== */
-// Deux acteurs, reliés de film en film. Le graphe réunit le catalogue livré avec l'appli
-// (vendor/casts.json, tiré de Wikidata par tools/make-casts.mjs) et les fiches déjà lues.
-const LK = { g: null, level: 2, on: false, a: '', b: '', min: 0, path: [], film: null, end: null, all: false };
-const LK_LEVELS = [[2, 'Facile'], [3, 'Moyen'], [4, 'Difficile']];
+// Deux acteurs, reliés de film en film. Le graphe réunit le catalogue livré avec l'appli et les fiches déjà lues.
+const LK = { g: null, level: 0, on: false, a: '', b: '', min: 0, path: [], film: null, end: null, all: false };
+// la difficulté, c'est la célébrité des deux acteurs ; hops : longueurs acceptées pour le chemin le plus court
+const LK_LEVELS = [
+  { name: 'Facile', hops: [2], text: 'Deux acteurs très connus.' },
+  { name: 'Moyen', hops: [2, 3], text: 'Deux acteurs assez connus : leur visage te dira souvent plus que leur nom.' },
+  { name: 'Difficile', hops: [3, 4, 5], text: 'Deux acteurs très peu connus, pour les spécialistes.' },
+];
 const LK_MIN_FILMS = 60, LK_SHOW = 24;
-let lkCatalog = null;
 async function linkGraph() {
-  lkCatalog ||= await fetch('vendor/casts.json').then(r => r.ok ? r.json() : null).catch(() => null);
-  const cat = lkCatalog || { stars: 0, names: [], films: [] }, key = f => f.title.toLowerCase() + '|' + f.year;
+  const cat = await catalog() || { levels: [], names: [], films: [] }, key = f => f.title.toLowerCase() + '|' + f.year;
   let films = cat.films.map(([slug, title, year, n, cast]) => ({ slug, title, year, n, actors: cast.map(i => cat.names[i]) }));
   const bySlug = new Map(films.map(f => [f.slug, f])), byKey = new Map(films.map(f => [key(f), f]));
   for (const m of await api('casts')) {
@@ -2900,9 +2952,13 @@ async function linkGraph() {
   const by = new Map();
   for (const f of films) for (const n of f.actors) (by.get(n) || by.set(n, []).get(n)).push(f);
   for (const l of by.values()) l.sort((x, y) => y.n - x.n);
-  let stars = cat.names.slice(0, cat.stars).filter(n => by.has(n));
-  if (!stars.length) stars = [...by].sort((x, y) => y[1].length - x[1].length).slice(0, 150).map(x => x[0]);
-  return { films, by, stars };
+  let at = 0;
+  let tiers = cat.levels.map(n => cat.names.slice(at, at += n).filter(x => by.has(x)));
+  if (!tiers.length) { // sans catalogue : d'après le nombre de films
+    const l = [...by].sort((x, y) => y[1].length - x[1].length).map(x => x[0]), k = Math.ceil(l.length / 3);
+    tiers = [l.slice(0, k), l.slice(k, 2 * k), l.slice(2 * k)];
+  }
+  return { films, by, tiers };
 }
 // affiches des films pas encore lus : demandées seulement pour les vignettes visibles, trois à la fois
 const LKP = { q: [], busy: 0, seen: null };
@@ -2930,13 +2986,11 @@ function linkReach(g, from) {
   return seen;
 }
 function linkPair(g, level) {
-  for (let want = level; want >= 2; want--) { // pas de paire aussi éloignée : on rapproche
-    for (const a of shuffle([...g.stars]).slice(0, 40)) {
-      const reach = linkReach(g, a), at = b => reach.get(b)?.d === want;
-      let ok = g.stars.filter(at);
-      // les vedettes sont presque toutes à deux films l'une de l'autre : plus loin, l'arrivée est un acteur moins connu
-      if (ok.length < 5) ok = [...g.by.keys()].filter(b => b !== a && g.by.get(b).length >= 4 && at(b)).sort((x, y) => g.by.get(y).length - g.by.get(x).length).slice(0, 40);
-      if (ok.length) return { a, b: ok[Math.floor(rnd() * ok.length)], min: want };
+  const tier = g.tiers[level], { hops } = LK_LEVELS[level];
+  for (const any of [false, true]) { // aucune paire à la bonne distance : on accepte toutes les autres
+    for (const a of shuffle([...tier]).slice(0, 40)) {
+      const reach = linkReach(g, a), ok = tier.filter(b => { const d = reach.get(b)?.d; return any ? d >= 2 : hops.includes(d); });
+      if (ok.length) { const b = ok[Math.floor(rnd() * ok.length)]; return { a, b, min: reach.get(b).d }; }
     }
   }
   return null;
@@ -2948,7 +3002,8 @@ function linkHome() {
   const st = linkStats();
   $('#linkBody').innerHTML = `<div class="card qend"><h3>Relie les acteurs</h3>
     <p class="sub">Va d'un acteur à un autre en passant par leurs films communs : choisis un film du premier, puis un acteur de ce film, et ainsi de suite, en un minimum de films.</p>
-    <div class="seg" role="group" aria-label="Difficulté">${LK_LEVELS.map(([v, n]) => `<button data-lk="level" data-v="${v}" class="${v === LK.level ? 'on' : ''}">${n}</button>`).join('')}</div>
+    <div class="seg" role="group" aria-label="Difficulté">${LK_LEVELS.map((l, v) => `<button data-lk="level" data-v="${v}" class="${v === LK.level ? 'on' : ''}">${l.name}</button>`).join('')}</div>
+    <p class="muted">${LK_LEVELS[LK.level].text}</p>
     <button class="btn big" data-lk="start">Commencer</button>
     ${st.won ? `<p class="muted qbest">${fmt(st.won)} partie${st.won > 1 ? 's' : ''} réussie${st.won > 1 ? 's' : ''}, dont ${fmt(st.perfect)} avec le chemin le plus court.</p>` : ''}</div>`;
 }
