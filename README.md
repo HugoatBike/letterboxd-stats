@@ -194,7 +194,7 @@ Seuls les films **datés dans ton journal** comptent. Les objectifs suivent le [
 
 <img src="docs/captures/plus-ou-moins.png" width="900" alt="Plus ou moins : deux films, lequel est le mieux noté par le public ?">
 
-Deux films : celui de droite est-il mieux ou moins bien noté par le public de Letterboxd que celui de gauche ? Une erreur et la partie s'arrête. Les notes se resserrent à mesure que tu avances, et ton record est gardé. Les films sont tirés parmi les 7 800 du catalogue livré avec l'appli ; leurs notes sont lues sur Letterboxd pendant la partie. Sans connexion, le jeu se rabat sur ton historique, ta watchlist et tes recommandations.
+Deux films : celui de droite est-il mieux ou moins bien noté par le public de Letterboxd que celui de gauche ? Une erreur et la partie s'arrête. Les notes se resserrent à mesure que tu avances, et ton record est gardé. Les films sont tirés parmi les 8 800 du catalogue livré avec l'appli ; leurs notes sont lues sur Letterboxd pendant la partie. Sans connexion, le jeu se rabat sur ton historique, ta watchlist et tes recommandations.
 
 ### Relie les acteurs
 
@@ -277,7 +277,7 @@ Devine le film en 10 questions, avec 4 propositions à chaque fois. Avec l'indic
   - **résumé**, avec les mots du titre cachés ;
   - **acteurs** : six noms qui apparaissent un à un, du moins connu à la tête d'affiche ;
   - **mélange** des quatre.
-- **Films utilisés :** **tous** (les 7 800 films du catalogue livré avec l'appli, des classiques aux plus rares), Top 100, Top 500, **populaires** (près de 900 films vus par plus d'un million de membres de Letterboxd, bien notés ou non) ou **tes propres films vus**. La liste des films populaires est [tenue à jour par @alexanderh](https://letterboxd.com/alexanderh/list/letterboxd-one-million-watched-club/) sur Letterboxd, et relue une fois par mois.
+- **Films utilisés :** **tous** (les 8 800 films du catalogue livré avec l'appli, des classiques aux plus rares), Top 100, Top 500, **populaires** (près de 900 films vus par plus d'un million de membres de Letterboxd, bien notés ou non) ou **tes propres films vus**. La liste des films populaires est [tenue à jour par @alexanderh](https://letterboxd.com/alexanderh/list/letterboxd-one-million-watched-club/) sur Letterboxd, et relue une fois par mois.
 - **Points :** chaque question rapporte jusqu'à 100 points, et un peu moins à mesure que les secondes passent (20 secondes par question).
 - **Indice :** affiche le réalisateur, mais divise les points de la question par deux.
 - **Difficulté :** avec **tous** les films, choisis **facile** (les 1 200 plus connus), **moyen**, **difficile** (peu connus) ou **mélangé**. Les mauvaises réponses sont des films de la même époque que la bonne.

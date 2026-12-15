@@ -999,7 +999,7 @@ function renderHistory() {
 }
 
 /* ===== Quiz ===== */
-// les 7 800 films connus livrés avec l'appli, et leurs acteurs (vendor/casts.json, tiré de Wikidata par tools/make-casts.mjs)
+// les 8 800 films connus livrés avec l'appli, et leurs acteurs (vendor/casts.json, tiré de Wikidata par tools/make-casts.mjs)
 let catalogData = null;
 const catalog = async () => catalogData ||= await fetch('vendor/casts.json').then(r => r.ok ? r.json() : null).catch(() => null);
 const Q = { mode: 'poster', pool: 'all', level: '1', all: [], order: [], cursor: 0, qs: [], i: 0, run: 0, score: 0, streak: 0, results: [], t0: 0, raf: 0, answered: true, hint: false, cur: null, DUR: 20000, N: 10 };
