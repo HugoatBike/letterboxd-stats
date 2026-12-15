@@ -67,6 +67,11 @@ code { background: var(--surface-2); padding: 1px 6px; border-radius: 6px; }
 .brand { display: flex; align-items: center; gap: 14px; }
 .brand h1 { font-size: 18px; margin: 0; letter-spacing: .2px; }
 .brand p { margin: 2px 0 0; font-size: 12.5px; }
+.brand #ver { font-size: 11.5px; color: var(--text-tertiary); }
+.brand #ver[hidden] { display: none; }
+@media (max-width: 720px) { .brand #ver span { display: none; } }
+.brand #ver.ok { color: var(--lb-green); }
+.brand #ver button, .brand #ver a { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--lb-orange); text-decoration: underline; cursor: pointer; }
 .controls { display: flex; align-items: center; gap: 10px; position: relative; }
 .select { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); font-size: 12.5px; }
 select, input {

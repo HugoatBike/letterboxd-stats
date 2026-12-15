@@ -61,9 +61,23 @@ async function setup() {
   const inflateRaw = async bytes => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
   const core = await createCore({ http, store, inflateRaw });
 
+  /* ---------- nouvelle version ? ---------- */
+  // Android n'installe rien tout seul : l'appli compare son numéro à celui publié et donne le lien.
+  const REPO = 'https://github.com/HugoatBike/letterboxd-stats/releases/';
+  async function checkUpdate() {
+    const current = TEST ? new URLSearchParams(location.search).get('v') : (await P.App?.getInfo?.().catch(() => null))?.version;
+    if (!/^\d+\.\d+\.\d+$/.test(current || '')) return { phone: true, available: false };
+    let latest = null;
+    try { const r = await http(REPO + 'download/android/version.json'); if (r.ok) latest = String(JSON.parse(r.body).version || ''); } catch { }
+    if (!/^\d+\.\d+\.\d+$/.test(latest || '')) return { phone: true, current, available: false };
+    const n = v => v.split('.').reduce((s, x) => s * 1e5 + +x, 0);
+    return { phone: true, current, latest, available: n(latest) > n(current), page: REPO + 'tag/android' };
+  }
+
   /* ---------- api() de app.js ---------- */
   window.LOCAL_API = async (path, opts = {}) => {
     const u = new URL('/api/' + path, location.origin);
+    if (u.pathname === '/api/update') return checkUpdate();
     let body;
     if (opts.body instanceof ArrayBuffer) body = new Uint8Array(opts.body);
     else if (typeof opts.body === 'string') body = JSON.parse(opts.body || '{}');

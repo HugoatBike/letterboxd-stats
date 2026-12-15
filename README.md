@@ -70,7 +70,7 @@
 
 **Widget :** menu **⚙ → Ouvrir le widget** dans l'application. Pour un raccourci direct, crée un raccourci vers l'exe et ajoute ` --widget` à la fin de sa **Cible**.
 
-**Mettre à jour :** quand une nouvelle version est publiée, un bandeau le signale au lancement de l'application. Clique sur **Mettre à jour** : l'exe télécharge la nouvelle version, se remplace et redémarre tout seul, sans perdre tes données. **Plus tard** ne propose plus cette version-là. Si l'exe est rangé dans un dossier protégé (comme *Program Files*), télécharge la nouvelle version à la main et remplace l'ancien fichier.
+**Mettre à jour :** en haut de la page, l'appli indique **✓ À jour** avec son numéro de version, ou **Mise à jour … disponible**. Quand une nouvelle version est publiée, un bandeau le signale au lancement de l'application. Clique sur **Mettre à jour** : l'exe télécharge la nouvelle version, se remplace et redémarre tout seul, sans perdre tes données. **Plus tard** ne propose plus cette version-là. Si l'exe est rangé dans un dossier protégé (comme *Program Files*), télécharge la nouvelle version à la main et remplace l'ancien fichier.
 
 ### Version « dossier » (avec Node.js)
 
@@ -106,7 +106,7 @@ L'application existe aussi en version Android native. Elle a les mêmes onglets,
 
 > Android peut afficher un avertissement Play Protect (« appli inconnue »). C'est normal pour une appli qui ne vient pas du Play Store : choisis **Installer quand même**.
 
-**Mettre à jour :** chaque modification envoyée sur GitHub construit automatiquement une nouvelle version, publiée au même endroit. Télécharge-la et installe-la par-dessus l'ancienne : tes données sont conservées.
+**Mettre à jour :** en haut de la page, l'appli indique **✓ À jour** avec son numéro de version, ou **Mise à jour … disponible** : touche ce lien pour ouvrir la page de téléchargement. Chaque modification envoyée sur GitHub construit automatiquement une nouvelle version, publiée au même endroit. Télécharge-la et installe-la par-dessus l'ancienne : tes données sont conservées.
 
 ### Sur le téléphone
 
@@ -475,7 +475,7 @@ Le fichier contient ton journal, les fiches des films déjà récupérées, tes 
   - `top500.json` et `popular.json` : les listes du Top 500 et des films populaires ;
   - `window-profile/` : le profil de la fenêtre de l'application.
 - **Le dossier `data/` est exclu de git** (version « dossier ») par le fichier `.gitignore` : il ne part jamais sur GitHub.
-- **L'application contacte Letterboxd**, pour lire des pages publiques (fiches films, flux RSS, listes), et son serveur d'images pour les affiches. Pour les filmographies, elle interroge aussi **Wikidata** (la base ouverte de Wikipédia) : elle n'envoie que le nom du cinéaste ou de l'acteur et quelques titres de ses films. L'exe interroge aussi GitHub pour savoir si une nouvelle version existe : il n'y envoie aucune donnée.
+- **L'application contacte Letterboxd**, pour lire des pages publiques (fiches films, flux RSS, listes), et son serveur d'images pour les affiches. Pour les filmographies, elle interroge aussi **Wikidata** (la base ouverte de Wikipédia) : elle n'envoie que le nom du cinéaste ou de l'acteur et quelques titres de ses films. L'exe et l'appli Android interrogent aussi GitHub pour savoir si une nouvelle version existe : ils n'y envoient aucune donnée.
 - **Le serveur local n'écoute que sur `127.0.0.1`.** Il refuse les requêtes envoyées par d'autres sites.
 - **Pour tout effacer :** menu **⚙ → Déconnecter / effacer mes données**. Ton compte Letterboxd, lui, n'est jamais modifié : l'application ne fait que lire.
 

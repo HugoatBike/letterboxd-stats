@@ -102,8 +102,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          echo '{"version":"1.1.${{ github.run_number }}"}' > version.json # lu par l'appli pour savoir si elle est à jour
           gh release delete android --yes --cleanup-tag || true
-          gh release create android Letterboxd-Stats.apk \
+          gh release create android Letterboxd-Stats.apk version.json \
             --title "Appli Android — version 1.1.${{ github.run_number }}" \
             --target "${{ github.sha }}" \
             --notes "Télécharge **Letterboxd-Stats.apk** depuis ton téléphone Android, ouvre-le et autorise l'installation. Voir la section « Appli Android » du README."

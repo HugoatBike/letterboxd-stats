@@ -2841,10 +2841,26 @@ async function autoHealth() {
 
 /* ---------- Mise à jour de l'exe Windows ---------- */
 async function checkUpdate() {
-  if (window.lbxReady || location.pathname.includes('widget')) return; // téléphone, widget : rien à faire
   const u = await api('update').catch(() => null);
-  if (!u?.available || localStorage.getItem('lbx-skip-update') === u.latest) return;
+  renderVersion(u);
+  if (!u?.available || u.phone || localStorage.getItem('lbx-skip-update') === u.latest) return; // téléphone : pas d'installation automatique
+  updateBar(u);
+}
+// en haut de la page : l'appli est-elle à jour ?
+function renderVersion(u) {
+  const el = $('#ver');
+  el.hidden = false; el.className = '';
+  if (u?.available) {
+    el.innerHTML = u.phone ? `<a href="${esc(u.page)}">Mise à jour ${esc(u.latest)}<span> disponible</span></a>` : `<button>Mise à jour ${esc(u.latest)}<span> disponible</span></button>`;
+    if (!u.phone) el.firstChild.onclick = () => updateBar(u);
+  } else if (u?.latest) { el.className = 'ok'; el.textContent = `✓ À jour · ${u.current}`; }
+  else if (u?.current) el.textContent = `Version ${u.current} · mise à jour non vérifiée`;
+  else if (u && u.exe === false) el.textContent = 'Version dossier · mise à jour non vérifiée';
+  else el.hidden = true;
+}
+function updateBar(u) {
   const bar = $('#updateBar');
+  if (!bar.hidden) return;
   bar.innerHTML = `<span>Nouvelle version <b>${esc(u.latest)}</b> disponible (tu as la ${esc(u.current)}).</span>
     <button class="btn" data-upd="go">Mettre à jour</button><button class="btn ghost" data-upd="later" data-tip="Ne plus proposer cette version">Plus tard</button>`;
   bar.hidden = false;
@@ -2869,6 +2885,7 @@ async function checkUpdate() {
 applyTheme(localStorage.getItem('lbx-theme') || 'auto');
 wire();
 setTimeout(checkUpdate, 3000);
+setInterval(checkUpdate, 3600e3 + 60e3);
 setTimeout(autoHealth, 9000);
 setInterval(autoHealth, 15 * 60e3); // ne relance un test que si le dernier est trop vieux
 refresh().then(() => {
