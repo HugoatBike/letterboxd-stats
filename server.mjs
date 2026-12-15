@@ -90,6 +90,7 @@ const server = http.createServer(async (req, res) => {
       if (u.pathname === '/api/update') return json(res, 200, req.method === 'POST' ? await installUpdate() : await checkUpdate());
       if (req.method === 'POST' && u.pathname === '/api/open') { openWindow(); return json(res, 200, { ok: true }); }
       if (req.method === 'POST' && u.pathname === '/api/open-widget') { openWidget(); return json(res, 200, { ok: true }); }
+      if (req.method === 'POST' && u.pathname === '/api/open-link') { openLink(JSON.parse((await body(req)).toString() || '{}').url); return json(res, 200, { ok: true }); }
       if (u.pathname === '/api/img') {
         const img = await core.poster(u.searchParams.get('u') || '');
         res.writeHead(200, { 'Content-Type': img.type, 'Cache-Control': 'max-age=86400' });
@@ -184,6 +185,12 @@ function openApp(url, size, profile) {
   const exe = browserExe();
   if (exe) spawn(exe, [`--app=${url}`, `--window-size=${size}`, `--user-data-dir=${path.join(DATA, profile)}`, '--no-first-run'], { detached: true, stdio: 'ignore' }).unref();
   else spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore' }).unref();
+}
+// lien externe : navigateur par défaut de Windows (pas celui de la fenêtre). Sans passer par cmd, qui interpréterait l'adresse.
+function openLink(link) {
+  let url; try { url = new URL(link); } catch { throw new HttpError(400, 'lien invalide'); }
+  if (!/^https?:$/.test(url.protocol)) throw new HttpError(400, 'lien invalide');
+  spawn('rundll32', ['url.dll,FileProtocolHandler', url.href], { detached: true, stdio: 'ignore' }).on('error', e => console.error(e.message)).unref();
 }
 const openWindow = () => openApp(URL_APP, '1480,940', 'window-profile');
 // widget : profil séparé, pour que la petite taille de fenêtre soit respectée

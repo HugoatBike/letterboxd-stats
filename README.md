@@ -59,7 +59,7 @@
 
 ## Installation
 
-**Ce qu'il faut :** **Windows 10 ou 11**, avec Microsoft Edge (déjà installé sur Windows) ou Google Chrome. L'application s'affiche dans une fenêtre de l'un de ces deux navigateurs.
+**Ce qu'il faut :** **Windows 10 ou 11**, avec Microsoft Edge (déjà installé sur Windows) ou Google Chrome. L'application s'affiche dans une fenêtre de l'un de ces deux navigateurs ; les liens vers Letterboxd s'ouvrent dans ton navigateur par défaut.
 
 1. Ouvre la page [**Releases** du dépôt](https://github.com/HugoatBike/letterboxd-stats/releases/tag/windows) et télécharge **`Letterboxd-Stats.exe`**.
 2. Range le fichier où tu veux (par exemple dans *Documents*), puis double-clique dessus. L'application s'ouvre dans sa propre fenêtre. Il n'y a rien d'autre à installer : Node.js est inclus dans l'exe.
