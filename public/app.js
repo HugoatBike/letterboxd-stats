@@ -153,7 +153,7 @@ function renderTab(t) {
   if (S.rendered[t]) return;
   S.rendered[t] = true;
   const D = dataset();
-  ({ overview, reco, wheel, quiz, wrapped, awards, challenge, duel, hilo, persona, badges: badgesTab, friends, habits, ratings, genres, people, world, diary })[t](D);
+  ({ overview, reco, wheel, quiz, wrapped, awards, challenge, duel, hilo, link, persona, badges: badgesTab, friends, habits, ratings, genres, people, world, diary })[t](D);
 }
 
 function renderHeader() {
@@ -1001,6 +1001,7 @@ const quizBests = () => JSON.parse(localStorage.getItem('lbx-quiz-best') || '{}'
 
 function quiz() {
   $('#quizRules').textContent = endless() ? "Partie sans fin, 4 propositions à chaque fois. Tu as droit à une seule erreur : à la deuxième, c'est perdu. Un temps écoulé compte comme une erreur." : `${Q.N} questions, 4 propositions à chaque fois.`;
+  if (Q.mode === 'cast') $('#quizRules').textContent += ' Les acteurs apparaissent un par un, des seconds rôles à la tête d\'affiche.';
   $('#quizNote').textContent = Q.pool === 'pop' ? "Populaires : les films vus par plus d'un million de membres de Letterboxd, les bons comme les mauvais." : '';
   const b = quizBests()[quizKey()];
   $('#quizBest').textContent = b != null ? `Ton record dans ce mode : ${fmt(b)} points${endless() ? '' : ` sur ${Q.N * 100}`}.` : 'Pas encore de record dans ce mode.';
@@ -1015,8 +1016,17 @@ async function quizPool() {
   return W.top.films.filter(f => f.rank <= +Q.pool);
 }
 
-function quizChoices(f) {
-  const others = shuffle(Q.all.filter(x => x.slug !== f.slug && x.name !== f.name));
+const CAST_N = 6, CAST_EVERY = 3; // six noms, un toutes les trois secondes
+const bigWords = s => new Set(String(s).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 4 && !STOP.has(w)));
+// avec les acteurs comme indice, un autre film de la même saga serait une réponse tout aussi juste
+function sameCast(f, x, m) {
+  const a = bigWords(f.name), b = bigWords(x.name);
+  if ([...a].some(w => b.has(w))) return true;
+  const shown = m.actors.slice(0, CAST_N), other = S.meta[x.slug]?.actors || [];
+  return shown.filter(n => other.includes(n)).length >= 2;
+}
+function quizChoices(f, cast) {
+  const others = shuffle(Q.all.filter(x => x.slug !== f.slug && x.name !== f.name && !(cast && sameCast(f, x, cast))));
   const near = others.filter(x => f.year && x.year && Math.abs(x.year - f.year) <= 8); // même époque : plus dur
   const pick = [];
   for (const x of [...near, ...others]) { if (pick.length === 3) break; if (!pick.some(p => p.name === x.name)) pick.push(x); }
@@ -1025,16 +1035,16 @@ function quizChoices(f) {
 
 // tire le prochain film exploitable (fiche avec affiche ou résumé) et précharge l'affiche
 async function makeQ(k) {
-  const kind = Q.mode === 'mix' ? ['poster', 'still', 'desc'][Math.floor(rnd() * 3)] : Q.mode;
+  const kind = Q.mode === 'mix' ? ['poster', 'still', 'cast', 'desc'][Math.floor(rnd() * 4)] : Q.mode;
   for (let tries = 0; tries < 6; tries++) {
     if (endless() && Q.cursor >= Q.order.length) Q.order.push(...shuffle([...Q.all])); // tous les films sont passés : on remélange
     const film = Q.order[Q.cursor++];
     if (!film) return null;
     const m = await api('film?slug=' + encodeURIComponent(film.slug) + (kind === 'still' ? '&still=1' : '')).catch(() => null);
-    if (!m || !m.poster || (kind === 'still' && !m.still) || (kind === 'desc' && !(m.description?.length > 40))) continue;
+    if (!m || !m.poster || (kind === 'still' && !m.still) || (kind === 'cast' && !(m.actors?.length >= 4)) || (kind === 'desc' && !(m.description?.length > 40))) continue;
     const loaded = await new Promise(ok => { const im = new Image(); im.onload = () => ok(true); im.onerror = () => ok(false); im.src = kind === 'still' ? m.still : m.poster; setTimeout(ok, 6000, true); });
     if (kind === 'still' && !loaded) continue; // sans l'image, la question n'a pas de sens
-    return { k, kind, film, m, choices: quizChoices(film) };
+    return { k, kind, film, m, choices: quizChoices(film, kind === 'cast' ? m : null) };
   }
   return null;
 }
@@ -1079,17 +1089,19 @@ async function showQ() {
   $('#qClue').innerHTML = q.kind === 'poster'
     ? `<div class="qposter"><img id="qImg" src="${esc(q.m.poster)}" alt="" style="filter:blur(28px)"></div>`
     : q.kind === 'still' ? `<div class="qstill"><img src="${esc(q.m.still)}" alt="Image du film à deviner"></div>`
+    : q.kind === 'cast' ? `<ol class="qcast">${q.m.actors.slice(0, CAST_N).reverse().map((n, i) => `<li class="${i ? '' : 'on'}">${esc(n)}</li>`).join('')}</ol>`
     : `<p class="qdesc">${maskTitle(shortDesc(q.m.description), q)}</p>`;
   $('#qChoices').innerHTML = q.choices.map((c, i) => `<button data-a="${i}"><kbd>${i + 1}</kbd><span>${esc(c.name)}</span><span class="y">${c.year || ''}</span></button>`).join('');
   $('#qHint').hidden = false; $('#qHint').disabled = !q.m.directors?.length;
   Q.t0 = performance.now();
-  const img = $('#qImg'), bar = $('#qTime');
+  const img = $('#qImg'), bar = $('#qTime'), names = q.kind === 'cast' ? $$('.qcast li') : [];
   const frame = now => {
     if (Q.answered) return;
     const t = Math.min(1, (now - Q.t0) / Q.DUR);
     bar.style.transform = `scaleX(${1 - t})`;
     bar.style.background = t > .75 ? 'var(--lb-orange)' : '';
     if (img) img.style.filter = `blur(${(28 * Math.pow(1 - t, 1.6)).toFixed(1)}px)`; // l'affiche se précise avec le temps
+    names.forEach((li, i) => li.classList.toggle('on', i * CAST_EVERY * 1000 <= now - Q.t0)); // du moins connu à la tête d'affiche
     if (t >= 1) return answer(-1);
     Q.raf = requestAnimationFrame(frame);
   };
@@ -1642,7 +1654,7 @@ async function addFriendZip(file) {
 }
 
 /* ===== Transfert entre appareils (PC ↔ téléphone) ===== */
-const LOCAL_KEYS = ['lbx-duel', 'lbx-quiz-best', 'lbx-hidden', 'lbx-wheel-hist', 'lbx-activity', 'lbx-daily', 'lbx-badges', 'lbx-hilo-best', 'lbx-awards'];
+const LOCAL_KEYS = ['lbx-duel', 'lbx-quiz-best', 'lbx-hidden', 'lbx-wheel-hist', 'lbx-activity', 'lbx-daily', 'lbx-badges', 'lbx-hilo-best', 'lbx-awards', 'lbx-link'];
 
 async function exportTransfer() {
   toast('Préparation du fichier…');
@@ -1692,6 +1704,8 @@ function mergeLocal(local) {
   for (const [y, v] of Object.entries(w2)) w1[y] = { ...v, ...w1[y] }; // palmarès : les choix de cet appareil priment
   localStorage.setItem('lbx-awards', JSON.stringify(w1));
   localStorage.setItem('lbx-hilo-best', String(Math.max(get('lbx-hilo-best') || 0, parse(local['lbx-hilo-best']) || 0)));
+  const l1 = get('lbx-link') || {}, l2 = parse(local['lbx-link']) || {};
+  localStorage.setItem('lbx-link', JSON.stringify({ won: Math.max(l1.won || 0, l2.won || 0), perfect: Math.max(l1.perfect || 0, l2.perfect || 0) }));
   // activité (série), films du jour et badges : on garde le meilleur des deux appareils
   const a1 = get('lbx-activity') || {}, a2 = parse(local['lbx-activity']) || {};
   for (const [d, v] of Object.entries(a2)) { const o = a1[d] ||= {}; for (const k in v) o[k] = Math.max(o[k] || 0, v[k]); }
@@ -1842,7 +1856,7 @@ function wire() {
   const segPick = (sel, fn) => $(sel).onclick = e => { const b = e.target.closest('button'); if (!b) return; $$(sel + ' button').forEach(x => x.classList.toggle('on', x === b)); fn(b.dataset.v); };
   segPick('#quizMode', v => {
     Q.mode = v;
-    if (v === 'still' && Q.pool === '100') { Q.pool = 'pop'; $$('#quizPool button').forEach(b => b.classList.toggle('on', b.dataset.v === 'pop')); } // le choix conseillé pour ce mode
+    if ((v === 'still' || v === 'cast') && Q.pool === '100') { Q.pool = 'pop'; $$('#quizPool button').forEach(b => b.classList.toggle('on', b.dataset.v === 'pop')); } // le choix conseillé pour ce mode
     quiz();
   });
   segPick('#quizPool', v => { Q.pool = v; quiz(); });
@@ -1909,6 +1923,10 @@ function wire() {
   $('#mapSel').onchange = e => { if (e.target.value) openCountry(e.target.value); };
   $('#mapRandom').onclick = randomCountry;
   // plus ou moins ?
+  $('#linkBody').onclick = e => { const b = e.target.closest('[data-lk]'); if (b && !b.disabled) linkAct(b); };
+  $('#healthRun').onclick = runHealth;
+  $('#healthClose').onclick = () => $('#healthDlg').close();
+  $('#healthDlg').onclick = e => { if (e.target === $('#healthDlg')) $('#healthDlg').close(); }; // clic à côté de la fenêtre
   $('#hiloBody').onclick = e => { const b = e.target.closest('[data-hl]'); if (!b) return; if (b.dataset.hl === 'start') hiloStart(); else hiloAnswer(b.dataset.hl === 'up'); };
   document.addEventListener('keydown', e => {
     if (S.tab !== 'hilo' || !HL.on || e.target.matches?.('input, select, textarea')) return;
@@ -1946,6 +1964,7 @@ function wire() {
       if (window.LBX_NATIVE) toast("Sur l'écran d'accueil : appui long sur un espace vide → Widgets → Letterboxd Stats.", false, 9000);
       else api('open-widget', { method: 'POST' }).catch(err => toast(err.message, true));
     }
+    if (act === 'health') { openHealth(); if (Date.now() - (lsGet('lbx-health', null)?.at || 0) > 60e3) runHealth(); }
     if (act === 'retry') { await api('enrich?retry=1', { method: 'POST' }); startPolling(); toast('Enrichissement relancé.'); }
     if (act === 'reset' && confirm('Effacer ton journal importé de cette appli ? (Ton compte Letterboxd n’est pas touché.)')) {
       try { await api('reset', { method: 'POST' }); S.year = 'all'; FR.data = null; await refresh(); } catch (err) { toast(err.message, true); }
@@ -2672,6 +2691,154 @@ function hiloAnswer(up) {
   setTimeout(() => { if (HL.run !== run || !HL.on) return; HL.cur = HL.next; HL.next = hiloPick(); HL.lock = false; hiloRender(); }, 1300);
 }
 
+/* ===== Relie les acteurs ===== */
+// Deux acteurs, reliés de film en film. Le graphe vient des distributions déjà lues par l'appli.
+const LK = { g: null, level: 2, on: false, a: '', b: '', min: 0, path: [], film: null, end: null };
+const LK_LEVELS = [[2, 'Facile'], [3, 'Moyen'], [4, 'Difficile']];
+const LK_MIN_FILMS = 60;
+async function linkGraph() {
+  const films = await api('casts'), by = new Map();
+  for (const f of films) for (const n of f.actors) (by.get(n) || by.set(n, []).get(n)).push(f);
+  for (const l of by.values()) l.sort((x, y) => y.n - x.n);
+  // têtes d'affiche de films très vus : des noms que le joueur a des chances de connaître
+  const fame = new Map();
+  for (const f of films) f.actors.slice(0, 5).forEach((n, i) => fame.set(n, (fame.get(n) || 0) + f.n / (i + 1)));
+  const stars = [...fame].filter(([n]) => by.get(n).length > 1).sort((x, y) => y[1] - x[1]).slice(0, 150).map(x => x[0]);
+  return { films, by, stars };
+}
+// nombre de films entre « from » et tous les autres, avec le chemin pour revenir
+function linkReach(g, from) {
+  const seen = new Map([[from, { d: 0 }]]), used = new Set();
+  for (const n of seen.keys()) { // une Map se parcourt dans l'ordre d'ajout : c'est la file d'attente
+    const d = seen.get(n).d + 1;
+    for (const f of g.by.get(n)) { if (used.has(f.slug)) continue; used.add(f.slug); for (const m of f.actors) if (!seen.has(m)) seen.set(m, { d, film: f, from: n }); }
+  }
+  return seen;
+}
+function linkPair(g, level) {
+  for (let want = level; want >= 2; want--) { // pas de paire aussi éloignée : on rapproche
+    for (const a of shuffle([...g.stars]).slice(0, 40)) {
+      const reach = linkReach(g, a), ok = g.stars.filter(b => reach.get(b)?.d === want);
+      if (ok.length) return { a, b: ok[Math.floor(rnd() * ok.length)], min: want };
+    }
+  }
+  return null;
+}
+const linkStats = () => ({ won: 0, perfect: 0, ...lsGet('lbx-link', {}) });
+const linkSteps = () => LK.path.length - 1;
+function link() { if (LK.on) return; linkHome(); }
+function linkHome() {
+  const st = linkStats();
+  $('#linkBody').innerHTML = `<div class="card qend"><h3>Relie les acteurs</h3>
+    <p class="sub">Va d'un acteur à un autre en passant par leurs films communs : choisis un film du premier, puis un acteur de ce film, et ainsi de suite, en un minimum de films.</p>
+    <div class="seg" role="group" aria-label="Difficulté">${LK_LEVELS.map(([v, n]) => `<button data-lk="level" data-v="${v}" class="${v === LK.level ? 'on' : ''}">${n}</button>`).join('')}</div>
+    <button class="btn big" data-lk="start">Commencer</button>
+    ${st.won ? `<p class="muted qbest">${fmt(st.won)} partie${st.won > 1 ? 's' : ''} réussie${st.won > 1 ? 's' : ''}, dont ${fmt(st.perfect)} avec le chemin le plus court.</p>` : ''}</div>`;
+}
+async function linkStart(btn) {
+  btn.disabled = true;
+  try {
+    const g = await linkGraph(); // relu à chaque partie : il s'enrichit avec les fiches consultées
+    const pair = g.films.length >= LK_MIN_FILMS ? linkPair(g, LK.level) : null;
+    if (!pair) throw new Error(`Il faut au moins ${LK_MIN_FILMS} fiches de films : importe ton historique, lance « Pour toi » ou fais quelques quiz.`);
+    Object.assign(LK, { g, on: true, film: null, end: null, ...pair, path: [{ actor: pair.a }] });
+    linkRender();
+  } catch (e) { toast(e.message, true, 7000); }
+  btn.disabled = false;
+}
+function linkRender() {
+  const here = LK.path.at(-1).actor, n = linkSteps(), done = LK.end;
+  const trail = `<div class="lkchain">${LK.path.map((s, i) => (i ? `<i>→</i><span class="lkfilm">${esc(s.film.title)}</span><i>→</i>` : '') + `<b class="${i && s.actor !== LK.b ? '' : 'end'}">${esc(s.actor)}</b>`).join('')}${LK.film ? `<i>→</i><span class="lkfilm">${esc(LK.film.title)}</span>` : ''}${done === 'won' ? '' : `<i>→ … →</i><b class="goal">${esc(LK.b)}</b>`}</div>`;
+  let main;
+  if (done) {
+    const best = [{ actor: LK.b }]; // chemin le plus court, remonté depuis l'arrivée
+    const reach = linkReach(LK.g, LK.a);
+    for (let x = LK.b; x !== LK.a;) { const s = reach.get(x); best[0].film = s.film; best.unshift({ actor: s.from }); x = s.from; }
+    const perfect = done === 'won' && n === LK.min;
+    main = `<div class="lkend"><h2>${perfect ? '🏆 Chemin parfait !' : done === 'won' ? '✓ Relié !' : 'Voici un chemin possible'}</h2>
+      ${done === 'won' ? `<p>En ${filmsWord(n)}${perfect ? ', impossible de faire plus court.' : `. Le plus court en demande ${LK.min} :`}</p>` : `<p>Le plus court passe par ${filmsWord(LK.min)} :</p>`}
+      ${perfect ? '' : `<div class="lkchain">${best.map((s, i) => (i ? `<i>→</i><span class="lkfilm">${esc(s.film.title)}</span><i>→</i>` : '') + `<b class="${i && i < best.length - 1 ? '' : 'end'}">${esc(s.actor)}</b>`).join('')}</div>`}
+      <div class="row" style="justify-content:center"><button class="btn" data-lk="start">Nouvelle partie</button><button class="btn ghost" data-lk="home">Changer de difficulté</button></div></div>`;
+  } else if (LK.film) {
+    const been = new Set(LK.path.map(s => s.actor));
+    main = `<h4>Avec qui continuer, dans ${esc(LK.film.title)} ?</h4><div class="lkcast">${LK.film.actors.map((a, i) => been.has(a) ? '' : `<button data-lk="actor" data-i="${i}">${esc(a)}<small>${filmsWord(LK.g.by.get(a).length)}</small></button>`).join('')}</div>`;
+  } else {
+    const used = new Set(LK.path.map(s => s.film?.slug));
+    main = `<h4>Un film avec ${esc(here)}</h4><div class="pgrid">${LK.g.by.get(here).map((f, i) => used.has(f.slug) ? '' : `<button class="pf" data-lk="film" data-i="${i}">${poster(f)}<div class="t">${esc(f.title)}<span>${f.year || ''}</span></div></button>`).join('')}</div>`;
+  }
+  $('#linkBody').innerHTML = `<div class="card lkcard">
+    <div class="qhead"><span>Relie <b class="lka">${esc(LK.a)}</b> à <b class="lka">${esc(LK.b)}</b></span><span class="muted">${filmsWord(n + (LK.film ? 1 : 0))} · possible en ${LK.min}</span></div>
+    ${trail}${main}
+    ${done ? '' : `<div class="row between lkfoot"><button class="btn ghost" data-lk="back" ${n || LK.film ? '' : 'disabled'}>← Revenir</button><button class="btn ghost" data-lk="give">Voir la solution</button></div>`}
+  </div>`;
+}
+function linkAct(b) {
+  const act = b.dataset.lk, i = +b.dataset.i;
+  if (act === 'level') { LK.level = +b.dataset.v; return linkHome(); }
+  if (act === 'start') return linkStart(b);
+  if (act === 'home') { LK.on = false; return linkHome(); }
+  if (!LK.on || LK.end) return;
+  if (act === 'film') {
+    const f = LK.g.by.get(LK.path.at(-1).actor)[i];
+    if (f.actors.includes(LK.b)) { // l'arrivée joue dedans : c'est gagné
+      LK.path.push({ film: f, actor: LK.b }); LK.end = 'won';
+      const st = linkStats(); st.won++; if (linkSteps() === LK.min) st.perfect++;
+      lsSet('lbx-link', st);
+    } else LK.film = f;
+  }
+  if (act === 'actor') { LK.path.push({ film: LK.film, actor: LK.film.actors[i] }); LK.film = null; }
+  if (act === 'back') { if (LK.film) LK.film = null; else if (linkSteps()) LK.film = LK.path.pop().film; }
+  if (act === 'give') LK.end = 'lost';
+  linkRender();
+  if ($('#linkBody').getBoundingClientRect().top < 0) $('#linkBody').scrollIntoView({ block: 'start' });
+}
+
+/* ===== État des sources ===== */
+const SOURCES = [
+  ['film', 'Fiches des films', 'les nouvelles fiches, les statistiques, les recommandations et les quiz'],
+  ['rss', 'Ton journal (RSS)', 'la synchronisation de tes derniers films'],
+  ['img', 'Affiches', 'les affiches et les images à partager'],
+  ['still', 'Images de films', 'le quiz « Image du film »'],
+  ['top', 'Top 500', 'la roue, le défi et le quiz Top 500 (la dernière liste lue reste utilisable)'],
+  ['popular', 'Films populaires', 'les films « Populaires » du quiz (la dernière liste lue reste utilisable)'],
+  ['wikidata', 'Filmographies (Wikidata)', 'les fiches cinéaste / acteur et les recommandations par cinéaste'],
+];
+const STATE_TXT = { ok: 'Fonctionne', closed: 'Accès refusé', down: 'En panne', changed: 'La page a changé', offline: 'Ne répond pas' };
+const HEALTH = { busy: false };
+const healthBad = h => SOURCES.filter(([id]) => h?.sources?.[id] && h.sources[id].state !== 'ok');
+const healthOffline = h => { const l = Object.values(h?.sources || {}); return l.length > 0 && l.every(s => s.state === 'offline'); };
+async function runHealth() {
+  if (HEALTH.busy) return;
+  HEALTH.busy = true; renderHealth();
+  try { const h = await api('health'); lsSet('lbx-health', h); } catch (e) { toast(e.message, true); }
+  HEALTH.busy = false; renderHealth();
+}
+function renderHealth() {
+  const h = lsGet('lbx-health', null), bad = healthBad(h), off = healthOffline(h);
+  $('#healthRun').disabled = HEALTH.busy; $('#healthRun').textContent = HEALTH.busy ? 'Vérification…' : '↻ Vérifier maintenant';
+  $('#healthList').innerHTML = !h ? `<p class="muted">${HEALTH.busy ? 'Vérification en cours…' : 'Pas encore vérifié.'}</p>`
+    : (off ? '<p class="hwarn">Aucune source ne répond : vérifie ta connexion Internet.</p>' : '') + SOURCES.filter(([id]) => h.sources[id]).map(([id, nm, use]) => {
+      const s = h.sources[id];
+      return `<div class="hrow ${s.state === 'ok' ? 'ok' : 'ko'}"><i></i><div><b>${esc(nm)}</b><span>${s.state === 'ok' ? 'Pour ' : 'Touché : '}${esc(use)}</span></div><em>${STATE_TXT[s.state]}${s.state !== 'ok' && s.code && s.code !== 200 ? ` (${s.code})` : ''}</em></div>`;
+    }).join('') + `<p class="muted">Vérifié le ${new Date(h.at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}.</p>`;
+  // bandeau : seulement pour un vrai problème, et pas s'il a déjà été masqué
+  const bar = $('#healthBar'), key = bad.map(b => b[0] + h.sources[b[0]].state).join();
+  bar.hidden = !bad.length || off || lsGet('lbx-health-hide', '') === key;
+  if (!bar.hidden) {
+    const why = bad.some(([id]) => h.sources[id].state === 'changed') ? ' Une mise à jour de l’appli sera sans doute nécessaire.' : ' C’est peut-être passager : l’appli revérifie régulièrement.';
+    bar.innerHTML = `<span>⚠️ <b>${bad.map(b => esc(b[1])).join(', ')}</b> : ça ne marche plus en ce moment. Touché : ${bad.map(b => esc(b[2])).join(' ; ')}.${why}</span><div class="row"><button class="btn ghost small" data-h="more">Détails</button><button class="btn ghost small" data-h="hide">Masquer</button></div>`;
+    bar.onclick = e => { const a = e.target.dataset.h; if (a === 'more') openHealth(); if (a === 'hide') { lsSet('lbx-health-hide', key); bar.hidden = true; } };
+  }
+  if (h && !bad.length) localStorage.removeItem('lbx-health-hide'); // réparé : une prochaine panne sera de nouveau signalée
+}
+function openHealth() { renderHealth(); if (!$('#healthDlg').open) $('#healthDlg').showModal(); }
+// une fois par jour, ou toutes les heures tant qu'un problème dure
+async function autoHealth() {
+  if (!S.lib || (!S.lib.username && !Object.keys(S.lib.films).length)) return;
+  const h = lsGet('lbx-health', null), age = Date.now() - (h?.at || 0);
+  if (age > (healthBad(h).length ? 1 : 20) * 3600e3) await runHealth(); else renderHealth();
+}
+
 /* ---------- Mise à jour de l'exe Windows ---------- */
 async function checkUpdate() {
   if (window.lbxReady || location.pathname.includes('widget')) return; // téléphone, widget : rien à faire
@@ -2702,6 +2869,8 @@ async function checkUpdate() {
 applyTheme(localStorage.getItem('lbx-theme') || 'auto');
 wire();
 setTimeout(checkUpdate, 3000);
+setTimeout(autoHealth, 9000);
+setInterval(autoHealth, 15 * 60e3); // ne relance un test que si le dernier est trop vieux
 refresh().then(() => {
   if (S.lib?.username) syncRSS(true);
   if (location.search.includes('autospin')) setTimeout(spin, 800); // lancement auto (tests)

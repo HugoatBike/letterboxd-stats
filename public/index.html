@@ -47,6 +47,7 @@
       <button data-act="receive">Recevoir des données d'un autre appareil…</button>
       <button data-act="import">Importer un nouvel export…</button>
       <button data-act="widget">Ouvrir le widget</button>
+      <button data-act="health">État des sources…</button>
       <button data-act="retry">Relancer l'enrichissement des films</button>
       <button data-act="reset" class="danger">Déconnecter / effacer mes données</button>
     </div>
@@ -60,6 +61,12 @@
 </div>
 <div id="toast" class="toast" hidden></div>
 <div id="updateBar" class="updbar" hidden></div>
+<dialog id="healthDlg" class="dlg" aria-labelledby="healthTitle">
+  <h3 id="healthTitle">État des sources</h3>
+  <p class="sub">L'appli lit ces pages pour fonctionner. Si l'une d'elles ferme ou change, c'est indiqué ici.</p>
+  <div id="healthList"></div>
+  <div class="row between"><button id="healthRun" class="btn ghost">↻ Vérifier maintenant</button><button id="healthClose" class="btn">Fermer</button></div>
+</dialog>
 
 <!-- story « Mon année » : plein écran -->
 <div id="story" class="story" role="dialog" aria-modal="true" aria-label="Mon année en story" hidden>
@@ -112,6 +119,7 @@
 
 <!-- ============ Tableau de bord ============ -->
 <main id="dash" hidden>
+  <div id="healthBar" class="healthbar" role="status" hidden></div>
   <div class="nav">
     <nav class="tabs" id="tabs" aria-label="Rubriques">
       <button data-group="home" class="on">Accueil</button>
@@ -129,6 +137,7 @@
       <button data-tab="challenge" data-in="find" hidden>Défi Top 500</button>
       <button data-tab="quiz" data-in="play" hidden>Quiz</button>
       <button data-tab="hilo" data-in="play" hidden>Plus ou moins ?</button>
+      <button data-tab="link" data-in="play" hidden>Relie les acteurs</button>
       <button data-tab="duel" data-in="play" hidden>Mon classement</button>
       <button data-tab="persona" data-in="stats" hidden>Mon profil</button>
       <button data-tab="wrapped" data-in="stats" hidden>Mon année</button>
@@ -231,6 +240,7 @@
           <div class="seg" id="quizMode">
             <button data-v="poster" class="on">Affiche</button>
             <button data-v="still">Image du film</button>
+            <button data-v="cast">Acteurs</button>
             <button data-v="desc">Résumé</button>
             <button data-v="mix">Mélange</button>
           </div>
@@ -268,6 +278,7 @@
   </section>
 
   <section data-panel="hilo" hidden><div id="hiloBody" class="quizwrap"></div></section>
+  <section data-panel="link" hidden><div id="linkBody" class="quizwrap"></div></section>
 
   <section data-panel="persona" hidden>
     <div id="personaEmpty" class="card" hidden></div>

@@ -35,10 +35,12 @@
   - [Mon classement](#mon-classement)
   - [Film du jour, série et badges](#film-du-jour-série-et-badges)
   - [Plus ou moins ?](#plus-ou-moins-)
+  - [Relie les acteurs](#relie-les-acteurs)
   - [Mon profil](#mon-profil)
   - [Entre amis](#entre-amis)
   - [Widget](#widget)
   - [Couleurs](#couleurs)
+  - [État des sources](#état-des-sources)
 - [Passer du PC au téléphone](#passer-du-pc-au-téléphone)
   - [Habitudes](#habitudes)
   - [Notes](#notes)
@@ -141,7 +143,7 @@ Les pages sont rangées en cinq rubriques :
 |---|---|
 | **Accueil** | Vue d'ensemble, Journal, Badges |
 | **Découvrir** | Pour toi ✦, Roue du Top 500, Défi Top 500 |
-| **Jouer** | Quiz, Plus ou moins ?, Mon classement |
+| **Jouer** | Quiz, Plus ou moins ?, Relie les acteurs, Mon classement |
 | **Mes stats** | Mon profil, Mon année, Mon palmarès, Habitudes, Notes, Genres & thèmes, Cinéastes & acteurs, Monde & époques |
 | **Amis** | Entre amis |
 
@@ -174,6 +176,18 @@ La série, les films du jour et les badges sont gardés sur chaque appareil, et 
 <img src="docs/captures/plus-ou-moins.png" width="900" alt="Plus ou moins : deux films, lequel est le mieux noté par le public ?">
 
 Deux films : celui de droite est-il mieux ou moins bien noté par le public de Letterboxd que celui de gauche ? Une erreur et la partie s'arrête. Les notes se resserrent à mesure que tu avances, et ton record est gardé. Les films viennent de ton historique, de ta watchlist et de tes recommandations (il en faut au moins 20).
+
+### Relie les acteurs
+
+<img src="docs/captures/relie-acteurs.png" width="900" alt="Relie les acteurs : choisir avec quel acteur continuer la chaîne">
+
+Va d'un acteur à un autre en passant par leurs films communs : choisis un film du premier, puis un acteur de ce film, et ainsi de suite, en un minimum de films.
+
+- **Trois niveaux :** le chemin le plus court passe par 2 films (facile), 3 (moyen) ou 4 (difficile).
+- **← Revenir** annule le dernier choix, et **Voir la solution** montre un des chemins les plus courts.
+- L'appli compte tes parties réussies, et celles gagnées avec le chemin le plus court.
+
+Le jeu ne connaît que les films dont l'appli a déjà lu la fiche (il en faut au moins 60) : deux acteurs peuvent avoir un autre film en commun qui n'y figure pas. Plus tu utilises l'appli, plus il s'enrichit.
 
 ### Mon profil
 
@@ -212,6 +226,9 @@ Une roue avec les 500 films du classement officiel *Letterboxd's Top 500 Films*.
   <img src="docs/captures/quiz-image.png" width="900" alt="Question du quiz avec une image tirée du film">
 </p>
 <p>
+  <img src="docs/captures/quiz-acteurs.png" width="900" alt="Question du quiz avec les acteurs du film, du moins connu au plus connu">
+</p>
+<p>
   <img src="docs/captures/quiz.png" width="445" alt="Question du quiz avec une affiche floutée">
   <img src="docs/captures/quiz-answer.png" width="445" alt="Réponse du quiz">
 </p>
@@ -222,7 +239,8 @@ Devine le film en 10 questions, avec 4 propositions à chaque fois. Avec l'indic
   - **affiche** floutée, qui devient de plus en plus nette ;
   - **image du film** : une image tirée du film, sans titre ni affiche ;
   - **résumé**, avec les mots du titre cachés ;
-  - **mélange** des trois.
+  - **acteurs** : six noms qui apparaissent un à un, du moins connu à la tête d'affiche ;
+  - **mélange** des quatre.
 - **Films utilisés :** Top 100, Top 500, **populaires** (près de 900 films vus par plus d'un million de membres de Letterboxd, bien notés ou non) ou **tes propres films vus**. La liste des films populaires est [tenue à jour par @alexanderh](https://letterboxd.com/alexanderh/list/letterboxd-one-million-watched-club/) sur Letterboxd, et relue une fois par mois.
 - **Points :** chaque question rapporte jusqu'à 100 points, et un peu moins à mesure que les secondes passent (20 secondes par question).
 - **Indice :** affiche le réalisateur, mais divise les points de la question par deux.
@@ -385,6 +403,14 @@ Ton journal complet, avec une recherche par film, réalisateur ou tag, et pour c
 
 Menu **⚙ → Couleurs** : **Auto** (suit le réglage clair / sombre de l'appareil), **Sombre**, **Noir** (fond noir pur, économe sur les écrans OLED), **Clair** ou **Sépia**. Les graphiques prennent les couleurs adaptées à chaque fond, et le widget PC suit le même choix. Les images à partager, la story et le widget Android restent sombres.
 
+### État des sources
+
+<img src="docs/captures/sources.png" width="900" alt="État des sources : chaque page lue par l'appli, et si elle fonctionne">
+
+L'appli lit des pages de Letterboxd et de Wikidata, qui peuvent fermer ou changer. Menu **⚙ → État des sources…** : chaque source y est testée, avec ce à quoi elle sert et son état (fonctionne, accès refusé, en panne, page modifiée, injoignable).
+
+La vérification se fait aussi toute seule, une fois par jour environ. En cas de problème, un **bandeau** en haut de l'appli dit ce qui ne marche plus et quelles pages sont touchées ; l'appli revérifie alors toutes les heures, tant qu'elle est ouverte.
+
 ---
 
 ## Passer du PC au téléphone
@@ -397,7 +423,7 @@ Les données du PC et du téléphone sont séparées. Pour les retrouver sur l'a
 2. Récupère ce fichier sur l'autre appareil.
 3. Ouvre l'appli : **⚙ → Recevoir des données d'un autre appareil…** et choisis le fichier. Sur une appli neuve, le lien **Recevoir le fichier de transfert** est en bas de l'écran de connexion.
 
-Le fichier contient ton journal, les fiches des films déjà récupérées, tes amis, tes duels, ton palmarès, tes records du quiz et tes films masqués. **Les données sont fusionnées, pas écrasées :** l'import le plus récent sert de base, et ce que l'autre appareil a en plus (synchros RSS, films, duels) est ajouté. Tu peux donc faire le transfert dans les deux sens.
+Le fichier contient ton journal, les fiches des films déjà récupérées, tes amis, tes duels, ton palmarès, tes records du quiz, tes parties de *Relie les acteurs* et tes films masqués. **Les données sont fusionnées, pas écrasées :** l'import le plus récent sert de base, et ce que l'autre appareil a en plus (synchros RSS, films, duels) est ajouté. Tu peux donc faire le transfert dans les deux sens.
 
 ---
 
@@ -463,6 +489,7 @@ Le fichier contient ton journal, les fiches des films déjà récupérées, tes 
 | Un bouton ne répond pas après une mise à jour | Ferme la fenêtre et relance le raccourci. L'ancienne version du serveur est remplacée automatiquement. |
 | Des films n'ont pas de genre, d'affiche… | Letterboxd limite parfois le nombre de requêtes. Passe par le menu **⚙ → Relancer l'enrichissement des films**. |
 | Seulement 50 films | Tu es connecté par pseudo (RSS). Importe ton export ZIP depuis le menu **⚙** pour avoir tout ton historique. |
+| Une page reste vide ou ne se met plus à jour | Regarde **⚙ → État des sources…** : si une source est en panne ou fermée, c'est indiqué là. |
 | Le port 4178 est déjà pris | Lance le serveur sur un autre port : `$env:PORT=4180; node server.mjs --app` |
 
 ---
@@ -526,6 +553,8 @@ Variables d'environnement :
 | `POST /api/reco` | Calcule les candidats aux recommandations |
 | `GET /api/top500` | Top 500 officiel (gardé 7 jours, `?refresh` pour forcer la mise à jour) |
 | `GET /api/film?slug=…` | Fiche d'un film, récupérée si besoin |
+| `GET /api/casts` | Acteurs des films déjà lus (jeu « Relie les acteurs ») |
+| `GET /api/health` | Teste chaque source et renvoie son état |
 | `GET /api/img?u=…` | Relais des affiches `*.ltrbxd.com`, pour pouvoir exporter l'image « Mon année » |
 | `POST /api/reset` | Efface les données importées |
 | `POST /api/open` · `POST /api/open-widget` | Ouvre la fenêtre principale ou la mini-fenêtre widget |
