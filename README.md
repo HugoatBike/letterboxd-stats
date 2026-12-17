@@ -15,6 +15,7 @@
 
 - **100 % local** : tes données restent sur ton PC (dans `%LOCALAPPDATA%\Letterboxd Stats` avec l'exe, dans le dossier `data/` du projet sinon). Il n'y a ni compte à créer ni serveur distant.
 - **Un seul fichier** : sur PC, un `.exe` à télécharger, Node.js compris. Chart.js est fourni dans le dépôt.
+- **En français ou en anglais** : toute l'appli, widgets et notifications compris (voir [Langue](#langue)).
 - **S'ouvre comme une vraie application** : sur PC, dans une fenêtre dédiée lancée depuis un raccourci sur le Bureau ; sur Android, comme une appli installée (voir [Appli Android](#appli-android)).
 
 ---
@@ -44,6 +45,7 @@
   - [Entre amis](#entre-amis)
   - [Widget](#widget)
   - [Couleurs](#couleurs)
+  - [Langue](#langue)
   - [État des sources](#état-des-sources)
 - [Passer du PC au téléphone](#passer-du-pc-au-téléphone)
   - [Habitudes](#habitudes)
@@ -464,6 +466,12 @@ Ton journal complet, avec une recherche par film, réalisateur ou tag, et pour c
 
 Menu **⚙ → Couleurs** : **Auto** (suit le réglage clair / sombre de l'appareil), **Sombre**, **Noir** (fond noir pur, économe sur les écrans OLED), **Clair** ou **Sépia**. Les graphiques prennent les couleurs adaptées à chaque fond, et le widget PC suit le même choix. Les images à partager, la story et le widget Android restent sombres.
 
+### Langue
+
+Menu **⚙ → Langue / Language** : **Français** ou **English**. Toute l'appli change de langue : onglets, graphiques, badges, jeux, images à partager, messages d'erreur, ainsi que le widget PC, le widget Android et le rappel de la série. Les dates et les nombres suivent aussi la langue (« 5 janv. 2024 » / « Jan 5, 2024 », « 3,5 » / « 3.5 »).
+
+Au premier lancement, l'appli prend la langue de l'appareil : français s'il est réglé en français, anglais sinon. Le choix est ensuite gardé. Les titres des films restent ceux de Letterboxd.
+
 ### État des sources
 
 <img src="docs/captures/sources.png" width="900" alt="État des sources : chaque page lue par l'appli, et si elle fonctionne">
@@ -609,6 +617,7 @@ Variables d'environnement :
 | `lib/parsers.mjs` | Lecture du ZIP (sans bibliothèque externe), du CSV, des pages film, des listes et du RSS |
 | `server.mjs` | Serveur PC : branche le cœur sur Node, sert l'interface, ouvre la fenêtre, se ferme tout seul |
 | `public/native.mjs` | Appli Android : branche le cœur sur le réseau natif et le stockage du téléphone (sans effet sur PC) |
+| `public/i18n.js` | Langue de l'interface : choix gardé dans `localStorage` (`lbx-lang`), fonction `L('français', 'english')`, et `i18nApply()` qui remplace les textes du HTML par leurs attributs `data-en` / `data-en-*` |
 | `public/index.html` · `style.css` · `app.js` | Interface : onglets, graphiques, modèle de recommandation, roue, quiz, image « Mon année », défi Top 500, duels, amis, transfert, thèmes |
 | `public/widget.html` · `widget.css` · `widget.js` · `widget-data.js` | Mini-fenêtre widget du PC ; `widget-data.js` prépare aussi les données du widget Android |
 | `tools/build-web.mjs` · `web/functions/relay.js` · `.github/workflows/web.yml` | Web app : fabrication du site (`web/dist/`, icônes, manifeste), relais vers Letterboxd (Cloudflare Pages Functions) et mise en ligne automatique |
