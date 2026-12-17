@@ -38,7 +38,7 @@ async function setup() {
       const direct = url.startsWith('https://query.wikidata.org/');
       const r = await fetch(direct ? url : 'relay?u=' + encodeURIComponent(url), direct ? { headers: { Accept: headers.Accept || '*/*' } } : {});
       const status = direct ? r.status : +r.headers.get('x-status');
-      if (!status) throw new Error('relais indisponible'); // le relais lui-même a refusé ou ne répond pas
+      if (!status) throw new Error(L('relais indisponible', 'relay unavailable')); // le relais lui-même a refusé ou ne répond pas
       return { status, ok: status >= 200 && status < 300, url: r.headers.get('x-final-url') || r.url, location: null, type: r.headers.get('content-type'), body: binary ? new Uint8Array(await r.arrayBuffer()) : await r.text() };
     }
     if (P.CapacitorHttp) {
@@ -106,7 +106,7 @@ async function setup() {
         for (const f of r.files) if (BK_NAME.test(f.name)) files.push({ name: f.name, size: f.size, directory });
       }
       files.sort((a, b) => a.name < b.name ? 1 : -1);
-      return { where: files[0]?.directory === 'DATA' ? 'la mémoire privée de l’appli' : `Documents/${BK_DIR}`, files };
+      return { where: files[0]?.directory === 'DATA' ? L('la mémoire privée de l’appli', 'the app’s private storage') : `Documents/${BK_DIR}`, files };
     },
     async save(name, blob) {
       const data = await toB64(blob), put = directory => P.Filesystem.writeFile({ path: `${BK_DIR}/${name}`, data, directory, recursive: true });
@@ -115,7 +115,7 @@ async function setup() {
     },
     async read(name) {
       const f = (await this.list()).files.find(x => x.name === name);
-      if (!f) throw new Error('Sauvegarde introuvable.');
+      if (!f) throw new Error(L('Sauvegarde introuvable.', 'Backup not found.'));
       const r = await P.Filesystem.readFile({ path: `${BK_DIR}/${name}`, directory: f.directory });
       return new Blob([b64ToBytes(r.data)]);
     },
@@ -155,7 +155,7 @@ async function setup() {
     const { uri } = await P.Filesystem.writeFile({ path: name, data: b64, directory: 'CACHE' });
     await P.Share.share({ title, files: [uri] });
   };
-  window.LBX_SAVE_IMAGE = (blob, name) => window.LBX_SHARE_FILE(blob, name, 'Mon année en films');
+  window.LBX_SAVE_IMAGE = (blob, name) => window.LBX_SHARE_FILE(blob, name, L('Mon année en films', 'My year in film'));
 
   // widget de l'écran d'accueil : l'appli lui envoie un résumé à chaque actualisation
   const widget = plugin('WidgetBridge');

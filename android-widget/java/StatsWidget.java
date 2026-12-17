@@ -22,6 +22,17 @@ public class StatsWidget extends AppWidgetProvider {
     static final String PREFS = "lbx_widget";
     static final String REROLL = "fr.letterboxdstats.app.WIDGET_REROLL";
     static final String[] MONTHS = {"janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"};
+    static final String[] MONTHS_EN = {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"};
+
+    // Langue choisie dans l'appli (envoyée avec les données du widget) ; à défaut, celle du téléphone.
+    static boolean en(Context c) {
+        try {
+            String l = new JSONObject(c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("data", "{}")).optString("lang", "");
+            if (!l.isEmpty()) return "en".equals(l);
+        } catch (Exception e) { /* données illisibles : langue du téléphone */ }
+        return !"fr".equals(Locale.getDefault().getLanguage());
+    }
+    static String L(boolean en, String fr, String eng) { return en ? eng : fr; }
 
     @Override
     public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
@@ -83,15 +94,15 @@ public class StatsWidget extends AppWidgetProvider {
         return r;
     }
 
-    static void streak(RemoteViews v, JSONObject s, Calendar now) {
+    static void streak(RemoteViews v, JSONObject s, Calendar now, boolean en) {
         if (s == null) { v.setViewVisibility(R.id.w_streak, View.GONE); return; }
         Streak st = state(s, now);
         int cur = st.cur;
         boolean lit = st.lit, alive = st.alive;
         String t;
-        if (lit) t = cur + (cur > 1 ? " jours" : " jour");
-        else if (alive && cur > 0) t = cur + " · à prolonger";
-        else t = "Lance ta série";
+        if (lit) t = cur + (en ? (cur > 1 ? " days" : " day") : (cur > 1 ? " jours" : " jour"));
+        else if (alive && cur > 0) t = cur + L(en, " · à prolonger", " · keep it going");
+        else t = L(en, "Lance ta série", "Start your streak");
         v.setTextViewText(R.id.w_streak, t);
         v.setTextViewCompoundDrawablesRelative(R.id.w_streak, lit ? R.drawable.widget_flame : R.drawable.widget_flame_off, 0, 0, 0);
         v.setTextColor(R.id.w_streak, lit ? 0xFFFF8000 : 0xFF95A3B1);
@@ -120,25 +131,28 @@ public class StatsWidget extends AppWidgetProvider {
         int month = now.get(Calendar.MONTH), year = now.get(Calendar.YEAR);
         String mk = String.format(Locale.ROOT, "%04d-%02d", year, month + 1);
         String yk = String.valueOf(year);
+        boolean en = en(c);
+        v.setTextViewText(R.id.w_top_lab, L(en, "du Top 500", "of the Top 500"));
+        v.setTextViewText(R.id.w_idea_lab, L(en, "IDÉE POUR CE SOIR", "TONIGHT'S PICK"));
         try {
             JSONObject d = new JSONObject(p.getString("data", "{}"));
             JSONObject months = d.optJSONObject("months"), years = d.optJSONObject("years");
             int nm = months == null ? 0 : months.optInt(mk, 0);
             int ny = years == null ? 0 : years.optInt(yk, 0);
             v.setTextViewText(R.id.w_month, String.valueOf(nm));
-            v.setTextViewText(R.id.w_month_lab, (nm > 1 ? "films" : "film") + " en " + MONTHS[month]);
+            v.setTextViewText(R.id.w_month_lab, en ? (nm == 1 ? "film" : "films") + " in " + MONTHS_EN[month] : (nm > 1 ? "films" : "film") + " en " + MONTHS[month]);
             v.setTextViewText(R.id.w_year, String.valueOf(ny));
-            v.setTextViewText(R.id.w_year_lab, "en " + yk);
+            v.setTextViewText(R.id.w_year_lab, L(en, "en ", "in ") + yk);
             v.setTextViewText(R.id.w_top, d.isNull("top500") ? "–" : String.valueOf(d.optInt("top500")));
-            streak(v, d.optJSONObject("streak"), now);
+            streak(v, d.optJSONObject("streak"), now, en);
 
             JSONObject last = d.optJSONObject("last");
             if (last != null) {
-                String t = "Dernier : " + last.optString("title");
+                String t = L(en, "Dernier : ", "Last: ") + last.optString("title");
                 if (!last.isNull("rating")) t += "  " + stars(last.optDouble("rating"));
                 v.setTextViewText(R.id.w_last, t);
             } else {
-                v.setTextViewText(R.id.w_last, d.has("months") ? "Aucun film au journal pour l'instant" : "Ouvre l'appli pour connecter ton compte");
+                v.setTextViewText(R.id.w_last, d.has("months") ? L(en, "Aucun film au journal pour l'instant", "No films in your diary yet") : L(en, "Ouvre l'appli pour connecter ton compte", "Open the app to connect your account"));
             }
 
             JSONArray ideas = d.optJSONArray("ideas");
@@ -156,7 +170,7 @@ public class StatsWidget extends AppWidgetProvider {
                     t += String.format(Locale.ROOT, " · %d h %02d", rt / 60, rt % 60);
                 }
                 v.setTextViewText(R.id.w_idea, t);
-                v.setTextViewText(R.id.w_idea_lab, "watchlist".equals(d.optString("ideasFrom")) ? "IDÉE POUR CE SOIR · WATCHLIST" : "IDÉE POUR CE SOIR · TOP 500");
+                v.setTextViewText(R.id.w_idea_lab, L(en, "IDÉE POUR CE SOIR", "TONIGHT'S PICK") + ("watchlist".equals(d.optString("ideasFrom")) ? " · WATCHLIST" : " · TOP 500"));
                 String slug = f.isNull("slug") ? "" : f.optString("slug");
                 if (!slug.isEmpty()) {
                     Intent web = new Intent(Intent.ACTION_VIEW, Uri.parse("https://letterboxd.com/film/" + slug + "/"));
@@ -164,11 +178,11 @@ public class StatsWidget extends AppWidgetProvider {
                 }
                 v.setViewVisibility(R.id.w_reroll, View.VISIBLE);
             } else {
-                v.setTextViewText(R.id.w_idea, "Ta watchlist est vide");
+                v.setTextViewText(R.id.w_idea, L(en, "Ta watchlist est vide", "Your watchlist is empty"));
                 v.setViewVisibility(R.id.w_reroll, View.GONE);
             }
         } catch (Exception e) {
-            v.setTextViewText(R.id.w_last, "Ouvre l'appli pour charger tes données");
+            v.setTextViewText(R.id.w_last, L(en, "Ouvre l'appli pour charger tes données", "Open the app to load your data"));
         }
         Intent open = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
         if (open != null) {

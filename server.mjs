@@ -43,6 +43,8 @@ const store = {
   },
   remove: name => fs.rmSync(path.join(DATA, FILES[name]), { force: true }),
 };
+// langue des messages : celle choisie dans l'interface (préférences du cœur)
+const L = (fr, en) => store.load('prefs', {}).lang === 'en' ? en : fr;
 async function nodeHttp(url, { redirect = 'follow', binary = false, headers = UA } = {}) {
   const r = await fetch(url, { headers, redirect });
   const body = binary ? new Uint8Array(await r.arrayBuffer()) : await r.text();
@@ -55,14 +57,14 @@ const BACKUP_NAME = /^sauvegarde-\d{4}-\d{2}-\d{2}-\d{6}\.lbxs$/;
 const backups = {
   list: () => { try { return fs.readdirSync(BACKUPS).filter(n => BACKUP_NAME.test(n)).sort().reverse().map(name => ({ name, size: fs.statSync(path.join(BACKUPS, name)).size })); } catch { return []; } },
   save: (name, bytes) => {
-    if (!BACKUP_NAME.test(name) || bytes[0] !== 0x1f || bytes[1] !== 0x8b) throw new HttpError(400, 'sauvegarde invalide');
+    if (!BACKUP_NAME.test(name) || bytes[0] !== 0x1f || bytes[1] !== 0x8b) throw new HttpError(400, L('sauvegarde invalide', 'invalid backup'));
     fs.mkdirSync(BACKUPS, { recursive: true });
     const f = path.join(BACKUPS, name);
     fs.writeFileSync(f + '.tmp', bytes); fs.renameSync(f + '.tmp', f);
     for (const old of backups.list().slice(BACKUP_KEEP)) fs.rmSync(path.join(BACKUPS, old.name), { force: true });
     return { ok: true };
   },
-  read: name => { if (!BACKUP_NAME.test(name)) throw new HttpError(400, 'sauvegarde invalide'); try { return fs.readFileSync(path.join(BACKUPS, name)); } catch { throw new HttpError(404, 'Sauvegarde introuvable.'); } },
+  read: name => { if (!BACKUP_NAME.test(name)) throw new HttpError(400, L('sauvegarde invalide', 'invalid backup')); try { return fs.readFileSync(path.join(BACKUPS, name)); } catch { throw new HttpError(404, L('Sauvegarde introuvable.', 'Backup not found.')); } },
   clear: () => { for (const b of backups.list()) fs.rmSync(path.join(BACKUPS, b.name), { force: true }); return { ok: true }; },
 };
 let core; // prêt avant l'ouverture du port (voir la fin du fichier)
@@ -80,7 +82,7 @@ const server = http.createServer(async (req, res) => {
       lastPing = Date.now();
       // n'accepte les requêtes que depuis l'appli elle-même
       const origin = req.headers.origin;
-      if (req.method === 'POST' && origin && origin !== URL_APP.slice(0, -1)) return json(res, 403, { error: 'origine refusée' });
+      if (req.method === 'POST' && origin && origin !== URL_APP.slice(0, -1)) return json(res, 403, { error: L('origine refusée', 'origin refused') });
       if (u.pathname === '/api/version') return json(res, 200, { version: VERSION, app: 'letterboxd-stats' });
       if (req.method === 'POST' && u.pathname === '/api/shutdown') {
         json(res, 200, { ok: true });
@@ -146,15 +148,15 @@ async function checkUpdate() {
 // l'ancien devient « .old », le nouveau prend sa place et démarre, puis l'ancien s'arrête.
 async function installUpdate() {
   const info = await checkUpdate();
-  if (!info.available) throw new HttpError(409, 'Pas de nouvelle version.');
-  if (updating) throw new HttpError(409, 'Mise à jour déjà en cours.');
+  if (!info.available) throw new HttpError(409, L('Pas de nouvelle version.', 'No new version.'));
+  if (updating) throw new HttpError(409, L('Mise à jour déjà en cours.', 'Update already in progress.'));
   updating = true;
   const exe = process.execPath, fresh = exe + '.new', old = exe + '.old';
   try {
     const r = await fetch(RELEASE + 'Letterboxd-Stats.exe', { headers: UA });
-    if (!r.ok) throw new Error('téléchargement impossible (HTTP ' + r.status + ')');
+    if (!r.ok) throw new Error(L('téléchargement impossible (HTTP ', 'download failed (HTTP ') + r.status + ')');
     const bytes = Buffer.from(await r.arrayBuffer());
-    if (bytes.length < 10e6 || bytes.toString('latin1', 0, 2) !== 'MZ') throw new Error('fichier téléchargé invalide');
+    if (bytes.length < 10e6 || bytes.toString('latin1', 0, 2) !== 'MZ') throw new Error(L('fichier téléchargé invalide', 'invalid downloaded file'));
     fs.writeFileSync(fresh, bytes);
     fs.rmSync(old, { force: true });
     fs.renameSync(exe, old);
@@ -162,7 +164,7 @@ async function installUpdate() {
   } catch (e) {
     updating = false;
     fs.rmSync(fresh, { force: true });
-    throw new HttpError(500, `Mise à jour impossible : ${e.code === 'EPERM' || e.code === 'EACCES' ? "le dossier de l'exe est protégé en écriture" : e.message}. Télécharge la nouvelle version à la main.`);
+    throw new HttpError(500, L(`Mise à jour impossible : ${e.code === 'EPERM' || e.code === 'EACCES' ? "le dossier de l'exe est protégé en écriture" : e.message}. Télécharge la nouvelle version à la main.`, `Update failed: ${e.code === 'EPERM' || e.code === 'EACCES' ? "the exe's folder is write-protected" : e.message}. Download the new version by hand.`));
   }
   await core.flush();
   // le nouvel exe arrête celui-ci (version différente) puis reprend le port ; la fenêtre se recharge toute seule

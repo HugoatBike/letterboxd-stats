@@ -54,7 +54,10 @@ public class ReminderReceiver extends BroadcastReceiver {
             String data = c.getSharedPreferences(StatsWidget.PREFS, Context.MODE_PRIVATE).getString("data", "{}");
             StatsWidget.Streak s = StatsWidget.state(new JSONObject(data).optJSONObject("streak"), Calendar.getInstance());
             if (s.lit || !s.alive || s.cur < 1) return; // déjà validée, ou rien à sauver
-            notify(c, "Ta série de " + s.cur + (s.cur > 1 ? " jours" : " jour") + " est en danger",
+            if (StatsWidget.en(c)) notify(c, "Your " + s.cur + "-day streak is at risk",
+                "Watch a film, take a quiz or do 10 duels before midnight" + (s.joker ? ", or this week's joker gets used." : ", or it resets to zero.")
+                + " Already logged a film on Letterboxd? Open the app to count it.");
+            else notify(c, "Ta série de " + s.cur + (s.cur > 1 ? " jours" : " jour") + " est en danger",
                 "Regarde un film, fais un quiz ou 10 duels avant minuit" + (s.joker ? ", sinon ton joker de la semaine y passe." : ", sinon elle repart à zéro.")
                 + " Film déjà noté sur Letterboxd ? Ouvre l’appli pour le compter.");
         } catch (Exception e) { /* pas encore de données : rien à rappeler */ }
@@ -62,7 +65,7 @@ public class ReminderReceiver extends BroadcastReceiver {
 
     static void notify(Context c, String title, String text) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Rappel de la série", NotificationManager.IMPORTANCE_DEFAULT));
+        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel(CHANNEL, StatsWidget.en(c) ? "Streak reminder" : "Rappel de la série", NotificationManager.IMPORTANCE_DEFAULT));
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         nm.notify(ID, new NotificationCompat.Builder(c, CHANNEL)
             .setSmallIcon(R.drawable.notif_flame).setColor(0xFFFF8000)

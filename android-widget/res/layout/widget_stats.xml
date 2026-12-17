@@ -87,7 +87,7 @@
             android:padding="8dp">
             <TextView android:id="@+id/w_top" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:text="–" android:textColor="#40bcf4" android:textSize="22sp" android:textStyle="bold" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            <TextView android:id="@+id/w_top_lab" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:ellipsize="end" android:maxLines="1" android:text="du Top 500" android:textColor="#95a3b1" android:textSize="11sp" />
         </LinearLayout>
     </LinearLayout>

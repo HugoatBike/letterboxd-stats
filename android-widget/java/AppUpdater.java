@@ -29,6 +29,7 @@ public class AppUpdater extends Plugin {
     private static final String APK = "https://github.com/HugoatBike/letterboxd-stats/releases/download/android/Letterboxd-Stats.apk";
     private volatile boolean busy = false;
 
+    private boolean en() { return StatsWidget.en(getContext()); }
     private File file() { return new File(getContext().getCacheDir(), "mise-a-jour.apk"); }
 
     @Override
@@ -36,7 +37,7 @@ public class AppUpdater extends Plugin {
 
     @PluginMethod
     public void install(PluginCall call) {
-        if (busy) { call.reject("Mise à jour déjà en cours."); return; }
+        if (busy) { call.reject(en() ? "Update already in progress." : "Mise à jour déjà en cours."); return; }
         if (allowed()) { download(call); return; }
         // Android demande une autorisation, une seule fois, pour installer depuis cette appli
         Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getContext().getPackageName()));
@@ -47,7 +48,7 @@ public class AppUpdater extends Plugin {
     private void afterSettings(PluginCall call, ActivityResult result) {
         if (call == null) return;
         if (allowed()) download(call);
-        else call.reject("Autorisation refusée : sans elle, Android ne laisse pas l’appli installer sa mise à jour.");
+        else call.reject(en() ? "Permission denied: without it, Android won't let the app install its update." : "Autorisation refusée : sans elle, Android ne laisse pas l’appli installer sa mise à jour.");
     }
 
     private boolean allowed() {
@@ -63,7 +64,7 @@ public class AppUpdater extends Plugin {
                 c.setConnectTimeout(15000);
                 c.setReadTimeout(30000);
                 try {
-                    if (c.getResponseCode() != 200) throw new Exception("téléchargement impossible (HTTP " + c.getResponseCode() + ")");
+                    if (c.getResponseCode() != 200) throw new Exception((en() ? "download failed (HTTP " : "téléchargement impossible (HTTP ") + c.getResponseCode() + ")");
                     long total = c.getContentLength(), done = 0;
                     int last = -1;
                     try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(f)) {
@@ -75,7 +76,7 @@ public class AppUpdater extends Plugin {
                             if (pct != last) { last = pct; notifyListeners("progress", new JSObject().put("percent", pct)); }
                         }
                     }
-                    if (total > 0 && done != total) throw new Exception("téléchargement incomplet");
+                    if (total > 0 && done != total) throw new Exception(en() ? "incomplete download" : "téléchargement incomplet");
                 } finally { c.disconnect(); }
                 check(f);
                 Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f);
@@ -86,7 +87,7 @@ public class AppUpdater extends Plugin {
                 call.resolve();
             } catch (Exception e) {
                 f.delete();
-                call.reject("Mise à jour impossible : " + (e.getMessage() == null ? e.toString() : e.getMessage()));
+                call.reject((en() ? "Update failed: " : "Mise à jour impossible : ") + (e.getMessage() == null ? e.toString() : e.getMessage()));
             } finally { busy = false; }
         }).start();
     }
@@ -96,7 +97,7 @@ public class AppUpdater extends Plugin {
         Context c = getContext();
         PackageManager pm = c.getPackageManager();
         PackageInfo apk = pm.getPackageArchiveInfo(f.getPath(), 0), mine = pm.getPackageInfo(c.getPackageName(), 0);
-        if (apk == null || !c.getPackageName().equals(apk.packageName)) throw new Exception("fichier téléchargé invalide");
-        if (apk.versionCode <= mine.versionCode) throw new Exception("la version publiée n’est pas plus récente");
+        if (apk == null || !c.getPackageName().equals(apk.packageName)) throw new Exception(en() ? "invalid downloaded file" : "fichier téléchargé invalide");
+        if (apk.versionCode <= mine.versionCode) throw new Exception(en() ? "the published version is not newer" : "la version publiée n’est pas plus récente");
     }
 }

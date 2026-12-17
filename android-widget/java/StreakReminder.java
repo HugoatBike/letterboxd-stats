@@ -40,7 +40,7 @@ public class StreakReminder extends Plugin {
         Context c = getContext();
         boolean on = call.getBoolean("on", false);
         if (on && !NotificationManagerCompat.from(c).areNotificationsEnabled()) {
-            call.reject("Les notifications sont bloquées pour cette appli. Autorise-les dans les réglages d’Android, puis réessaie.");
+            call.reject(StatsWidget.en(c) ? "Notifications are blocked for this app. Allow them in Android settings, then try again." : "Les notifications sont bloquées pour cette appli. Autorise-les dans les réglages d’Android, puis réessaie.");
             return;
         }
         int hour = Math.max(0, Math.min(23, call.getInt("hour", 20))), minute = Math.max(0, Math.min(59, call.getInt("minute", 0)));

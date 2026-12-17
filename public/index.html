@@ -7,6 +7,7 @@
 <title>Letterboxd Stats</title>
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
+<script src="i18n.js"></script>
 <script>
   // thème de couleurs, appliqué avant l'affichage (pas de flash)
   (function () { var t = localStorage.getItem('lbx-theme') || 'auto'; if (t === 'auto') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; document.documentElement.dataset.theme = t; })();
@@ -29,31 +30,36 @@
   </div>
   <div class="controls" id="controls" hidden>
     <label class="select">
-      <span>Période</span>
+      <span data-en="Period">Période</span>
       <select id="yearSel"></select>
     </label>
-    <button id="syncBtn" class="btn ghost" title="Récupère tes dernières entrées via le flux RSS">↻ Synchroniser</button>
-    <button id="menuBtn" class="btn ghost icon" title="Paramètres">⚙</button>
+    <button id="syncBtn" class="btn ghost" title="Récupère tes dernières entrées via le flux RSS" data-en-title="Fetches your latest entries from the RSS feed" data-en="↻ Sync">↻ Synchroniser</button>
+    <button id="menuBtn" class="btn ghost icon" title="Paramètres" data-en-title="Settings">⚙</button>
     <div id="menu" class="menu" hidden>
-      <div class="mlabel">Couleurs</div>
+      <div class="mlabel" data-en="Colours">Couleurs</div>
       <div id="themes" class="themes">
-        <button data-theme="auto" title="Suit le réglage clair / sombre de l'appareil"><i style="background:linear-gradient(135deg,#f2f4f6 50%,#0f1317 50%)"></i>Auto</button>
-        <button data-theme="dark"><i style="background:#0f1317"></i>Sombre</button>
-        <button data-theme="oled"><i style="background:#000"></i>Noir</button>
-        <button data-theme="light"><i style="background:#f2f4f6"></i>Clair</button>
-        <button data-theme="sepia"><i style="background:#efe6d6"></i>Sépia</button>
+        <button data-theme="auto" title="Suit le réglage clair / sombre de l'appareil" data-en-title="Follows the device light / dark setting"><i style="background:linear-gradient(135deg,#f2f4f6 50%,#0f1317 50%)"></i>Auto</button>
+        <button data-theme="dark"><i style="background:#0f1317"></i><span data-en="Dark">Sombre</span></button>
+        <button data-theme="oled"><i style="background:#000"></i><span data-en="Black">Noir</span></button>
+        <button data-theme="light"><i style="background:#f2f4f6"></i><span data-en="Light">Clair</span></button>
+        <button data-theme="sepia"><i style="background:#efe6d6"></i><span data-en="Sepia">Sépia</span></button>
       </div>
-      <div class="mlabel">Données</div>
-      <button data-act="send">Envoyer mes données vers un autre appareil…</button>
-      <button data-act="receive">Recevoir des données d'un autre appareil…</button>
-      <button data-act="backups" id="backupsBtn">Sauvegardes automatiques…</button>
-      <button data-act="import">Importer un nouvel export…</button>
-      <button data-act="widget" id="widgetBtn">Ouvrir le widget</button>
-      <button data-act="reminder" id="remindBtn" hidden>Rappel de la série…</button>
-      <button data-act="health">État des sources…</button>
-      <button data-act="retry">Relancer l'enrichissement des films</button>
-      <button data-act="about">À propos et confidentialité…</button>
-      <button data-act="reset" class="danger">Déconnecter / effacer mes données</button>
+      <div class="mlabel" data-en="Language">Langue</div>
+      <div id="langs" class="themes">
+        <button data-lang="fr">Français</button>
+        <button data-lang="en">English</button>
+      </div>
+      <div class="mlabel" data-en="Data">Données</div>
+      <button data-act="send" data-en="Send my data to another device…">Envoyer mes données vers un autre appareil…</button>
+      <button data-act="receive" data-en="Receive data from another device…">Recevoir des données d'un autre appareil…</button>
+      <button data-act="backups" id="backupsBtn" data-en="Automatic backups…">Sauvegardes automatiques…</button>
+      <button data-act="import" data-en="Import a new export…">Importer un nouvel export…</button>
+      <button data-act="widget" id="widgetBtn" data-en="Open the widget">Ouvrir le widget</button>
+      <button data-act="reminder" id="remindBtn" hidden data-en="Streak reminder…">Rappel de la série…</button>
+      <button data-act="health" data-en="Source status…">État des sources…</button>
+      <button data-act="retry" data-en="Reload film details">Relancer l'enrichissement des films</button>
+      <button data-act="about" data-en="About and privacy…">À propos et confidentialité…</button>
+      <button data-act="reset" class="danger" data-en="Disconnect / erase my data">Déconnecter / effacer mes données</button>
     </div>
     <input type="file" id="transferInput" hidden>
   </div>
@@ -67,134 +73,134 @@
 <div id="updateBar" class="updbar" hidden></div>
 <div id="installBar" class="updbar" hidden></div>
 <dialog id="healthDlg" class="dlg" aria-labelledby="healthTitle">
-  <h3 id="healthTitle">État des sources</h3>
-  <p class="sub">L'appli lit ces pages pour fonctionner. Si l'une d'elles ferme ou change, c'est indiqué ici.</p>
+  <h3 id="healthTitle" data-en="Source status">État des sources</h3>
+  <p class="sub" data-en="The app reads these pages to work. If one of them closes or changes, it shows here.">L'appli lit ces pages pour fonctionner. Si l'une d'elles ferme ou change, c'est indiqué ici.</p>
   <div id="healthList"></div>
-  <div class="row between"><button id="healthRun" class="btn ghost">↻ Vérifier maintenant</button><button id="healthClose" class="btn">Fermer</button></div>
+  <div class="row between"><button id="healthRun" class="btn ghost" data-en="↻ Check now">↻ Vérifier maintenant</button><button id="healthClose" class="btn" data-en="Close">Fermer</button></div>
 </dialog>
 
 <dialog id="remindDlg" class="dlg" aria-labelledby="remindTitle">
-  <h3 id="remindTitle">Rappel de la série</h3>
-  <p class="sub">Le soir, une notification te prévient si ta série n'est pas encore validée. Rien si c'est déjà fait, ou si tu n'as pas de série en cours.</p>
-  <label class="remrow"><span>Activer le rappel</span><input type="checkbox" id="remOn"></label>
-  <label class="remrow"><span>Heure (à 10 minutes près)</span><input type="time" id="remTime" value="20:00" required></label>
-  <div class="row between"><button id="remCancel" class="btn ghost">Annuler</button><button id="remSave" class="btn">Enregistrer</button></div>
+  <h3 id="remindTitle" data-en="Streak reminder">Rappel de la série</h3>
+  <p class="sub" data-en="In the evening, a notification tells you if your streak is not done yet. Nothing if it is already done, or if you have no streak going.">Le soir, une notification te prévient si ta série n'est pas encore validée. Rien si c'est déjà fait, ou si tu n'as pas de série en cours.</p>
+  <label class="remrow"><span data-en="Turn on the reminder">Activer le rappel</span><input type="checkbox" id="remOn"></label>
+  <label class="remrow"><span data-en="Time (to within 10 minutes)">Heure (à 10 minutes près)</span><input type="time" id="remTime" value="20:00" required></label>
+  <div class="row between"><button id="remCancel" class="btn ghost" data-en="Cancel">Annuler</button><button id="remSave" class="btn" data-en="Save">Enregistrer</button></div>
 </dialog>
 <dialog id="aboutDlg" class="dlg" aria-labelledby="aboutTitle">
-  <h3 id="aboutTitle">À propos et confidentialité</h3>
-  <p class="sub">Letterboxd Stats est un projet personnel, gratuit et open source. <b>Il n'est ni affilié à Letterboxd, ni approuvé par Letterboxd.</b> « Letterboxd » est une marque de Letterboxd Limited.</p>
+  <h3 id="aboutTitle" data-en="About and privacy">À propos et confidentialité</h3>
+  <p class="sub" data-en="Letterboxd Stats is a personal, free and open-source project. <b>It is not affiliated with or endorsed by Letterboxd.</b> “Letterboxd” is a trademark of Letterboxd Limited.">Letterboxd Stats est un projet personnel, gratuit et open source. <b>Il n'est ni affilié à Letterboxd, ni approuvé par Letterboxd.</b> « Letterboxd » est une marque de Letterboxd Limited.</p>
   <div class="about">
-    <h4>Tes données</h4>
-    <p>Ton journal, tes notes, ton export ZIP et les données de tes amis restent <b>sur cet appareil</b>. Ils ne sont envoyés à aucun serveur du projet, et l'appli n'a ni compte ni publicité ni mesure d'audience.</p>
-    <h4>Ce que l'appli demande sur Internet</h4>
+    <h4 data-en="Your data">Tes données</h4>
+    <p data-en="Your diary, ratings, ZIP export and your friends’ data stay <b>on this device</b>. They are not sent to any server of the project, and the app has no account, no ads and no analytics.">Ton journal, tes notes, ton export ZIP et les données de tes amis restent <b>sur cet appareil</b>. Ils ne sont envoyés à aucun serveur du projet, et l'appli n'a ni compte ni publicité ni mesure d'audience.</p>
+    <h4 data-en="What the app requests on the Internet">Ce que l'appli demande sur Internet</h4>
     <ul>
-      <li><b>Letterboxd</b> : les pages publiques des films, ton flux RSS (avec ton pseudo) et celui de tes amis, les listes Top 500 et populaires, les affiches. L'appli se présente sous le nom « LetterboxdStats » et limite le nombre de demandes.</li>
-      <li><b>Wikidata</b> : le nom d'un cinéaste ou d'un acteur, pour sa filmographie.</li>
-      <li id="aboutUpdate"><b>GitHub</b> : la recherche d'une nouvelle version, sans aucune donnée.</li>
+      <li data-en="<b>Letterboxd</b>: public film pages, your RSS feed (with your username) and your friends’ feeds, the Top 500 and popular lists, posters. The app identifies itself as “LetterboxdStats” and limits the number of requests."><b>Letterboxd</b> : les pages publiques des films, ton flux RSS (avec ton pseudo) et celui de tes amis, les listes Top 500 et populaires, les affiches. L'appli se présente sous le nom « LetterboxdStats » et limite le nombre de demandes.</li>
+      <li data-en="<b>Wikidata</b>: the name of a director or actor, for their filmography."><b>Wikidata</b> : le nom d'un cinéaste ou d'un acteur, pour sa filmographie.</li>
+      <li id="aboutUpdate" data-en="<b>GitHub</b>: checking for a new version, with no data."><b>GitHub</b> : la recherche d'une nouvelle version, sans aucune donnée.</li>
     </ul>
     <div id="aboutWeb" hidden>
-      <h4>Le relais de la web app</h4>
-      <p>Un navigateur ne peut pas lire Letterboxd depuis un autre site : la web app passe par un relais hébergé chez Cloudflare. Il reçoit l'adresse de la page demandée (pour le flux RSS, elle contient ton pseudo) et, comme tout site, ton adresse IP. Il ne reçoit jamais ton journal, tes notes ni ton export, et ne garde rien de toi : il ne met en cache que les pages publiques de Letterboxd.</p>
+      <h4 data-en="The web app relay">Le relais de la web app</h4>
+      <p data-en="A browser cannot read Letterboxd from another site: the web app goes through a relay hosted by Cloudflare. It receives the address of the requested page (for the RSS feed, it contains your username) and, like any site, your IP address. It never receives your diary, ratings or export, and keeps nothing about you: it only caches public Letterboxd pages.">Un navigateur ne peut pas lire Letterboxd depuis un autre site : la web app passe par un relais hébergé chez Cloudflare. Il reçoit l'adresse de la page demandée (pour le flux RSS, elle contient ton pseudo) et, comme tout site, ton adresse IP. Il ne reçoit jamais ton journal, tes notes ni ton export, et ne garde rien de toi : il ne met en cache que les pages publiques de Letterboxd.</p>
     </div>
-    <h4>Tout effacer</h4>
-    <p>Menu ⚙ → <i>Déconnecter / effacer mes données</i>. Ton compte Letterboxd n'est jamais modifié : l'appli ne fait que lire.</p>
+    <h4 data-en="Erase everything">Tout effacer</h4>
+    <p data-en="Menu ⚙ → <i>Disconnect / erase my data</i>. Your Letterboxd account is never changed: the app only reads.">Menu ⚙ → <i>Déconnecter / effacer mes données</i>. Ton compte Letterboxd n'est jamais modifié : l'appli ne fait que lire.</p>
     <h4>Contact</h4>
-    <p>Une question, une demande ? Écris sur <a href="https://github.com/HugoatBike/letterboxd-stats/issues" target="_blank" rel="noopener">la page du projet sur GitHub</a>.</p>
+    <p data-en="A question, a request? Write on <a href='https://github.com/HugoatBike/letterboxd-stats/issues' target='_blank' rel='noopener'>the project page on GitHub</a>.">Une question, une demande ? Écris sur <a href="https://github.com/HugoatBike/letterboxd-stats/issues" target="_blank" rel="noopener">la page du projet sur GitHub</a>.</p>
   </div>
-  <div class="row between"><span></span><button id="aboutClose" class="btn">Fermer</button></div>
+  <div class="row between"><span></span><button id="aboutClose" class="btn" data-en="Close">Fermer</button></div>
 </dialog>
 <dialog id="backupDlg" class="dlg" aria-labelledby="backupTitle">
-  <h3 id="backupTitle">Sauvegardes automatiques</h3>
-  <p class="sub">Une copie de tes données est faite chaque jour où elles ont changé. Les 10 dernières sont gardées.</p>
+  <h3 id="backupTitle" data-en="Automatic backups">Sauvegardes automatiques</h3>
+  <p class="sub" data-en="A copy of your data is made every day it has changed. The last 10 are kept.">Une copie de tes données est faite chaque jour où elles ont changé. Les 10 dernières sont gardées.</p>
   <div id="backupList"></div>
-  <div class="row between"><button id="backupNow" class="btn ghost">Sauvegarder maintenant</button><button id="backupClose" class="btn">Fermer</button></div>
+  <div class="row between"><button id="backupNow" class="btn ghost" data-en="Back up now">Sauvegarder maintenant</button><button id="backupClose" class="btn" data-en="Close">Fermer</button></div>
 </dialog>
 
 <!-- story « Mon année » : plein écran -->
-<div id="story" class="story" role="dialog" aria-modal="true" aria-label="Mon année en story" hidden>
+<div id="story" class="story" role="dialog" aria-modal="true" aria-label="Mon année en story" data-en-aria-label="My year as a story" hidden>
   <div class="stframe">
     <canvas id="storyCv" width="1080" height="1920" role="img"></canvas>
     <div id="storyBars" class="stbars"></div>
-    <button class="stnav prev" data-st="prev" aria-label="Écran précédent"></button>
-    <button class="stnav next" data-st="next" aria-label="Écran suivant"></button>
+    <button class="stnav prev" data-st="prev" aria-label="Écran précédent" data-en-aria-label="Previous screen"></button>
+    <button class="stnav next" data-st="next" aria-label="Écran suivant" data-en-aria-label="Next screen"></button>
     <div class="stactions">
       <button class="btn ghost" data-st="pause">⏸ Pause</button>
-      <button class="btn" data-st="share">⬇ Cette image</button>
+      <button class="btn" data-st="share" data-en="⬇ This image">⬇ Cette image</button>
     </div>
   </div>
-  <button class="stclose" id="storyClose" data-st="close" aria-label="Fermer la story">✕</button>
+  <button class="stclose" id="storyClose" data-st="close" aria-label="Fermer la story" data-en-aria-label="Close the story">✕</button>
 </div>
 
 <!-- ============ Connexion ============ -->
 <main id="onboard" class="onboard" hidden>
   <section class="hero">
-    <h2>Connecte ton Letterboxd</h2>
-    <p class="muted">Tout reste sur ton appareil. Letterboxd n'ouvre pas d'API publique : l'appli lit ton export officiel pour l'historique complet, puis ton flux RSS pour les nouveautés.</p>
+    <h2 data-en="Connect your Letterboxd">Connecte ton Letterboxd</h2>
+    <p class="muted" data-en="Everything stays on your device. Letterboxd has no public API: the app reads your official export for your full history, then your RSS feed for new entries.">Tout reste sur ton appareil. Letterboxd n'ouvre pas d'API publique : l'appli lit ton export officiel pour l'historique complet, puis ton flux RSS pour les nouveautés.</p>
   </section>
   <div class="cards2">
     <div class="card step">
-      <span class="badge">Recommandé · historique complet</span>
-      <h3>1. Importer mon export</h3>
+      <span class="badge" data-en="Recommended · full history">Recommandé · historique complet</span>
+      <h3 data-en="1. Import my export">1. Importer mon export</h3>
       <ol>
-        <li>Ouvre <a href="https://letterboxd.com/settings/data/" target="_blank" rel="noopener">letterboxd.com/settings/data</a> (connecté à ton compte).</li>
-        <li>Clique sur <b>Export your data</b> : un fichier <code>.zip</code> se télécharge.</li>
-        <li>Dépose ce ZIP ici.</li>
+        <li data-en="Open <a href='https://letterboxd.com/settings/data/' target='_blank' rel='noopener'>letterboxd.com/settings/data</a> (signed in to your account).">Ouvre <a href="https://letterboxd.com/settings/data/" target="_blank" rel="noopener">letterboxd.com/settings/data</a> (connecté à ton compte).</li>
+        <li data-en="Click <b>Export your data</b>: a <code>.zip</code> file downloads.">Clique sur <b>Export your data</b> : un fichier <code>.zip</code> se télécharge.</li>
+        <li data-en="Drop that ZIP here.">Dépose ce ZIP ici.</li>
       </ol>
       <label id="drop" class="drop">
         <input type="file" id="zipInput" accept=".zip,application/zip,application/x-zip-compressed" hidden>
-        <strong>Glisse ton fichier ZIP ici</strong>
-        <span class="muted">ou clique pour le choisir</span>
+        <strong data-en="Drop your ZIP file here">Glisse ton fichier ZIP ici</strong>
+        <span class="muted" data-en="or click to choose it">ou clique pour le choisir</span>
       </label>
     </div>
     <div class="card step">
-      <span class="badge alt">Rapide · 50 derniers films</span>
-      <h3>2. Ou juste mon pseudo</h3>
-      <p class="muted">Récupère les 50 dernières entrées de ton journal via ton flux public. Tu pourras importer l'export plus tard.</p>
+      <span class="badge alt" data-en="Quick · 50 latest films">Rapide · 50 derniers films</span>
+      <h3 data-en="2. Or just my username">2. Ou juste mon pseudo</h3>
+      <p class="muted" data-en="Fetches the 50 latest entries of your diary from your public feed. You can import the export later.">Récupère les 50 dernières entrées de ton journal via ton flux public. Tu pourras importer l'export plus tard.</p>
       <form id="rssForm" class="row">
-        <input id="userInput" placeholder="ton-pseudo" autocomplete="off" spellcheck="false">
-        <button class="btn">Connecter</button>
+        <input id="userInput" placeholder="ton-pseudo" data-en-placeholder="your-username" autocomplete="off" spellcheck="false">
+        <button class="btn" data-en="Connect">Connecter</button>
       </form>
     </div>
   </div>
-  <p class="obtransfer muted">Déjà configurée sur ton PC ou ton téléphone ? <a href="#" id="obTransfer">Recevoir le fichier de transfert</a> (créé avec ⚙ → Envoyer mes données).</p>
-  <p class="obtransfer muted"><a href="#" id="obAbout">À propos et confidentialité</a> · Projet personnel, non affilié à Letterboxd.</p>
-  <p id="obBackup" class="obtransfer muted" hidden>Des sauvegardes automatiques existent sur cet appareil. <a href="#">Restaurer une sauvegarde</a></p>
+  <p class="obtransfer muted" data-en="Already set up on your PC or phone? <a href='#' id='obTransfer'>Receive the transfer file</a> (made with ⚙ → Send my data).">Déjà configurée sur ton PC ou ton téléphone ? <a href="#" id="obTransfer">Recevoir le fichier de transfert</a> (créé avec ⚙ → Envoyer mes données).</p>
+  <p class="obtransfer muted" data-en="<a href='#' id='obAbout'>About and privacy</a> · Personal project, not affiliated with Letterboxd."><a href="#" id="obAbout">À propos et confidentialité</a> · Projet personnel, non affilié à Letterboxd.</p>
+  <p id="obBackup" class="obtransfer muted" hidden data-en="Automatic backups exist on this device. <a href='#'>Restore a backup</a>">Des sauvegardes automatiques existent sur cet appareil. <a href="#">Restaurer une sauvegarde</a></p>
 </main>
 
 <!-- ============ Tableau de bord ============ -->
 <main id="dash" hidden>
   <div id="healthBar" class="healthbar" role="status" hidden></div>
   <div class="nav">
-    <nav class="tabs" id="tabs" aria-label="Rubriques">
-      <button data-group="home" class="on">Accueil</button>
-      <button data-group="find">Découvrir</button>
-      <button data-group="play">Jouer</button>
-      <button data-group="stats">Mes stats</button>
-      <button data-group="social">Amis</button>
+    <nav class="tabs" id="tabs" aria-label="Rubriques" data-en-aria-label="Sections">
+      <button data-group="home" class="on" data-en="Home">Accueil</button>
+      <button data-group="find" data-en="Discover">Découvrir</button>
+      <button data-group="play" data-en="Play">Jouer</button>
+      <button data-group="stats" data-en="My stats">Mes stats</button>
+      <button data-group="social" data-en="Friends">Amis</button>
     </nav>
-    <nav class="subtabs" id="subtabs" aria-label="Pages de la rubrique">
-      <button data-tab="overview" data-in="home" class="on">Vue d'ensemble</button>
-      <button data-tab="diary" data-in="home">Journal</button>
-      <button data-tab="goals" data-in="home">Objectifs</button>
+    <nav class="subtabs" id="subtabs" aria-label="Pages de la rubrique" data-en-aria-label="Section pages">
+      <button data-tab="overview" data-in="home" class="on" data-en="Overview">Vue d'ensemble</button>
+      <button data-tab="diary" data-in="home" data-en="Diary">Journal</button>
+      <button data-tab="goals" data-in="home" data-en="Goals">Objectifs</button>
       <button data-tab="badges" data-in="home">Badges</button>
-      <button data-tab="tonight" data-in="find" hidden>Ce soir</button>
-      <button data-tab="watchlist" data-in="find" hidden>Ma watchlist</button>
-      <button data-tab="reco" data-in="find" hidden>Pour toi ✦</button>
-      <button data-tab="wheel" data-in="find" hidden>Roue du Top 500</button>
-      <button data-tab="challenge" data-in="find" hidden>Défi Top 500</button>
+      <button data-tab="tonight" data-in="find" hidden data-en="Tonight">Ce soir</button>
+      <button data-tab="watchlist" data-in="find" hidden data-en="My watchlist">Ma watchlist</button>
+      <button data-tab="reco" data-in="find" hidden data-en="For you ✦">Pour toi ✦</button>
+      <button data-tab="wheel" data-in="find" hidden data-en="Top 500 wheel">Roue du Top 500</button>
+      <button data-tab="challenge" data-in="find" hidden data-en="Top 500 challenge">Défi Top 500</button>
       <button data-tab="quiz" data-in="play" hidden>Quiz</button>
-      <button data-tab="hilo" data-in="play" hidden>Plus ou moins ?</button>
-      <button data-tab="link" data-in="play" hidden>Relie les acteurs</button>
-      <button data-tab="duel" data-in="play" hidden>Mon classement</button>
-      <button data-tab="persona" data-in="stats" hidden>Mon profil</button>
-      <button data-tab="wrapped" data-in="stats" hidden>Mon année</button>
-      <button data-tab="awards" data-in="stats" hidden>Mon palmarès</button>
-      <button data-tab="habits" data-in="stats" hidden>Habitudes</button>
-      <button data-tab="ratings" data-in="stats" hidden>Notes</button>
-      <button data-tab="genres" data-in="stats" hidden>Genres & thèmes</button>
-      <button data-tab="people" data-in="stats" hidden>Cinéastes & acteurs</button>
-      <button data-tab="world" data-in="stats" hidden>Monde & époques</button>
-      <button data-tab="friends" data-in="social" hidden>Entre amis</button>
+      <button data-tab="hilo" data-in="play" hidden data-en="Higher or lower?">Plus ou moins ?</button>
+      <button data-tab="link" data-in="play" hidden data-en="Link the actors">Relie les acteurs</button>
+      <button data-tab="duel" data-in="play" hidden data-en="My ranking">Mon classement</button>
+      <button data-tab="persona" data-in="stats" hidden data-en="My profile">Mon profil</button>
+      <button data-tab="wrapped" data-in="stats" hidden data-en="My year">Mon année</button>
+      <button data-tab="awards" data-in="stats" hidden data-en="My awards">Mon palmarès</button>
+      <button data-tab="habits" data-in="stats" hidden data-en="Habits">Habitudes</button>
+      <button data-tab="ratings" data-in="stats" hidden data-en="Ratings">Notes</button>
+      <button data-tab="genres" data-in="stats" hidden data-en="Genres &amp; themes">Genres & thèmes</button>
+      <button data-tab="people" data-in="stats" hidden data-en="Directors &amp; actors">Cinéastes & acteurs</button>
+      <button data-tab="world" data-in="stats" hidden data-en="World &amp; eras">Monde & époques</button>
+      <button data-tab="friends" data-in="social" hidden data-en="With friends">Entre amis</button>
     </nav>
   </div>
 
@@ -203,23 +209,23 @@
     <div class="card" id="goalsHome" hidden></div>
     <div class="kpis" id="kpis"></div>
     <div class="grid">
-      <div class="card span2"><h3>Activité</h3><p class="sub" id="actSub"></p><div class="ch tall"><canvas id="cActivity"></canvas></div></div>
-      <div class="card"><h3>Mes notes</h3><p class="sub">Nombre de films par note</p><div class="ch"><canvas id="cRatingDist"></canvas></div></div>
-      <div class="card span3"><h3>Calendrier</h3><p class="sub" id="calSub"></p><div id="calendar" class="calendar"></div></div>
-      <div class="card span3"><h3>Temps forts</h3><div id="highlights" class="highlights"></div></div>
+      <div class="card span2"><h3 data-en="Activity">Activité</h3><p class="sub" id="actSub"></p><div class="ch tall"><canvas id="cActivity"></canvas></div></div>
+      <div class="card"><h3 data-en="My ratings">Mes notes</h3><p class="sub" data-en="Number of films per rating">Nombre de films par note</p><div class="ch"><canvas id="cRatingDist"></canvas></div></div>
+      <div class="card span3"><h3 data-en="Calendar">Calendrier</h3><p class="sub" id="calSub"></p><div id="calendar" class="calendar"></div></div>
+      <div class="card span3"><h3 data-en="Highlights">Temps forts</h3><div id="highlights" class="highlights"></div></div>
     </div>
   </section>
 
   <section data-panel="goals" hidden>
     <div class="card">
-      <h3>Mes objectifs</h3>
-      <p class="sub">Choisis ce que tu veux atteindre : l'appli suit ta progression avec les films datés de ton journal et te donne le rythme à tenir.</p>
+      <h3 data-en="My goals">Mes objectifs</h3>
+      <p class="sub" data-en="Choose what you want to reach: the app tracks your progress with the dated films in your diary and gives you the pace to keep.">Choisis ce que tu veux atteindre : l'appli suit ta progression avec les films datés de ton journal et te donne le rythme à tenir.</p>
       <form id="goalForm" class="row wrap filters">
-        <select id="goType" aria-label="Objectif"></select>
+        <select id="goType" aria-label="Objectif" data-en-aria-label="Goal"></select>
         <select id="goGenre" aria-label="Genre" hidden></select>
-        <input id="goN" type="number" inputmode="numeric" min="1" max="9999" required aria-label="Nombre à atteindre">
-        <select id="goWhen" aria-label="Période"></select>
-        <button class="btn">Ajouter</button>
+        <input id="goN" type="number" inputmode="numeric" min="1" max="9999" required aria-label="Nombre à atteindre" data-en-aria-label="Number to reach">
+        <select id="goWhen" aria-label="Période" data-en-aria-label="Period"></select>
+        <button class="btn" data-en="Add">Ajouter</button>
       </form>
       <p class="sub" id="goHint"></p>
     </div>
@@ -234,10 +240,10 @@
 
   <section data-panel="tonight" hidden>
     <div class="card">
-      <h3>Ce soir, on regarde quoi ?</h3>
-      <p class="sub">Trois films que tu n'as pas vus, choisis selon tes envies et tes goûts, en priorité dans ta watchlist.</p>
+      <h3 data-en="What shall we watch tonight?">Ce soir, on regarde quoi ?</h3>
+      <p class="sub" data-en="Three films you have not seen, picked by your mood and taste, from your watchlist first.">Trois films que tu n'as pas vus, choisis selon tes envies et tes goûts, en priorité dans ta watchlist.</p>
       <div id="tnOpts"></div>
-      <div class="row"><button id="tnMore" class="btn">🎲 Trois autres</button><span id="tnNote" class="muted"></span></div>
+      <div class="row"><button id="tnMore" class="btn" data-en="🎲 Three more">🎲 Trois autres</button><span id="tnNote" class="muted"></span></div>
     </div>
     <div id="tnGrid" class="recogrid tngrid"></div>
   </section>
@@ -246,9 +252,9 @@
     <div class="card">
       <div id="wlHead"></div>
       <div class="row wrap filters" id="wlFilters">
-        <select id="wlSort" aria-label="Trier"><option value="pred">Tri : note prévue pour toi</option><option value="old">Tri : attendent depuis longtemps</option><option value="new">Tri : ajoutés récemment</option><option value="short">Tri : les plus courts</option><option value="long">Tri : les plus longs</option><option value="public">Tri : note du public</option></select>
+        <select id="wlSort" aria-label="Trier" data-en-aria-label="Sort"><option value="pred" data-en="Sort: predicted rating for you">Tri : note prévue pour toi</option><option value="old" data-en="Sort: waiting the longest">Tri : attendent depuis longtemps</option><option value="new" data-en="Sort: recently added">Tri : ajoutés récemment</option><option value="short" data-en="Sort: shortest">Tri : les plus courts</option><option value="long" data-en="Sort: longest">Tri : les plus longs</option><option value="public" data-en="Sort: public rating">Tri : note du public</option></select>
         <select id="wlGenre" aria-label="Genre"></select>
-        <select id="wlRuntime" aria-label="Durée"><option value="">Toutes durées</option><option value="95">≤ 1 h 35</option><option value="120">≤ 2 h</option><option value="150">≤ 2 h 30</option></select>
+        <select id="wlRuntime" aria-label="Durée" data-en-aria-label="Length"><option value="" data-en="Any length">Toutes durées</option><option value="95">≤ 1 h 35</option><option value="120">≤ 2 h</option><option value="150">≤ 2 h 30</option></select>
       </div>
       <div id="wlGrid" class="recogrid"></div>
       <div id="wlMore" class="center"></div>
@@ -258,29 +264,29 @@
   <section data-panel="reco" hidden>
     <div class="grid">
       <div class="card span3 recohead">
-        <h3>Films à voir, d'après tes notes</h3>
-        <p class="sub">L'appli apprend de tes notes ce que tu aimes plus (ou moins) que ta moyenne : genres, réalisateurs, acteurs, thèmes, pays, époques, et à quel point tu suis l'avis du public. Elle cherche ensuite des candidats parmi les films similaires à tes préférés, les filmographies de tes réalisateurs favoris et ta watchlist, puis prédit la note que tu leur mettrais.</p>
+        <h3 data-en="Films to watch, based on your ratings">Films à voir, d'après tes notes</h3>
+        <p class="sub" data-en="The app learns from your ratings what you like more (or less) than your average: genres, directors, actors, themes, countries, eras, and how much you follow the public. It then looks for candidates among films similar to your favourites, your favourite directors’ filmographies and your watchlist, and predicts the rating you would give them.">L'appli apprend de tes notes ce que tu aimes plus (ou moins) que ta moyenne : genres, réalisateurs, acteurs, thèmes, pays, époques, et à quel point tu suis l'avis du public. Elle cherche ensuite des candidats parmi les films similaires à tes préférés, les filmographies de tes réalisateurs favoris et ta watchlist, puis prédit la note que tu leur mettrais.</p>
         <div class="row">
-          <button id="recoBtn" class="btn">Trouver des films pour moi</button>
+          <button id="recoBtn" class="btn" data-en="Find films for me">Trouver des films pour moi</button>
           <span id="recoState" class="muted"></span>
         </div>
         <div id="recoProg" class="progress inline" hidden><div class="bar"><div id="recoFill"></div></div><span id="recoText"></span></div>
         <div id="modelStats" class="minis"></div>
       </div>
-      <div class="card span3"><h3>Ton profil de goût</h3><p class="sub">Ce qui fait monter ou baisser tes notes par rapport à ce qu'on attendrait (au moins 3 films notés)</p><div id="tasteProfile" class="taste"></div></div>
+      <div class="card span3"><h3 data-en="Your taste profile">Ton profil de goût</h3><p class="sub" data-en="What raises or lowers your ratings compared with what we would expect (at least 3 rated films)">Ce qui fait monter ou baisser tes notes par rapport à ce qu'on attendrait (au moins 3 films notés)</p><div id="tasteProfile" class="taste"></div></div>
     </div>
     <div class="card" style="margin-top:16px">
       <div class="row between filters">
         <div class="seg" id="recoSrc">
-          <button data-v="all" class="on">Tout</button>
-          <button data-v="disc">Découvertes</button>
-          <button data-v="watchlist">Ma watchlist</button>
+          <button data-v="all" class="on" data-en="All">Tout</button>
+          <button data-v="disc" data-en="Discoveries">Découvertes</button>
+          <button data-v="watchlist" data-en="My watchlist">Ma watchlist</button>
         </div>
         <div class="row wrap">
-          <select id="fGenre"><option value="">Tous les genres</option></select>
-          <select id="fDecade"><option value="">Toutes les époques</option></select>
-          <select id="fRuntime"><option value="">Toutes durées</option><option value="100">≤ 100 min</option><option value="120">≤ 2 h</option><option value="150">≤ 2 h 30</option></select>
-          <select id="fSort"><option value="pred">Tri : note prédite</option><option value="gem">Tri : pépites méconnues</option><option value="public">Tri : note du public</option><option value="recent">Tri : plus récents</option></select>
+          <select id="fGenre"><option value="" data-en="All genres">Tous les genres</option></select>
+          <select id="fDecade"><option value="" data-en="All eras">Toutes les époques</option></select>
+          <select id="fRuntime"><option value="" data-en="Any length">Toutes durées</option><option value="100">≤ 100 min</option><option value="120">≤ 2 h</option><option value="150">≤ 2 h 30</option></select>
+          <select id="fSort"><option value="pred" data-en="Sort: predicted rating">Tri : note prédite</option><option value="gem" data-en="Sort: hidden gems">Tri : pépites méconnues</option><option value="public" data-en="Sort: public rating">Tri : note du public</option><option value="recent" data-en="Sort: newest">Tri : plus récents</option></select>
         </div>
       </div>
       <div id="recoGrid" class="recogrid"></div>
@@ -294,25 +300,25 @@
         <div class="wheelstage">
           <div class="pointer"></div>
           <canvas id="wheel" width="600" height="600"></canvas>
-          <button id="spinHub" class="hub" title="Lancer la roue"><img src="icon.svg" alt=""><b>Lancer</b></button>
+          <button id="spinHub" class="hub" title="Lancer la roue" data-en-title="Spin the wheel"><img src="icon.svg" alt=""><b data-en="Spin">Lancer</b></button>
         </div>
         <div id="ticker" class="ticker">&nbsp;</div>
       </div>
       <div class="wheelside">
         <div class="card">
           <h3>Letterboxd's Top 500 Films</h3>
-          <p class="sub" id="wheelSub">Chargement de la liste officielle…</p>
+          <p class="sub" id="wheelSub" data-en="Loading the official list…">Chargement de la liste officielle…</p>
           <div class="seg" id="wheelRange">
             <button data-v="100">Top 100</button>
             <button data-v="250">Top 250</button>
             <button data-v="500" class="on">Top 500</button>
           </div>
-          <label class="check"><input type="checkbox" id="wheelUnseen" checked> Seulement les films que je n'ai pas vus</label>
-          <label class="check"><input type="checkbox" id="wheelSound" checked> Son de la roue</label>
-          <button id="spinBtn" class="btn big">🎲 Lancer la roue</button>
+          <label class="check"><input type="checkbox" id="wheelUnseen" checked> <span data-en="Only films I have not seen">Seulement les films que je n'ai pas vus</span></label>
+          <label class="check"><input type="checkbox" id="wheelSound" checked> <span data-en="Wheel sound">Son de la roue</span></label>
+          <button id="spinBtn" class="btn big" data-en="🎲 Spin the wheel">🎲 Lancer la roue</button>
         </div>
         <div id="wheelResult" class="card result" hidden></div>
-        <div class="card" id="wheelHistCard" hidden><h3>Derniers tirages</h3><div id="wheelHist" class="hist"></div></div>
+        <div class="card" id="wheelHistCard" hidden><h3 data-en="Latest spins">Derniers tirages</h3><div id="wheelHist" class="hist"></div></div>
       </div>
     </div>
   </section>
@@ -320,42 +326,42 @@
   <section data-panel="quiz" hidden>
     <div id="quizSetup" class="quizwrap">
       <div class="card quizintro">
-        <h3>Devine le film</h3>
-        <p class="sub"><span id="quizRules">10 questions, 4 propositions à chaque fois.</span> Plus tu réponds vite, plus tu gagnes de points (100 maximum par question). Raccourcis : touches 1 à 4 pour répondre, Entrée pour passer à la suite.</p>
-        <div class="qopt"><span>Indice</span>
+        <h3 data-en="Guess the film">Devine le film</h3>
+        <p class="sub"><span id="quizRules" data-en="10 questions, 4 choices each time.">10 questions, 4 propositions à chaque fois.</span> <span data-en="The faster you answer, the more points you win (100 max per question). Shortcuts: keys 1 to 4 to answer, Enter to go on.">Plus tu réponds vite, plus tu gagnes de points (100 maximum par question). Raccourcis : touches 1 à 4 pour répondre, Entrée pour passer à la suite.</span></p>
+        <div class="qopt"><span data-en="Clue">Indice</span>
           <div class="seg" id="quizMode">
-            <button data-v="poster" class="on">Affiche</button>
-            <button data-v="still">Image du film</button>
-            <button data-v="cast">Acteurs</button>
-            <button data-v="desc">Résumé</button>
-            <button data-v="mix">Mélange</button>
+            <button data-v="poster" class="on" data-en="Poster">Affiche</button>
+            <button data-v="still" data-en="Film still">Image du film</button>
+            <button data-v="cast" data-en="Cast">Acteurs</button>
+            <button data-v="desc" data-en="Synopsis">Résumé</button>
+            <button data-v="mix" data-en="Mix">Mélange</button>
           </div>
         </div>
         <div class="qopt"><span>Films</span>
           <div class="seg" id="quizPool">
-            <button data-v="all" class="on">Tous</button>
+            <button data-v="all" class="on" data-en="All">Tous</button>
             <button data-v="100">Top 100</button>
             <button data-v="500">Top 500</button>
-            <button data-v="pop">Populaires</button>
-            <button data-v="mine">Mes films vus</button>
+            <button data-v="pop" data-en="Popular">Populaires</button>
+            <button data-v="mine" data-en="My watched films">Mes films vus</button>
           </div>
         </div>
-        <div class="qopt" id="quizLevelRow"><span>Difficulté</span>
+        <div class="qopt" id="quizLevelRow"><span data-en="Difficulty">Difficulté</span>
           <div class="seg" id="quizLevel">
-            <button data-v="0">Facile</button>
-            <button data-v="1" class="on">Moyen</button>
-            <button data-v="2">Difficile</button>
-            <button data-v="">Mélangé</button>
+            <button data-v="0" data-en="Easy">Facile</button>
+            <button data-v="1" class="on" data-en="Medium">Moyen</button>
+            <button data-v="2" data-en="Hard">Difficile</button>
+            <button data-v="" data-en="Mixed">Mélangé</button>
           </div>
         </div>
         <p class="sub qnote" id="quizNote"></p>
-        <button id="quizStart" class="btn big">Commencer</button>
+        <button id="quizStart" class="btn big" data-en="Start">Commencer</button>
         <p id="quizBest" class="muted qbest"></p>
       </div>
     </div>
     <div id="quizGame" class="quizwrap" hidden>
       <div class="card quizcard">
-        <div class="gquit"><button class="btn ghost small" data-quit="quiz">✕ Quitter</button></div>
+        <div class="gquit"><button class="btn ghost small" data-quit="quiz" data-en="✕ Quit">✕ Quitter</button></div>
         <div class="qhead">
           <span id="qNum"></span>
           <span id="qScore"></span>
@@ -364,9 +370,9 @@
         <div id="qClue" class="qclue"></div>
         <div id="qChoices" class="qchoices"></div>
         <div class="row between qfoot">
-          <button id="qHint" class="btn ghost">💡 Indice : le réalisateur (points ÷ 2)</button>
+          <button id="qHint" class="btn ghost" data-en="💡 Clue: the director (points ÷ 2)">💡 Indice : le réalisateur (points ÷ 2)</button>
           <span id="qHintText" class="muted"></span>
-          <button id="qNext" class="btn" hidden>Question suivante →</button>
+          <button id="qNext" class="btn" hidden data-en="Next question →">Question suivante →</button>
         </div>
       </div>
     </div>
@@ -379,14 +385,14 @@
   <section data-panel="persona" hidden>
     <div id="personaEmpty" class="card" hidden></div>
     <div class="wrapwrap" id="personaBody">
-      <div class="card wrapcanvas"><canvas id="personaCv" width="1080" height="1350" role="img" aria-label="Ton profil de cinéphile en image"></canvas></div>
+      <div class="card wrapcanvas"><canvas id="personaCv" width="1080" height="1350" role="img" aria-label="Ton profil de cinéphile en image" data-en-aria-label="Your film-lover profile as an image"></canvas></div>
       <div class="wheelside">
         <div class="card">
-          <h3>Ton profil de cinéphile</h3>
-          <p class="sub">Calculé sur tout ton historique. Les repères qui séparent les profils sont choisis par l'appli : c'est un jeu, pas une science.</p>
+          <h3 data-en="Your film-lover profile">Ton profil de cinéphile</h3>
+          <p class="sub" data-en="Calculated on your whole history. The thresholds between profiles are chosen by the app: it is a game, not a science.">Calculé sur tout ton historique. Les repères qui séparent les profils sont choisis par l'appli : c'est un jeu, pas une science.</p>
           <div id="personaTraits"></div>
-          <button id="personaDl" class="btn big">⬇ Télécharger l'image</button>
-          <button id="personaCopy" class="btn ghost big">Copier l'image</button>
+          <button id="personaDl" class="btn big" data-en="⬇ Download the image">⬇ Télécharger l'image</button>
+          <button id="personaCopy" class="btn ghost big" data-en="Copy the image">Copier l'image</button>
         </div>
       </div>
     </div>
@@ -397,13 +403,13 @@
       <div class="card wrapcanvas"><canvas id="wrapCv" width="1080" height="1350"></canvas></div>
       <div class="wheelside">
         <div class="card">
-          <h3>Mon année en films</h3>
-          <p class="sub">Ton année en story animée, ou en une seule image prête à partager (format 4:5, 1080 × 1350).</p>
-          <label class="select"><span>Année</span><select id="wrapYear"></select></label>
-          <button id="storyBtn" class="btn big">▶ Lancer la story</button>
-          <button id="wrapDl" class="btn ghost big">⬇ Télécharger l'image</button>
-          <button id="wrapCopy" class="btn ghost big">Copier l'image</button>
-          <p class="muted qbest" id="wrapHelp">L'image est enregistrée dans ton dossier Téléchargements. Une fois copiée, tu peux la coller directement dans une conversation (Ctrl+V).</p>
+          <h3 data-en="My year in film">Mon année en films</h3>
+          <p class="sub" data-en="Your year as an animated story, or as one image ready to share (4:5 format, 1080 × 1350).">Ton année en story animée, ou en une seule image prête à partager (format 4:5, 1080 × 1350).</p>
+          <label class="select"><span data-en="Year">Année</span><select id="wrapYear"></select></label>
+          <button id="storyBtn" class="btn big" data-en="▶ Play the story">▶ Lancer la story</button>
+          <button id="wrapDl" class="btn ghost big" data-en="⬇ Download the image">⬇ Télécharger l'image</button>
+          <button id="wrapCopy" class="btn ghost big" data-en="Copy the image">Copier l'image</button>
+          <p class="muted qbest" id="wrapHelp" data-en="The image is saved to your Downloads folder. Once copied, you can paste it straight into a conversation (Ctrl+V).">L'image est enregistrée dans ton dossier Téléchargements. Une fois copiée, tu peux la coller directement dans une conversation (Ctrl+V).</p>
         </div>
       </div>
     </div>
@@ -412,42 +418,42 @@
   <section data-panel="awards" hidden>
     <div class="card awhead">
       <div class="row between">
-        <div><h3>Mon palmarès</h3><p class="sub" id="awSub"></p></div>
-        <label class="select"><span>Année</span><select id="awYear"></select></label>
+        <div><h3 data-en="My awards">Mon palmarès</h3><p class="sub" id="awSub"></p></div>
+        <label class="select"><span data-en="Year">Année</span><select id="awYear"></select></label>
       </div>
       <div class="cbar"><div id="awBar"></div></div>
     </div>
     <div id="awBody"></div>
     <div class="wrapwrap" id="awResult" hidden>
-      <div class="card wrapcanvas"><canvas id="awCv" width="1080" height="1350" role="img" aria-label="Ton palmarès en image"></canvas></div>
+      <div class="card wrapcanvas"><canvas id="awCv" width="1080" height="1350" role="img" aria-label="Ton palmarès en image" data-en-aria-label="Your awards as an image"></canvas></div>
       <div class="wheelside"><div class="card">
-        <h3>Ton palmarès en image</h3>
-        <p class="sub">Elle se met à jour à chaque choix. Seules les catégories que tu as départagées y figurent.</p>
-        <button id="awDl" class="btn big">⬇ Télécharger l'image</button>
-        <button id="awCopy" class="btn ghost big">Copier l'image</button>
+        <h3 data-en="Your awards as an image">Ton palmarès en image</h3>
+        <p class="sub" data-en="It updates with each choice. Only the categories you have decided appear on it.">Elle se met à jour à chaque choix. Seules les catégories que tu as départagées y figurent.</p>
+        <button id="awDl" class="btn big" data-en="⬇ Download the image">⬇ Télécharger l'image</button>
+        <button id="awCopy" class="btn ghost big" data-en="Copy the image">Copier l'image</button>
       </div></div>
     </div>
   </section>
 
   <section data-panel="challenge" hidden>
-    <div id="chalBody"><div class="empty">Chargement du Top 500…</div></div>
+    <div id="chalBody"><div class="empty" data-en="Loading the Top 500…">Chargement du Top 500…</div></div>
   </section>
 
   <section data-panel="duel" hidden>
     <div class="duelwrap">
       <div class="card">
         <div class="row between">
-          <div><h3>Lequel tu préfères ?</h3><p class="sub" id="duelSub"></p></div>
-          <div class="row"><button id="duelSkip" class="btn ghost">Je ne sais pas</button><button class="btn ghost" data-quit="duel">✕ Quitter</button></div>
+          <div><h3 data-en="Which do you prefer?">Lequel tu préfères ?</h3><p class="sub" id="duelSub"></p></div>
+          <div class="row"><button id="duelSkip" class="btn ghost" data-en="I don't know">Je ne sais pas</button><button class="btn ghost" data-quit="duel" data-en="✕ Quit">✕ Quitter</button></div>
         </div>
         <div id="duelArena" class="duel"></div>
-        <p class="muted qbest">Clique sur ton préféré (ou touches ← et →). Chaque duel affine ton classement personnel, plus précis que les demi-étoiles, et les recommandations de l'onglet « Pour toi » en tiennent compte.</p>
+        <p class="muted qbest" data-en="Click your favourite (or keys ← and →). Each duel refines your personal ranking, more precise than half stars, and the recommendations in the “For you” tab take it into account.">Clique sur ton préféré (ou touches ← et →). Chaque duel affine ton classement personnel, plus précis que les demi-étoiles, et les recommandations de l'onglet « Pour toi » en tiennent compte.</p>
       </div>
       <div class="card">
-        <div class="row between"><h3>Ton classement</h3><button id="duelReset" class="btn ghost small">Recommencer</button></div>
+        <div class="row between"><h3 data-en="Your ranking">Ton classement</h3><button id="duelReset" class="btn ghost small" data-en="Start over">Recommencer</button></div>
         <p class="sub" id="rankSub"></p>
         <div id="duelRank" class="drank"></div>
-        <div class="center"><button id="duelAll" class="btn ghost" hidden>Voir tout le classement</button></div>
+        <div class="center"><button id="duelAll" class="btn ghost" hidden data-en="See the whole ranking">Voir tout le classement</button></div>
       </div>
     </div>
   </section>
@@ -455,12 +461,12 @@
   <section data-panel="friends" hidden>
     <div class="card frtop">
       <div>
-        <h3>Comparer avec un ami</h3>
-        <p class="sub">Entre son pseudo pour lire ses derniers films (flux RSS public), ou importe son export ZIP pour comparer tout votre historique. Ses données restent sur ton appareil.</p>
+        <h3 data-en="Compare with a friend">Comparer avec un ami</h3>
+        <p class="sub" data-en="Enter their username to read their latest films (public RSS feed), or import their ZIP export to compare your whole history. Their data stays on your device.">Entre son pseudo pour lire ses derniers films (flux RSS public), ou importe son export ZIP pour comparer tout votre historique. Ses données restent sur ton appareil.</p>
       </div>
       <div class="frbar">
-        <form id="frForm" class="row"><input id="frUser" placeholder="pseudo de ton ami" autocomplete="off" spellcheck="false"><button class="btn">Comparer</button></form>
-        <button id="frZipBtn" class="btn ghost">Importer son export ZIP…</button>
+        <form id="frForm" class="row"><input id="frUser" placeholder="pseudo de ton ami" data-en-placeholder="your friend's username" autocomplete="off" spellcheck="false"><button class="btn" data-en="Compare">Comparer</button></form>
+        <button id="frZipBtn" class="btn ghost" data-en="Import their ZIP export…">Importer son export ZIP…</button>
         <input type="file" id="frZip" accept=".zip,application/zip,application/x-zip-compressed" hidden>
       </div>
       <div id="frList" class="frchips"></div>
@@ -470,45 +476,45 @@
 
   <section data-panel="habits" hidden>
     <div class="grid">
-      <div class="card span2"><h3 id="perTitle">Films par année</h3><p class="sub">Premières vues et revisionnages</p><div class="ch tall"><canvas id="cPerPeriod"></canvas></div></div>
-      <div class="card"><h3>Jour de la semaine</h3><p class="sub">Visionnages par jour</p><div class="ch tall"><canvas id="cWeekday"></canvas></div></div>
-      <div class="card span2"><h3>Cumul</h3><p class="sub">Nombre total de visionnages au fil du temps</p><div class="ch"><canvas id="cCumul"></canvas></div></div>
-      <div class="card"><h3>Mois de l'année</h3><p class="sub">Quand tu regardes le plus</p><div class="ch"><canvas id="cMonth"></canvas></div></div>
-      <div class="card span2"><h3>Âge des films au visionnage</h3><p class="sub">Années écoulées entre la sortie et ton visionnage</p><div class="ch"><canvas id="cAge"></canvas></div></div>
-      <div class="card"><h3>Mes tags</h3><div id="tags" class="taglist"></div></div>
+      <div class="card span2"><h3 id="perTitle" data-en="Films per year">Films par année</h3><p class="sub" data-en="First watches and rewatches">Premières vues et revisionnages</p><div class="ch tall"><canvas id="cPerPeriod"></canvas></div></div>
+      <div class="card"><h3 data-en="Day of the week">Jour de la semaine</h3><p class="sub" data-en="Views per day">Visionnages par jour</p><div class="ch tall"><canvas id="cWeekday"></canvas></div></div>
+      <div class="card span2"><h3 data-en="Running total">Cumul</h3><p class="sub" data-en="Total number of views over time">Nombre total de visionnages au fil du temps</p><div class="ch"><canvas id="cCumul"></canvas></div></div>
+      <div class="card"><h3 data-en="Month of the year">Mois de l'année</h3><p class="sub" data-en="When you watch the most">Quand tu regardes le plus</p><div class="ch"><canvas id="cMonth"></canvas></div></div>
+      <div class="card span2"><h3 data-en="Age of films when watched">Âge des films au visionnage</h3><p class="sub" data-en="Years between release and your viewing">Années écoulées entre la sortie et ton visionnage</p><div class="ch"><canvas id="cAge"></canvas></div></div>
+      <div class="card"><h3 data-en="My tags">Mes tags</h3><div id="tags" class="taglist"></div></div>
     </div>
   </section>
 
   <section data-panel="ratings" hidden>
     <div class="grid">
-      <div class="card span2"><h3>Toi contre le public</h3><p class="sub">Chaque point est un film : la note moyenne Letterboxd (horizontal) contre ta note (vertical)</p><div class="ch tall"><canvas id="cScatter"></canvas></div></div>
-      <div class="card"><h3>Ton profil de noteur</h3><div id="raterProfile" class="statlist"></div></div>
-      <div class="card"><h3>Tu les as préférés au public</h3><p class="sub">Plus gros écart positif</p><div id="overList" class="filmlist"></div></div>
-      <div class="card"><h3>Le public les a préférés</h3><p class="sub">Plus gros écart négatif</p><div id="underList" class="filmlist"></div></div>
-      <div class="card"><h3>Tes 5 étoiles</h3><p class="sub" id="fiveSub"></p><div id="fiveList" class="posters"></div></div>
-      <div class="card span2"><h3>Ta note moyenne dans le temps</h3><p class="sub">Moyenne des notes de ton journal, par période</p><div class="ch"><canvas id="cAvgTime"></canvas></div></div>
-      <div class="card"><h3>Note moyenne par décennie</h3><p class="sub">Décennie de sortie</p><div class="ch"><canvas id="cAvgDecade"></canvas></div></div>
+      <div class="card span2"><h3 data-en="You vs the public">Toi contre le public</h3><p class="sub" data-en="Each dot is a film: the Letterboxd average rating (horizontal) against your rating (vertical)">Chaque point est un film : la note moyenne Letterboxd (horizontal) contre ta note (vertical)</p><div class="ch tall"><canvas id="cScatter"></canvas></div></div>
+      <div class="card"><h3 data-en="Your rater profile">Ton profil de noteur</h3><div id="raterProfile" class="statlist"></div></div>
+      <div class="card"><h3 data-en="You liked them more than the public">Tu les as préférés au public</h3><p class="sub" data-en="Biggest positive gap">Plus gros écart positif</p><div id="overList" class="filmlist"></div></div>
+      <div class="card"><h3 data-en="The public liked them more">Le public les a préférés</h3><p class="sub" data-en="Biggest negative gap">Plus gros écart négatif</p><div id="underList" class="filmlist"></div></div>
+      <div class="card"><h3 data-en="Your 5 stars">Tes 5 étoiles</h3><p class="sub" id="fiveSub"></p><div id="fiveList" class="posters"></div></div>
+      <div class="card span2"><h3 data-en="Your average rating over time">Ta note moyenne dans le temps</h3><p class="sub" data-en="Average of your diary ratings, by period">Moyenne des notes de ton journal, par période</p><div class="ch"><canvas id="cAvgTime"></canvas></div></div>
+      <div class="card"><h3 data-en="Average rating by decade">Note moyenne par décennie</h3><p class="sub" data-en="Release decade">Décennie de sortie</p><div class="ch"><canvas id="cAvgDecade"></canvas></div></div>
     </div>
   </section>
 
   <section data-panel="genres" hidden>
     <div class="grid">
-      <div class="card"><h3>Genres</h3><p class="sub">Nombre de films vus</p><div class="ch xtall"><canvas id="cGenres"></canvas></div></div>
-      <div class="card"><h3>Note moyenne par genre</h3><p class="sub">Genres avec au moins 3 films notés</p><div class="ch xtall"><canvas id="cGenreAvg"></canvas></div></div>
-      <div class="card"><h3>Thèmes</h3><p class="sub">Les thèmes Letterboxd les plus fréquents</p><div class="ch xtall"><canvas id="cThemes"></canvas></div></div>
-      <div class="card span3"><h3>Évolution de tes goûts</h3><p class="sub">Part de chaque genre (top 6) dans tes visionnages, par période</p><div class="ch tall"><canvas id="cGenreEvo"></canvas></div></div>
+      <div class="card"><h3 data-en="Genres">Genres</h3><p class="sub" data-en="Number of films watched">Nombre de films vus</p><div class="ch xtall"><canvas id="cGenres"></canvas></div></div>
+      <div class="card"><h3 data-en="Average rating by genre">Note moyenne par genre</h3><p class="sub" data-en="Genres with at least 3 rated films">Genres avec au moins 3 films notés</p><div class="ch xtall"><canvas id="cGenreAvg"></canvas></div></div>
+      <div class="card"><h3 data-en="Themes">Thèmes</h3><p class="sub" data-en="The most frequent Letterboxd themes">Les thèmes Letterboxd les plus fréquents</p><div class="ch xtall"><canvas id="cThemes"></canvas></div></div>
+      <div class="card span3"><h3 data-en="How your tastes changed">Évolution de tes goûts</h3><p class="sub" data-en="Share of each genre (top 6) in your views, by period">Part de chaque genre (top 6) dans tes visionnages, par période</p><div class="ch tall"><canvas id="cGenreEvo"></canvas></div></div>
     </div>
   </section>
 
   <section data-panel="people" hidden>
     <div class="grid">
-      <div class="card"><h3>Réalisateurs</h3><p class="sub">Les plus regardés</p><div class="ch xtall"><canvas id="cDirectors"></canvas></div></div>
-      <div class="card"><h3>Acteurs & actrices</h3><p class="sub">Les plus vus</p><div class="ch xtall"><canvas id="cActors"></canvas></div></div>
-      <div class="card"><h3>Réalisateurs les mieux notés</h3><p class="sub">Au moins 3 films notés</p><div id="topDirectors" class="rank"></div></div>
-      <div class="card span2"><h3>Studios</h3><p class="sub">Sociétés de production les plus présentes</p><div class="ch"><canvas id="cStudios"></canvas></div></div>
-      <div class="card"><h3>Découvertes</h3><div id="peopleStats" class="statlist"></div></div>
-      <div class="card span3" id="personCard"><h3>Fiche cinéaste / acteur</h3><p class="sub">Clique sur un nom dans les graphiques ci-dessus, ou cherche quelqu’un : toute sa filmographie, ce que tu as vu, et ce qu’il te reste à voir, du plus prometteur pour toi au moins prometteur.</p>
-        <form id="personForm" class="row"><input id="personInput" class="search" list="personList" placeholder="Un réalisateur ou un acteur…" autocomplete="off" spellcheck="false"><datalist id="personList"></datalist><button class="btn">Voir la fiche</button></form>
+      <div class="card"><h3 data-en="Directors">Réalisateurs</h3><p class="sub" data-en="Most watched">Les plus regardés</p><div class="ch xtall"><canvas id="cDirectors"></canvas></div></div>
+      <div class="card"><h3 data-en="Actors &amp; actresses">Acteurs & actrices</h3><p class="sub" data-en="Most seen">Les plus vus</p><div class="ch xtall"><canvas id="cActors"></canvas></div></div>
+      <div class="card"><h3 data-en="Highest rated directors">Réalisateurs les mieux notés</h3><p class="sub" data-en="At least 3 rated films">Au moins 3 films notés</p><div id="topDirectors" class="rank"></div></div>
+      <div class="card span2"><h3 data-en="Studios">Studios</h3><p class="sub" data-en="Most frequent production companies">Sociétés de production les plus présentes</p><div class="ch"><canvas id="cStudios"></canvas></div></div>
+      <div class="card"><h3 data-en="Discoveries">Découvertes</h3><div id="peopleStats" class="statlist"></div></div>
+      <div class="card span3" id="personCard"><h3 data-en="Director / actor page">Fiche cinéaste / acteur</h3><p class="sub" data-en="Click a name in the charts above, or search for someone: their whole filmography, what you have seen, and what is left to watch, most promising for you first.">Clique sur un nom dans les graphiques ci-dessus, ou cherche quelqu’un : toute sa filmographie, ce que tu as vu, et ce qu’il te reste à voir, du plus prometteur pour toi au moins prometteur.</p>
+        <form id="personForm" class="row"><input id="personInput" class="search" list="personList" placeholder="Un réalisateur ou un acteur…" data-en-placeholder="A director or an actor…" autocomplete="off" spellcheck="false"><datalist id="personList"></datalist><button class="btn" data-en="See the page">Voir la fiche</button></form>
         <div id="personOut"></div>
       </div>
     </div>
@@ -518,29 +524,29 @@
     <div class="grid">
       <div class="card span3">
         <div class="row between maphead">
-          <div><h3>Carte de tes films</h3><p class="sub" id="mapSub"></p></div>
-          <div class="row"><select id="mapSel" aria-label="Choisir un pays"></select><button class="btn ghost" id="mapRandom">🎲 Un pays jamais vu</button></div>
+          <div><h3 data-en="Map of your films">Carte de tes films</h3><p class="sub" id="mapSub"></p></div>
+          <div class="row"><select id="mapSel" aria-label="Choisir un pays" data-en-aria-label="Choose a country"></select><button class="btn ghost" id="mapRandom" data-en="🎲 A country never seen">🎲 Un pays jamais vu</button></div>
         </div>
         <div id="worldMap" class="wmap"></div>
         <div id="mapLegend" class="maplegend"></div>
         <div id="mapOut"></div>
       </div>
-      <div class="card"><h3>Pays</h3><p class="sub">Pays de production</p><div class="ch xtall"><canvas id="cCountries"></canvas></div></div>
-      <div class="card"><h3>Langues</h3><p class="sub">Langue principale</p><div class="ch xtall"><canvas id="cLanguages"></canvas></div></div>
-      <div class="card"><h3>Le monde en chiffres</h3><div id="worldStats" class="statlist"></div></div>
-      <div class="card span2"><h3>Décennies de sortie</h3><p class="sub">Films vus par décennie</p><div class="ch"><canvas id="cDecades"></canvas></div></div>
-      <div class="card"><h3>Durées</h3><p class="sub">Films par tranche de durée</p><div class="ch"><canvas id="cRuntime"></canvas></div></div>
-      <div class="card span3"><h3>Extrêmes</h3><div id="extremes" class="highlights"></div></div>
+      <div class="card"><h3 data-en="Countries">Pays</h3><p class="sub" data-en="Production countries">Pays de production</p><div class="ch xtall"><canvas id="cCountries"></canvas></div></div>
+      <div class="card"><h3 data-en="Languages">Langues</h3><p class="sub" data-en="Main language">Langue principale</p><div class="ch xtall"><canvas id="cLanguages"></canvas></div></div>
+      <div class="card"><h3 data-en="The world in numbers">Le monde en chiffres</h3><div id="worldStats" class="statlist"></div></div>
+      <div class="card span2"><h3 data-en="Release decades">Décennies de sortie</h3><p class="sub" data-en="Films watched by decade">Films vus par décennie</p><div class="ch"><canvas id="cDecades"></canvas></div></div>
+      <div class="card"><h3 data-en="Runtimes">Durées</h3><p class="sub" data-en="Films by runtime range">Films par tranche de durée</p><div class="ch"><canvas id="cRuntime"></canvas></div></div>
+      <div class="card span3"><h3 data-en="Extremes">Extrêmes</h3><div id="extremes" class="highlights"></div></div>
     </div>
   </section>
 
   <section data-panel="diary" hidden>
     <div class="card">
       <div class="row between">
-        <h3>Journal <span id="diaryCount" class="muted"></span></h3>
-        <input id="diarySearch" class="search" placeholder="Rechercher un film, un réalisateur, un tag…">
+        <h3><span data-en="Diary">Journal</span> <span id="diaryCount" class="muted"></span></h3>
+        <input id="diarySearch" class="search" placeholder="Rechercher un film, un réalisateur, un tag…" data-en-placeholder="Search a film, a director, a tag…">
       </div>
-      <div class="tablewrap"><table class="diary"><thead><tr><th></th><th>Vu le</th><th>Film</th><th>Réalisation</th><th>Note</th><th>Public</th><th></th></tr></thead><tbody id="diaryBody"></tbody></table></div>
+      <div class="tablewrap"><table class="diary"><thead><tr><th></th><th data-en="Watched">Vu le</th><th>Film</th><th data-en="Director">Réalisation</th><th data-en="Rating">Note</th><th>Public</th><th></th></tr></thead><tbody id="diaryBody"></tbody></table></div>
     </div>
   </section>
 
