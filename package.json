@@ -8,6 +8,8 @@
     "start": "node server.mjs --app",
     "dev": "node server.mjs",
     "build:www": "node tools/build-www.mjs",
+    "build:web": "node tools/build-web.mjs",
+    "deploy:web": "node tools/build-web.mjs && cd web && npx -y wrangler@4 pages deploy dist --project-name letterboxd-stats --branch main --commit-dirty=true",
     "build:exe": "node tools/build-exe.mjs",
     "android:assets": "node tools/make-android-assets.mjs"
   },

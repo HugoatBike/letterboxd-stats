@@ -1,13 +1,15 @@
-// Appli Android (Capacitor) : il n'y a pas de serveur Node sur le téléphone.
+// Appli Android (Capacitor) et web app : il n'y a pas de serveur Node.
 // Ce module fait tourner le même cœur (lib/core.mjs) directement dans l'appli et répond
 // aux appels api() de app.js. Sur PC, il ne fait rien.
+// Web app (window.LBX_WEB) : le réseau passe par le relais web/functions/relay.js, rien de natif.
 //   - réseau : CapacitorHttp (requêtes natives Android, sans les restrictions CORS du navigateur)
 //   - stockage : IndexedDB de l'appli
 //   - image « Mon année » : partage Android (Filesystem + Share)
 // Mode test sur PC : ?native=1 dans l'URL (navigateur lancé avec --disable-web-security).
 
 const TEST = new URLSearchParams(location.search).has('native');
-if (window.LBX_NATIVE || TEST) {
+const WEB = !!window.LBX_WEB;
+if (window.LBX_NATIVE || TEST || WEB) {
   try { await setup(); }
   catch (e) { window.LBX_BOOT_ERROR = e; console.error(e); }
   finally { window.lbxReadyResolve?.(); }
@@ -31,6 +33,14 @@ async function setup() {
   const header = (h, k) => { for (const [n, v] of Object.entries(h || {})) if (n.toLowerCase() === k) return v; return null; };
   const b64ToBytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
   async function http(url, { binary = false, headers = UA } = {}) {
+    if (WEB) {
+      // Wikidata accepte les autres sites ; Letterboxd non : relais
+      const direct = url.startsWith('https://query.wikidata.org/');
+      const r = await fetch(direct ? url : 'relay?u=' + encodeURIComponent(url), direct ? { headers: { Accept: headers.Accept || '*/*' } } : {});
+      const status = direct ? r.status : +r.headers.get('x-status');
+      if (!status) throw new Error('relais indisponible'); // le relais lui-même a refusé ou ne répond pas
+      return { status, ok: status >= 200 && status < 300, url: r.headers.get('x-final-url') || r.url, location: null, type: r.headers.get('content-type'), body: binary ? new Uint8Array(await r.arrayBuffer()) : await r.text() };
+    }
     if (P.CapacitorHttp) {
       const r = await P.CapacitorHttp.request({ url, method: 'GET', headers, responseType: binary ? 'blob' : 'text', connectTimeout: 15000, readTimeout: 30000 });
       const body = binary ? b64ToBytes(r.data) : typeof r.data === 'string' ? r.data : JSON.stringify(r.data);
@@ -65,6 +75,7 @@ async function setup() {
   // l'appli compare son numéro à celui publié sur GitHub
   const REPO = 'https://github.com/HugoatBike/letterboxd-stats/releases/';
   async function checkUpdate() {
+    if (WEB) return {}; // la web app est toujours à jour : chaque ouverture charge la dernière version
     const current = TEST ? new URLSearchParams(location.search).get('v') : (await P.App?.getInfo?.().catch(() => null))?.version;
     if (!/^\d+\.\d+\.\d+$/.test(current || '')) return { phone: true, available: false };
     let latest = null;
@@ -130,7 +141,15 @@ async function setup() {
   };
 
   // enregistrer / partager un fichier : image « Mon année », fichier de transfert vers le PC
-  window.LBX_SHARE_FILE = async (blob, name, title) => {
+  window.LBX_SHARE_FILE = WEB ? async (blob, name, title) => {
+    // menu de partage (iPhone : « Enregistrer dans Fichiers », Photos…), sinon téléchargement
+    const file = new File([blob], name, { type: blob.type || 'application/octet-stream' });
+    if (navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file], title }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  } : async (blob, name, title) => {
     if (!P.Filesystem || !P.Share) throw new Error('partage indisponible');
     const b64 = await new Promise(ok => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.readAsDataURL(blob); });
     const { uri } = await P.Filesystem.writeFile({ path: name, data: b64, directory: 'CACHE' });
@@ -148,11 +167,12 @@ async function setup() {
   // liens externes (Letterboxd…) : ouverts dans le navigateur du téléphone
   document.addEventListener('click', e => {
     const a = e.target.closest('a[href^="http"]');
-    if (!a || TEST) return;
+    if (!a || TEST || WEB) return; // web : les liens s'ouvrent normalement, dans un nouvel onglet
     e.preventDefault();
     if (P.Browser) P.Browser.open({ url: a.href }); else location.href = a.href;
   }, true);
 
   // enregistre tout quand l'appli passe en arrière-plan
   P.App?.addListener?.('pause', () => core.flush());
+  if (WEB) document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') core.flush(); });
 }

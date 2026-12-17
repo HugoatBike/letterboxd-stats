@@ -1769,6 +1769,7 @@ async function backupNow(force) {
   } finally { bkBusy = false; }
 }
 async function autoBackup() {
+  if (window.LBX_WEB) return; // web app : pas de dossier où ranger des fichiers ; le transfert sert de sauvegarde
   if (!hasData() || S.status.running || Date.now() - (lsGet('lbx-backup', {}).at || 0) < 20 * 3600e3) return;
   await backupNow().catch(e => console.warn('sauvegarde :', e.message));
 }
@@ -1893,7 +1894,7 @@ function wire() {
     if (p) return openPerson(p.dataset.person, p.dataset.name);
     if (e.target.closest('[data-person-all]')) { PS.all = true; renderPerson(); }
   });
-  if (window.LBX_NATIVE) $('#drop').innerHTML = $('#drop').innerHTML.replace('Glisse ton fichier ZIP ici', 'Choisir mon fichier ZIP').replace('ou clique pour le choisir', 'dans Téléchargements, après l’export');
+  if (window.LBX_NATIVE || (window.LBX_WEB && matchMedia('(pointer: coarse)').matches)) $('#drop').innerHTML = $('#drop').innerHTML.replace('Glisse ton fichier ZIP ici', 'Choisir mon fichier ZIP').replace('ou clique pour le choisir', 'dans Téléchargements, après l’export');
   const drop = $('#drop'), input = $('#zipInput');
   input.onchange = () => uploadZip(input.files[0]);
   ['dragenter', 'dragover'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
@@ -3062,6 +3063,20 @@ function watchlistGrid() {
   $('#wlMore').innerHTML = list.length > WLS.limit ? `<button class="btn ghost" id="wlMoreBtn">Afficher plus (${fmt(list.length - WLS.limit)} restants)</button>` : '';
 }
 
+/* ===== Web app ===== */
+// pas de widget ni de sauvegardes automatiques ; sur iPhone, rappel de l'installation sur l'écran d'accueil
+function webInstall() {
+  if (!window.LBX_WEB) return;
+  $('#widgetBtn').hidden = $('#backupsBtn').hidden = true;
+  const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (installed || !ios || localStorage.getItem('lbx-install-hide')) return;
+  const bar = $('#installBar');
+  bar.innerHTML = `<span>📱 <b>Installe l'appli</b> : touche <b>Partager</b> ⬆︎ en bas de Safari, puis <b>Sur l'écran d'accueil</b>. Installée, elle garde tes données même si tu ne l'ouvres pas pendant des semaines.</span><button class="btn ghost" data-inst="ok">Compris</button>`;
+  bar.hidden = false;
+  bar.onclick = e => { if (e.target.dataset.inst) { localStorage.setItem('lbx-install-hide', '1'); bar.hidden = true; } };
+}
+
 /* ===== Rappel de la série (Android) ===== */
 async function openReminder(want) { // want : venu du lien « Me le rappeler », la case est déjà cochée
   const r = await window.LBX_REMINDER.get(), p = n => String(n).padStart(2, '0');
@@ -3336,6 +3351,7 @@ wire();
 setTimeout(checkUpdate, 3000);
 setInterval(checkUpdate, 3600e3 + 60e3);
 initReminder();
+webInstall();
 setTimeout(autoHealth, 9000);
 setTimeout(autoBackup, 20000);
 setInterval(autoBackup, 10 * 60e3); // appli laissée ouverte, ou fiches en cours de lecture au lancement

@@ -6,6 +6,8 @@ node_modules/
 Thumbs.db
 # Appli Android : générés à la construction
 www/
+web/dist/
+.wrangler/
 android/
 # Clés de signature : jamais dans le dépôt
 *.p12

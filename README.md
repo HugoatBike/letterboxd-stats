@@ -5,7 +5,7 @@
 <h1 align="center">Letterboxd Stats</h1>
 
 <p align="center">
-  Une application Windows et Android pour analyser ton compte Letterboxd : statistiques, graphiques,<br>
+  Une application Windows, Android et web (iPhone compris) pour analyser ton compte Letterboxd : statistiques, graphiques,<br>
   recommandations calculées d'après tes notes, roue du Top 500, quiz cinéma et récap de l'année.
 </p>
 
@@ -23,6 +23,7 @@
 
 - [Installation](#installation)
 - [Appli Android](#appli-android)
+- [Web app : iPhone, iPad et navigateur](#web-app--iphone-ipad-et-navigateur)
 - [Connecter son compte Letterboxd](#connecter-son-compte-letterboxd)
 - [Fonctionnalités](#fonctionnalités)
   - [Vue d'ensemble](#vue-densemble)
@@ -122,6 +123,30 @@ L'application existe aussi en version Android native. Elle a les mêmes onglets,
 - **Widget d'écran d'accueil :** appui long sur l'écran d'accueil → **Widgets** → **Letterboxd Stats**, puis place-le où tu veux (voir [Widget](#widget)).
 - **Rappel de la série :** **⚙ → Rappel de la série…** pour recevoir une notification le soir, à l'heure de ton choix, si ta [série](#film-du-jour-série-et-badges) n'est pas encore validée. Il est désactivé au départ. Android peut le décaler d'une dizaine de minutes, et jusqu'à une heure si le téléphone est en veille depuis longtemps. Si tu as noté un film sur Letterboxd dans la journée, ouvre l'appli pour qu'elle le compte.
 - **Liens Letterboxd :** ils s'ouvrent dans le navigateur du téléphone, ou dans l'appli Letterboxd si elle est installée.
+
+---
+
+## Web app : iPhone, iPad et navigateur
+
+La même appli, dans le navigateur : **[letterboxd-stats.pages.dev](https://letterboxd-stats.pages.dev)**. Rien à télécharger, rien à faire valider par Apple. Elle marche sur iPhone et iPad (iOS 16.4 ou plus récent), et dans n'importe quel navigateur récent.
+
+### L'installer sur iPhone
+
+1. Ouvre **[letterboxd-stats.pages.dev](https://letterboxd-stats.pages.dev)** dans **Safari**.
+2. Touche le bouton **Partager** (le carré avec une flèche vers le haut), puis **Sur l'écran d'accueil**, puis **Ajouter**.
+3. L'icône **LB Stats** apparaît avec tes autres applis : elle s'ouvre en plein écran, comme une vraie appli.
+
+> **Installe-la vraiment sur l'écran d'accueil.** Dans un simple onglet de Safari, iOS peut effacer les données d'un site que tu n'as pas ouvert depuis 7 jours. Installée, l'appli garde tes données.
+
+**Connexion :** fais l'export sur [letterboxd.com/settings/data](https://letterboxd.com/settings/data/) depuis Safari, puis touche **Choisir mon fichier ZIP** dans l'appli (le fichier est dans *Fichiers → Téléchargements*). Tu peux aussi recevoir tes données d'un autre appareil avec le [transfert](#passer-du-pc-au-téléphone).
+
+### Ce qui change par rapport aux autres versions
+
+- **Toujours à jour :** chaque ouverture charge la dernière version, il n'y a rien à installer de nouveau.
+- **Tes données restent sur ton appareil**, dans le stockage du navigateur. Rien n'est envoyé ailleurs.
+- **Le relais :** un navigateur n'a pas le droit de lire les pages de Letterboxd depuis un autre site. La web app demande donc les pages publiques de Letterboxd (fiches de films, flux RSS, listes, affiches) à un petit relais hébergé avec elle chez Cloudflare. Il ne voit que l'adresse de la page demandée : jamais ton journal, tes notes ni ton fichier d'export. Il garde les fiches de films en cache un jour, pour ne pas redemander la même page à Letterboxd.
+- **Pas de widget** d'écran d'accueil, **pas de rappel** le soir et **pas de sauvegardes automatiques** : pour garder une copie de tes données, utilise **⚙ → Envoyer mes données vers un autre appareil**.
+- Les images à partager (Mon année, palmarès…) passent par le menu de partage d'iOS : **Enregistrer l'image** les range dans Photos.
 
 ---
 
@@ -565,6 +590,8 @@ node tools/add-android-widget.mjs   # ajoute le widget d'écran d'accueil
 npx cap open android     # ouvre le projet dans Android Studio
 ```
 
+**Web app :** `npm run build:web` fabrique le site dans `web/dist/` : la même interface et le même cœur que l'appli Android (`native.mjs` en mode `LBX_WEB`), dont le réseau passe par le relais `web/functions/relay.js`. Pour l'essayer sur ton PC avec le relais : `cd web` puis `npx wrangler pages dev dist`. `npm run deploy:web` la met en ligne sur le projet Cloudflare Pages `letterboxd-stats` (après `npx wrangler login`). Pour que GitHub le fasse à chaque envoi sur `main`, ajoute dans *Settings → Secrets and variables → Actions* les secrets `CLOUDFLARE_API_TOKEN` (un jeton Cloudflare avec le droit *Cloudflare Pages : Edit*) et `CLOUDFLARE_ACCOUNT_ID`.
+
 Pour tester l'interface en mode « téléphone » dans un navigateur, ouvre `http://localhost:4178/?native=1` dans un Edge ou un Chrome lancé avec `--disable-web-security` (profil de test uniquement).
 
 Variables d'environnement :
@@ -582,6 +609,7 @@ Variables d'environnement :
 | `public/native.mjs` | Appli Android : branche le cœur sur le réseau natif et le stockage du téléphone (sans effet sur PC) |
 | `public/index.html` · `style.css` · `app.js` | Interface : onglets, graphiques, modèle de recommandation, roue, quiz, image « Mon année », défi Top 500, duels, amis, transfert, thèmes |
 | `public/widget.html` · `widget.css` · `widget.js` · `widget-data.js` | Mini-fenêtre widget du PC ; `widget-data.js` prépare aussi les données du widget Android |
+| `tools/build-web.mjs` · `web/functions/relay.js` · `.github/workflows/web.yml` | Web app : fabrication du site (`web/dist/`, icônes, manifeste), relais vers Letterboxd (Cloudflare Pages Functions) et mise en ligne automatique |
 | `android-widget/` · `tools/add-android-widget.mjs` | Widget d'écran d'accueil Android, mise à jour intégrée et rappel de la série (Java + mises en page), ajoutés au projet Capacitor pendant la construction |
 | `public/icons.js` · `public/emoji/` | Images et icônes affichées à la place des emojis : [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) de Microsoft (licence MIT) et icônes maison |
 | `public/vendor/chart.umd.min.js` | [Chart.js](https://www.chartjs.org/) 4.4.7 (licence MIT) |
