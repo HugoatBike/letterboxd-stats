@@ -2,19 +2,16 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<!-- Politique de sécurité du contenu : seuls les scripts de l'appli s'exécutent (aucun script écrit dans la page),
+     images : l'appli et les affiches Letterboxd ; réseau : l'appli (et son relais) et Wikidata. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.ltrbxd.com; connect-src 'self' https://query.wikidata.org; object-src 'none'; base-uri 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f1317">
 <title>Letterboxd Stats</title>
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
 <script src="i18n.js"></script>
-<script>
-  // thème de couleurs, appliqué avant l'affichage (pas de flash)
-  (function () { var t = localStorage.getItem('lbx-theme') || 'auto'; if (t === 'auto') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; document.documentElement.dataset.theme = t; })();
-  // Appli Android et web app : le cœur tourne dans la page (native.mjs) ; app.js attend qu'il soit prêt.
-  window.LBX_NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
-  if (window.LBX_NATIVE || window.LBX_WEB || /[?&]native\b/.test(location.search)) window.lbxReady = new Promise(r => window.lbxReadyResolve = r);
-</script>
+<script src="boot.js"></script>
 <script type="module" src="native.mjs"></script>
 <script src="vendor/chart.umd.min.js"></script>
 </head>

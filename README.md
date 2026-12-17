@@ -617,6 +617,7 @@ Variables d'environnement :
 | `lib/parsers.mjs` | Lecture du ZIP (sans bibliothèque externe), du CSV, des pages film, des listes et du RSS |
 | `server.mjs` | Serveur PC : branche le cœur sur Node, sert l'interface, ouvre la fenêtre, se ferme tout seul |
 | `public/native.mjs` | Appli Android : branche le cœur sur le réseau natif et le stockage du téléphone (sans effet sur PC) |
+| `public/boot.js` | Démarrage avant l'affichage (thème, attente du cœur sur Android et web). Aucun script n'est écrit dans les pages : leur politique de sécurité du contenu (CSP) n'autorise que les fichiers de l'appli, les affiches Letterboxd et Wikidata |
 | `public/i18n.js` | Langue de l'interface : choix gardé dans `localStorage` (`lbx-lang`), fonction `L('français', 'english')`, et `i18nApply()` qui remplace les textes du HTML par leurs attributs `data-en` / `data-en-*` |
 | `public/index.html` · `style.css` · `app.js` | Interface : onglets, graphiques, modèle de recommandation, roue, quiz, image « Mon année », défi Top 500, duels, amis, transfert, thèmes |
 | `public/widget.html` · `widget.css` · `widget.js` · `widget-data.js` | Mini-fenêtre widget du PC ; `widget-data.js` prépare aussi les données du widget Android |

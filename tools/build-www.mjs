@@ -28,7 +28,10 @@ for (const [src, dst] of SCRIPTS) {
   if (!fs.existsSync(from)) throw new Error(`Manquant : ${from} (lance npm install)`);
   fs.copyFileSync(from, path.join(VENDOR, dst));
   tags.push(`<script src="vendor/capacitor/${dst}"></script>`);
-  if (dst === 'synapse.js') tags.push('<script>window.synapse = window.outsystemsSynapse;</script>'); // nom attendu par filesystem.js
+  if (dst === 'synapse.js') { // nom attendu par filesystem.js ; dans un fichier, car la politique de sécurité interdit les scripts écrits dans la page
+    fs.writeFileSync(path.join(VENDOR, 'synapse-alias.js'), 'window.synapse = window.outsystemsSynapse;\n');
+    tags.push('<script src="vendor/capacitor/synapse-alias.js"></script>');
+  }
 }
 const index = path.join(WWW, 'index.html');
 const html = fs.readFileSync(index, 'utf8');

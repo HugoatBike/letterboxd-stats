@@ -32,6 +32,8 @@ html = html.replace(anchor, `${anchor}
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="LB Stats">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script>window.LBX_WEB = true; // web app : le cœur tourne dans la page (native.mjs), le réseau passe par le relais</script>`);
+<script src="web.js"></script>`);
+// dans un fichier : la politique de sécurité du contenu interdit les scripts écrits dans la page
+fs.writeFileSync(path.join(OUT, 'web.js'), 'window.LBX_WEB = true; // web app : le cœur tourne dans la page (native.mjs), le réseau passe par le relais\n');
 fs.writeFileSync(index, html);
 console.log(`web/dist prêt (${fs.readdirSync(OUT, { recursive: true }).length} fichiers)`);
