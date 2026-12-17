@@ -848,3 +848,22 @@ body.storyon { overflow: hidden; }
   .qcast li { padding: 9px 14px; font-size: 15px; }
   .lkcast { grid-template-columns: 1fr; }
 }
+
+/* Devine l'année */
+.yrfilm { margin: 16px auto 0; max-width: 260px; }
+.yrfilm img, .yrfilm .ph { width: min(100%, 200px); }
+.yrfilm .hlt { min-height: 0; }
+.yrpick { text-align: center; margin-top: 8px; }
+.yrout { display: block; font-size: 44px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--lb-orange); }
+.yrrow { display: flex; align-items: center; gap: 10px; margin: 6px 0 2px; }
+.yrrow input { flex: 1; min-width: 0; accent-color: var(--lb-orange); height: 32px; }
+.yrrow .btn { width: 44px; height: 44px; padding: 0; font-size: 22px; flex: none; }
+.yrscale { display: flex; justify-content: space-between; font-size: 12px; padding: 0 54px; margin-bottom: 14px; }
+.yrres { text-align: center; margin-top: 12px; }
+.yrres .yrpts { font-size: 28px; font-weight: 700; margin: 4px 0 14px; }
+.yrres.ok .yrpts { color: var(--lb-green, #00c030); }
+.yrres.ko .yrpts { color: var(--text-secondary); }
+.yrlist { list-style: none; padding: 0; margin: 16px auto 20px; max-width: 520px; text-align: left; }
+.yrlist li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto 52px; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.yrlist li a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; }
+.yrlist li b { text-align: right; }

@@ -153,7 +153,7 @@ function renderTab(t) {
   if (S.rendered[t]) return;
   S.rendered[t] = true;
   const D = dataset();
-  ({ overview, goals: goalsTab, tonight, watchlist, reco, wheel, quiz, wrapped, awards, challenge, duel, hilo, link, persona, badges: badgesTab, friends, habits, ratings, genres, people, world, diary })[t](D);
+  ({ overview, goals: goalsTab, tonight, watchlist, reco, wheel, quiz, wrapped, awards, challenge, duel, hilo, guessyear, link, persona, badges: badgesTab, friends, habits, ratings, genres, people, world, diary })[t](D);
 }
 
 function renderHeader() {
@@ -1187,6 +1187,10 @@ function quitGame(game) {
     record(HL.score, hiloBest(), () => localStorage.setItem('lbx-hilo-best', String(HL.score)));
     HL.on = false; HL.run++; hilo();
   }
+  if (game === 'guessyear') {
+    record(YR.score, yearBest(), () => localStorage.setItem('lbx-year-best', String(YR.score)));
+    YR.on = false; YR.run++; guessyear();
+  }
   if (game === 'link') { LK.on = false; linkHome(); }
   if (game === 'duel') return showTab('overview'); // chaque duel est déjà enregistré
   const el = $(`[data-panel="${game}"]`); if (el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: 'start' });
@@ -1707,7 +1711,7 @@ async function addFriendZip(file) {
 }
 
 /* ===== Transfert entre appareils (PC ↔ téléphone) ===== */
-const LOCAL_KEYS = ['lbx-duel', 'lbx-quiz-best', 'lbx-hidden', 'lbx-wheel-hist', 'lbx-activity', 'lbx-daily', 'lbx-badges', 'lbx-hilo-best', 'lbx-awards', 'lbx-link', 'lbx-goals'];
+const LOCAL_KEYS = ['lbx-duel', 'lbx-quiz-best', 'lbx-hidden', 'lbx-wheel-hist', 'lbx-activity', 'lbx-daily', 'lbx-badges', 'lbx-hilo-best', 'lbx-year-best', 'lbx-awards', 'lbx-link', 'lbx-goals'];
 
 // toutes les données de l'appli, dans un fichier compressé (transfert et sauvegardes)
 async function packData() {
@@ -1814,6 +1818,7 @@ function mergeLocal(local) {
   for (const [y, v] of Object.entries(w2)) w1[y] = { ...v, ...w1[y] }; // palmarès : les choix de cet appareil priment
   localStorage.setItem('lbx-awards', JSON.stringify(w1));
   localStorage.setItem('lbx-hilo-best', String(Math.max(get('lbx-hilo-best') || 0, parse(local['lbx-hilo-best']) || 0)));
+  localStorage.setItem('lbx-year-best', String(Math.max(get('lbx-year-best') || 0, parse(local['lbx-year-best']) || 0)));
   const l1 = get('lbx-link') || {}, l2 = parse(local['lbx-link']) || {};
   localStorage.setItem('lbx-link', JSON.stringify({ won: Math.max(l1.won || 0, l2.won || 0), perfect: Math.max(l1.perfect || 0, l2.perfect || 0) }));
   const g1 = get('lbx-goals') || [], g2 = parse(local['lbx-goals']) || [];
@@ -2069,6 +2074,16 @@ function wire() {
   $('#obAbout').onclick = e => { e.preventDefault(); openAbout(); };
   $('#healthDlg').onclick = e => { if (e.target === $('#healthDlg')) $('#healthDlg').close(); }; // clic à côté de la fenêtre
   $('#hiloBody').onclick = e => { const b = e.target.closest('[data-hl]'); if (!b) return; if (b.dataset.hl === 'start') hiloStart(b); else hiloAnswer(b.dataset.hl === 'up'); };
+  $('#yearBody').onclick = e => {
+    const b = e.target.closest('[data-yr]'); if (!b) return;
+    const a = b.dataset.yr;
+    if (a === 'start') yearStart(b); else if (a === 'ok') yearAnswer(); else if (a === 'next') yearNext(); else yearSet(YR.guess + +a);
+  };
+  $('#yearBody').oninput = e => { if (e.target.id === 'yrRange') yearSet(+e.target.value); };
+  document.addEventListener('keydown', e => {
+    if (S.tab !== 'guessyear' || !YR.on || e.key !== 'Enter' || e.target.matches?.('button, a, select, textarea')) return;
+    e.preventDefault(); YR.answered ? yearNext() : yearAnswer();
+  });
   document.addEventListener('keydown', e => {
     if (S.tab !== 'hilo' || !HL.on || e.target.matches?.('input, select, textarea')) return;
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); hiloAnswer(e.key === 'ArrowUp'); }
@@ -2919,6 +2934,100 @@ function hiloAnswer(up) {
   HL.score++;
   hiloRender(true);
   setTimeout(() => { if (HL.run !== run || !HL.on) return; HL.cur = HL.next; HL.next = hiloPick(); HL.lock = false; hiloRender(); }, 1300);
+}
+
+/* ===== Devine l'année ===== */
+// Dix films parmi les 500 plus connus du catalogue (titre et année y sont déjà). L'affiche et le réalisateur sont lus en ligne
+// (le réalisateur départage les remakes, « Lolita » de Kubrick ou de Lyne) ; sans connexion, on joue quand même avec le titre.
+const YR = { on: false, run: 0, N: 10, i: 0, score: 0, order: [], qs: [], cur: null, guess: 1995, answered: false, results: [] };
+const YR_MIN = 1920, YR_MAX = new Date().getFullYear(), YR_TOP = 500;
+const yearBest = () => +(localStorage.getItem('lbx-year-best') || 0);
+const yearPts = d => [100, 80, 60, 40, 40, 20, 20, 20][d] ?? 0;
+function guessyear() {
+  if (YR.on) return; // une partie est en cours : on la garde
+  $('#yearBody').innerHTML = `<div class="card qend"><h3>${L("Devine l'année", 'Guess the year')}</h3>
+    <p class="sub">${L(`${YR.N} films connus, un par un. Choisis leur année de sortie avec le curseur : 100 points pour l'année exacte, 80 à un an près, 60 à deux ans, 40 jusqu'à quatre ans, 20 jusqu'à sept ans. Raccourcis : ← et → pour régler, Entrée pour valider.`, `${YR.N} well-known films, one at a time. Pick their release year with the slider: 100 points for the exact year, 80 when one year off, 60 at two years, 40 up to four years, 20 up to seven years. Shortcuts: ← and → to adjust, Enter to confirm.`)}</p>
+    <button class="btn big" data-yr="start">${L('Commencer', 'Start')}</button>${yearBest() ? `<p class="muted qbest">${L('Ton record : ', 'Your best: ')}${fmt(yearBest())} / ${YR.N * 100}</p>` : ''}</div>`;
+}
+async function yearMake() {
+  const f = YR.order.pop();
+  if (!f) return null;
+  const m = await api('film?slug=' + encodeURIComponent(f[0])).catch(() => null);
+  if (m?.poster) await new Promise(ok => { const im = new Image(); im.onload = im.onerror = ok; im.src = m.poster; setTimeout(ok, 5000); }); // affiche prête avant d'être montrée
+  return { slug: f[0], name: f[1], year: f[2], poster: m?.poster || null, by: (m?.directors || []).slice(0, 2).join(', ') };
+}
+const yearQ = k => YR.qs[k] ||= yearMake();
+async function yearStart(btn) {
+  if (YR.starting) return;
+  YR.starting = true;
+  if (btn) { btn.disabled = true; btn.textContent = L('Préparation…', 'Getting ready…'); }
+  try {
+    const cat = await catalog();
+    const films = (cat?.films || []).slice(0, YR_TOP).filter(f => f[2] >= YR_MIN && f[2] <= YR_MAX);
+    if (films.length < YR.N) throw new Error(L('Impossible de lire la liste des films : vérifie ta connexion, puis réessaie.', 'Cannot load the film list: check your connection, then try again.'));
+    Object.assign(YR, { on: true, run: YR.run + 1, i: 0, score: 0, order: shuffle([...films]).slice(0, YR.N).reverse(), qs: [], results: [] });
+    for (let k = 0; k < YR.N; k++) yearQ(k); // les affiches se chargent pendant qu'on joue
+    await yearShow();
+  } catch (e) { toast(e.message, true, 7000); if (btn) { btn.disabled = false; btn.textContent = L('Commencer', 'Start'); } }
+  YR.starting = false;
+}
+async function yearShow() {
+  const run = YR.run, q = await yearQ(YR.i);
+  if (run !== YR.run || !YR.on) return;
+  Object.assign(YR, { cur: q, guess: 1995, answered: false });
+  yearRender();
+  $('#yrRange')?.focus();
+}
+function yearRender() {
+  const q = YR.cur, last = YR.results[YR.results.length - 1];
+  const pick = `<div class="yrpick">
+      <output id="yrOut" class="yrout">${YR.guess}</output>
+      <div class="yrrow"><button class="btn ghost" data-yr="-1" aria-label="${L('Un an plus tôt', 'One year earlier')}">−</button>
+        <input type="range" id="yrRange" min="${YR_MIN}" max="${YR_MAX}" step="1" value="${YR.guess}" aria-label="${L('Année de sortie', 'Release year')}">
+        <button class="btn ghost" data-yr="1" aria-label="${L('Un an plus tard', 'One year later')}">+</button></div>
+      <div class="yrscale muted"><span>${YR_MIN}</span><span>${YR_MAX}</span></div>
+      <button class="btn big" data-yr="ok">${L('Valider', 'Confirm')}</button></div>`;
+  const res = () => `<div class="yrres ${last.pts ? 'ok' : 'ko'}">
+      <p>${L('Sorti en', 'Released in')} <b>${q.year}</b> · ${L('tu as dit', 'you said')} ${last.guess}${last.d ? ` (${L(`${last.d} an${last.d > 1 ? 's' : ''} d'écart`, `${last.d} year${last.d > 1 ? 's' : ''} off`)})` : ` · ${L('pile !', 'spot on!')}`}</p>
+      <p class="yrpts">+${last.pts} points</p>
+      <button class="btn big" data-yr="next">${YR.i >= YR.N - 1 ? L('Voir mon score →', 'See my score →') : L('Film suivant →', 'Next film →')}</button></div>`;
+  $('#yearBody').innerHTML = `<div class="card hlcard">
+    <div class="gquit"><button class="btn ghost small" data-quit="guessyear">✕ ${L('Quitter', 'Quit')}</button></div>
+    <div class="qhead"><span>${L('Film', 'Film')} ${YR.i + 1} / ${YR.N}</span><span>${L('Score : ', 'Score: ')}<b>${fmt(YR.score)}</b></span></div>
+    <div class="hlside yrfilm">${poster(q)}<div class="hlt">${esc(q.name)}</div>${q.by ? `<div class="sub">${L('de', 'by')} ${esc(q.by)}</div>` : ''}</div>
+    ${YR.answered ? res() : pick}
+  </div>`;
+}
+function yearSet(v) {
+  if (!YR.on || YR.answered) return;
+  YR.guess = Math.min(YR_MAX, Math.max(YR_MIN, Math.round(v)));
+  const r = $('#yrRange'); if (r && +r.value !== YR.guess) r.value = YR.guess;
+  $('#yrOut').textContent = YR.guess;
+}
+function yearAnswer() {
+  if (!YR.on || YR.answered || !YR.cur) return;
+  const d = Math.abs(YR.guess - YR.cur.year), pts = yearPts(d);
+  YR.answered = true; YR.score += pts;
+  YR.results.push({ q: YR.cur, guess: YR.guess, d, pts });
+  yearRender();
+  $('[data-yr="next"]')?.focus();
+}
+function yearNext() {
+  if (!YR.on || !YR.answered) return;
+  if (YR.i >= YR.N - 1) return yearEnd();
+  YR.i++; yearShow();
+}
+function yearEnd() {
+  YR.on = false;
+  const best = yearBest(), rec = YR.score > best;
+  if (rec) localStorage.setItem('lbx-year-best', String(YR.score));
+  const exact = YR.results.filter(r => !r.d).length;
+  $('#yearBody').innerHTML = `<div class="card qend">
+    <h3>${L("Devine l'année", 'Guess the year')}</h3>
+    <div class="big">${fmt(YR.score)}<small> / ${YR.N * 100}</small></div>
+    <p>${exact ? L(`${exact} année${exact > 1 ? 's' : ''} trouvée${exact > 1 ? 's' : ''} pile`, `${exact} exact year${exact > 1 ? 's' : ''}`) : L('Aucune année trouvée pile', 'No exact year')}${rec ? ` · <span class="rec">${L('🏆 nouveau record !', '🏆 new record!')}</span>` : best ? ` · ${L('record : ', 'best: ')}${fmt(best)}` : ''}</p>
+    <ul class="yrlist">${YR.results.map(r => `<li><a href="https://letterboxd.com/film/${esc(r.q.slug)}/" target="_blank" rel="noopener">${esc(r.q.name)}</a><span>${r.q.year}</span><span class="muted">${L('dit', 'said')} ${r.guess}</span><b>+${r.pts}</b></li>`).join('')}</ul>
+    <button class="btn big" data-yr="start">${L('Rejouer', 'Play again')}</button></div>`;
 }
 
 /* ===== Objectifs ===== */

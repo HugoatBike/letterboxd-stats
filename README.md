@@ -40,6 +40,7 @@
   - [Film du jour, série et badges](#film-du-jour-série-et-badges)
   - [Objectifs](#objectifs)
   - [Plus ou moins ?](#plus-ou-moins-)
+  - [Devine l'année](#devine-lannée)
   - [Relie les acteurs](#relie-les-acteurs)
   - [Mon profil](#mon-profil)
   - [Entre amis](#entre-amis)
@@ -177,7 +178,7 @@ Les pages sont rangées en cinq rubriques :
 |---|---|
 | **Accueil** | Vue d'ensemble, Journal, Objectifs, Badges |
 | **Découvrir** | Ce soir, Ma watchlist, Pour toi ✦, Roue du Top 500, Défi Top 500 |
-| **Jouer** | Quiz, Plus ou moins ?, Relie les acteurs, Mon classement |
+| **Jouer** | Quiz, Plus ou moins ?, Devine l'année, Relie les acteurs, Mon classement |
 | **Mes stats** | Mon profil, Mon année, Mon palmarès, Habitudes, Notes, Genres & thèmes, Cinéastes & acteurs, Monde & époques |
 | **Amis** | Entre amis |
 
@@ -222,6 +223,12 @@ Seuls les films **datés dans ton journal** comptent. Les objectifs suivent le [
 <img src="docs/captures/plus-ou-moins.png" width="900" alt="Plus ou moins : deux films, lequel est le mieux noté par le public ?">
 
 Deux films : celui de droite est-il mieux ou moins bien noté par le public de Letterboxd que celui de gauche ? Une erreur et la partie s'arrête. Les notes se resserrent à mesure que tu avances, et ton record est gardé. Les films sont tirés parmi les 8 800 du catalogue livré avec l'appli ; leurs notes sont lues sur Letterboxd pendant la partie. Sans connexion, le jeu se rabat sur ton historique, ta watchlist et tes recommandations.
+
+### Devine l'année
+
+<img src="docs/captures/devine-annee.png" width="900" alt="Devine l'année : l'affiche de Nosferatu, son réalisateur et un curseur pour choisir l'année">
+
+Dix films parmi les 500 plus connus du catalogue, un par un, avec leur affiche et leur réalisateur : choisis leur année de sortie avec le curseur (ou ← et →, puis Entrée). L'année exacte rapporte 100 points, un an d'écart 80, deux ans 60, jusqu'à quatre ans 40 et jusqu'à sept ans 20, soit 1 000 points au mieux. Ton record est gardé, et la fin de partie récapitule chaque film avec la bonne année. Sans connexion, on joue quand même, avec le titre seul.
 
 ### Relie les acteurs
 

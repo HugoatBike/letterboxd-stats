@@ -1,4 +1,4 @@
-// Génère public/vendor/casts.json : films connus et leurs acteurs, pour les jeux (Quiz, Plus ou moins ?, Relie les acteurs).
+// Génère public/vendor/casts.json : films connus et leurs acteurs, pour les jeux (Quiz, Plus ou moins ?, Devine l'année, Relie les acteurs).
 // Source : Wikidata (données libres, CC0). Usage : node tools/make-casts.mjs [popular.json]
 // popular.json (liste « populaires » lue par l'appli, dans son dossier de données) sert à repérer les acteurs les plus connus.
 import fs from 'node:fs';
