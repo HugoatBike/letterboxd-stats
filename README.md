@@ -229,7 +229,7 @@ Deux films : celui de droite est-il mieux ou moins bien noté par le public de L
 
 Va d'un acteur à un autre en passant par leurs films communs : choisis un film du premier, puis un acteur de ce film, et ainsi de suite, en un minimum de films.
 
-- **Trois niveaux, selon la célébrité des deux acteurs :** très connus (facile), assez connus (moyen) ou très peu connus (difficile). Le chemin le plus court passe par 2 films en facile, 2 ou 3 en moyen, 3 ou plus en difficile.
+- **Les deux acteurs sont toujours connus de tous.** La difficulté, c'est la longueur du chemin : **facile**, deux stars reliées en 2 films ; **moyen**, deux acteurs connus reliés en 3 films au moins ; **difficile**, deux acteurs connus, un peu moins en vue, reliés en 3 films ou plus. Entre acteurs connus, il est rare de devoir passer par plus de 3 films : ils ont presque toujours un partenaire en commun.
 - Les 24 films les plus connus de l'acteur s'affichent d'abord ; un bouton montre les autres.
 - **← Revenir** annule le dernier choix, et **Voir la solution** montre un des chemins les plus courts.
 - L'appli compte tes parties réussies, et celles gagnées avec le chemin le plus court.

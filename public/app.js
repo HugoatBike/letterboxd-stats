@@ -3185,13 +3185,15 @@ async function initReminder() {
 /* ===== Relie les acteurs ===== */
 // Deux acteurs, reliés de film en film. Le graphe réunit le catalogue livré avec l'appli et les fiches déjà lues.
 const LK = { g: null, level: 0, on: false, a: '', b: '', min: 0, path: [], film: null, end: null, all: false };
-// la difficulté, c'est la célébrité des deux acteurs ; hops : longueurs acceptées pour le chemin le plus court
+// Les deux acteurs sont toujours connus de tous ; la difficulté, c'est la longueur du chemin le plus court.
+// top : les deux acteurs sont pris parmi les « top » plus connus du catalogue ; hops : longueurs acceptées pour le chemin le plus court.
+// Entre acteurs connus, le catalogue est très dense : presque tout se relie en 2 films, parfois 3, quasiment jamais 4.
 const LK_LEVELS = [
-  { name: 'Facile', hops: [2], text: 'Deux acteurs très connus.' },
-  { name: 'Moyen', hops: [2, 3], text: 'Deux acteurs assez connus : leur visage te dira souvent plus que leur nom.' },
-  { name: 'Difficile', hops: [3, 4, 5], text: 'Deux acteurs très peu connus, pour les spécialistes.' },
+  { name: 'Facile', top: 150, hops: [2], text: 'Deux stars, reliées en 2 films.' },
+  { name: 'Moyen', top: 300, hops: [3], text: 'Deux acteurs connus, reliés en 3 films au moins.' },
+  { name: 'Difficile', top: 600, hops: [3, 4, 5], text: 'Deux acteurs connus, un peu moins en vue, reliés en 3 films ou plus.' },
 ];
-if (EN) [['Easy', 'Two very famous actors.'], ['Medium', 'Two fairly well-known actors: their face will often tell you more than their name.'], ['Hard', 'Two very little-known actors, for experts.']].forEach(([name, text], i) => Object.assign(LK_LEVELS[i], { name, text }));
+if (EN) [['Easy', 'Two stars, linked in 2 films.'], ['Medium', 'Two well-known actors, linked in 3 films at least.'], ['Hard', 'Two well-known actors, a bit less in the spotlight, linked in 3 films or more.']].forEach(([name, text], i) => Object.assign(LK_LEVELS[i], { name, text }));
 const LK_MIN_FILMS = 60, LK_SHOW = 24;
 async function linkGraph() {
   const cat = await catalog() || { levels: [], names: [], films: [] }, key = f => f.title.toLowerCase() + '|' + f.year;
@@ -3210,12 +3212,9 @@ async function linkGraph() {
   const by = new Map();
   for (const f of films) for (const n of f.actors) (by.get(n) || by.set(n, []).get(n)).push(f);
   for (const l of by.values()) l.sort((x, y) => y.n - x.n);
-  let at = 0;
-  let tiers = cat.levels.map(n => cat.names.slice(at, at += n).filter(x => by.has(x)));
-  if (!tiers.length) { // sans catalogue : d'après le nombre de films
-    const l = [...by].sort((x, y) => y[1].length - x[1].length).map(x => x[0]), k = Math.ceil(l.length / 3);
-    tiers = [l.slice(0, k), l.slice(k, 2 * k), l.slice(2 * k)];
-  }
+  // acteurs du plus connu au moins connu : l'ordre du catalogue, sinon (pas de catalogue) le nombre de films
+  const ranked = cat.names.length ? cat.names.filter(x => by.has(x)) : [...by].sort((x, y) => y[1].length - x[1].length).map(x => x[0]);
+  const tiers = LK_LEVELS.map(l => ranked.slice(0, l.top));
   return { films, by, tiers };
 }
 // affiches des films pas encore lus : demandées seulement pour les vignettes visibles, trois à la fois
