@@ -75,7 +75,12 @@ const json = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'applic
 const body = req => new Promise((ok, ko) => { const c = []; req.on('data', d => c.push(d)); req.on('end', () => ok(Buffer.concat(c))); req.on('error', ko); });
 let lastPing = Date.now();
 
+// noms acceptés pour le serveur : une page piégée qui ferait pointer son propre domaine vers ce PC
+// (« DNS rebinding ») arrive avec son nom à elle, et ne peut donc rien lire
+const HOSTS_OK = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
+
 const server = http.createServer(async (req, res) => {
+  if (!HOSTS_OK.has(String(req.headers.host || '').toLowerCase())) { res.writeHead(403, { 'Content-Type': 'text/plain' }); return res.end('Forbidden'); }
   const u = new URL(req.url, URL_APP);
   try {
     if (u.pathname.startsWith('/api/')) {
