@@ -2053,6 +2053,9 @@ function wire() {
   $('#obBackup a').onclick = e => { e.preventDefault(); openBackups(); };
   $('#healthRun').onclick = runHealth;
   $('#healthClose').onclick = () => $('#healthDlg').close();
+  $('#aboutClose').onclick = () => $('#aboutDlg').close();
+  $('#aboutDlg').onclick = e => { if (e.target === $('#aboutDlg')) $('#aboutDlg').close(); };
+  $('#obAbout').onclick = e => { e.preventDefault(); openAbout(); };
   $('#healthDlg').onclick = e => { if (e.target === $('#healthDlg')) $('#healthDlg').close(); }; // clic à côté de la fenêtre
   $('#hiloBody').onclick = e => { const b = e.target.closest('[data-hl]'); if (!b) return; if (b.dataset.hl === 'start') hiloStart(b); else hiloAnswer(b.dataset.hl === 'up'); };
   document.addEventListener('keydown', e => {
@@ -2093,6 +2096,7 @@ function wire() {
     }
     if (act === 'health') { openHealth(); if (Date.now() - (lsGet('lbx-health', null)?.at || 0) > 60e3) runHealth(); }
     if (act === 'backups') openBackups();
+    if (act === 'about') openAbout();
     if (act === 'reminder') openReminder().catch(err => toast(err.message, true));
     if (act === 'retry') { await api('enrich?retry=1', { method: 'POST' }); startPolling(); toast('Enrichissement relancé.'); }
     if (act === 'reset' && confirm('Effacer ton journal importé de cette appli ? (Ton compte Letterboxd n’est pas touché.)')) {
@@ -3281,6 +3285,11 @@ function renderHealth() {
     bar.onclick = e => { const a = e.target.dataset.h; if (a === 'more') openHealth(); if (a === 'hide') { lsSet('lbx-health-hide', key); bar.hidden = true; } };
   }
   if (h && !bad.length) localStorage.removeItem('lbx-health-hide'); // réparé : une prochaine panne sera de nouveau signalée
+}
+function openAbout() {
+  $('#aboutWeb').hidden = !window.LBX_WEB;
+  $('#aboutUpdate').hidden = !!window.LBX_WEB; // la web app se met à jour toute seule, sans demander à GitHub
+  if (!$('#aboutDlg').open) $('#aboutDlg').showModal();
 }
 function openHealth() { renderHealth(); if (!$('#healthDlg').open) $('#healthDlg').showModal(); }
 // une fois par jour, ou toutes les heures tant qu'un problème dure

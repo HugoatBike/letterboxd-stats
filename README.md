@@ -144,7 +144,7 @@ La même appli, dans le navigateur : **[letterboxd-stats.pages.dev](https://lett
 
 - **Toujours à jour :** chaque ouverture charge la dernière version, il n'y a rien à installer de nouveau.
 - **Tes données restent sur ton appareil**, dans le stockage du navigateur. Rien n'est envoyé ailleurs.
-- **Le relais :** un navigateur n'a pas le droit de lire les pages de Letterboxd depuis un autre site. La web app demande donc les pages publiques de Letterboxd (fiches de films, flux RSS, listes, affiches) à un petit relais hébergé avec elle chez Cloudflare. Il ne voit que l'adresse de la page demandée : jamais ton journal, tes notes ni ton fichier d'export. Il garde les fiches de films en cache un jour, pour ne pas redemander la même page à Letterboxd.
+- **Le relais :** un navigateur n'a pas le droit de lire les pages de Letterboxd depuis un autre site. La web app demande donc les pages publiques de Letterboxd (fiches de films, flux RSS, listes, affiches) à un petit relais hébergé avec elle chez Cloudflare. Il reçoit l'adresse de la page demandée (pour le flux RSS, elle contient ton pseudo) et, comme tout site, ton adresse IP, mais jamais ton journal, tes notes ni ton fichier d'export. Il garde les fiches de films et les affiches en cache une semaine et les listes six heures, pour ne pas redemander la même page à Letterboxd.
 - **Pas de widget** d'écran d'accueil, **pas de rappel** le soir et **pas de sauvegardes automatiques** : pour garder une copie de tes données, utilise **⚙ → Envoyer mes données vers un autre appareil**.
 - Les images à partager (Mon année, palmarès…) passent par le menu de partage d'iOS : **Enregistrer l'image** les range dans Photos.
 
@@ -551,6 +551,8 @@ Ces copies restent sur l'appareil. Pour te protéger d'une panne ou d'une perte,
   - `window-profile/` : le profil de la fenêtre de l'application.
 - **Le dossier `data/` est exclu de git** (version « dossier ») par le fichier `.gitignore` : il ne part jamais sur GitHub.
 - **L'application contacte Letterboxd**, pour lire des pages publiques (fiches films, flux RSS, listes), et son serveur d'images pour les affiches. Pour les filmographies, elle interroge aussi **Wikidata** (la base ouverte de Wikipédia) : elle n'envoie que le nom du cinéaste ou de l'acteur et quelques titres de ses films. L'exe et l'appli Android interrogent aussi GitHub pour savoir si une nouvelle version existe : ils n'y envoient aucune donnée.
+- **L'appli se présente pour ce qu'elle est** : ses demandes à Letterboxd et à Wikidata portent le nom `LetterboxdStats` et l'adresse de ce dépôt, et elle n'en envoie que deux à la fois.
+- **Dans l'appli**, le menu **⚙ → À propos et confidentialité** résume tout cela.
 - **Le serveur local n'écoute que sur `127.0.0.1`.** Il refuse les requêtes envoyées par d'autres sites.
 - **Pour tout effacer :** menu **⚙ → Déconnecter / effacer mes données**. L'appli demande ensuite si tu veux aussi effacer les sauvegardes automatiques. Ton compte Letterboxd, lui, n'est jamais modifié : l'application ne fait que lire.
 

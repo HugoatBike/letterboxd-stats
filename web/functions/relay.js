@@ -6,9 +6,10 @@
 //   - réponses gardées en cache chez Cloudflare, pour ne pas redemander la même page à Letterboxd.
 // Appel : /relay?u=<adresse>  →  la page, avec X-Status (code de Letterboxd) et X-Final-Url (après redirections).
 const HOSTS = /^(letterboxd\.com|boxd\.it|[a-z]\.ltrbxd\.com)$/;
-const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
-// durée de cache, en secondes : fiches de films un jour, listes une heure, images une semaine, flux RSS jamais
-const ttl = u => u.hostname.endsWith('ltrbxd.com') ? 7 * 86400 : /\/rss\/?$/.test(u.pathname) ? 0 : u.pathname.startsWith('/film/') ? 86400 : 3600;
+// l'appli se présente pour ce qu'elle est (pas de faux navigateur), avec l'adresse du projet
+const UA = 'LetterboxdStats (+https://github.com/HugoatBike/letterboxd-stats)';
+// durée de cache, en secondes : images et fiches de films une semaine, listes six heures, flux RSS jamais
+const ttl = u => u.hostname.endsWith('ltrbxd.com') || u.pathname.startsWith('/film/') ? 7 * 86400 : /\/rss\/?$/.test(u.pathname) ? 0 : 6 * 3600;
 
 export async function onRequestGet({ request }) {
   const site = request.headers.get('sec-fetch-site');

@@ -52,6 +52,7 @@
       <button data-act="reminder" id="remindBtn" hidden>Rappel de la série…</button>
       <button data-act="health">État des sources…</button>
       <button data-act="retry">Relancer l'enrichissement des films</button>
+      <button data-act="about">À propos et confidentialité…</button>
       <button data-act="reset" class="danger">Déconnecter / effacer mes données</button>
     </div>
     <input type="file" id="transferInput" hidden>
@@ -78,6 +79,29 @@
   <label class="remrow"><span>Activer le rappel</span><input type="checkbox" id="remOn"></label>
   <label class="remrow"><span>Heure (à 10 minutes près)</span><input type="time" id="remTime" value="20:00" required></label>
   <div class="row between"><button id="remCancel" class="btn ghost">Annuler</button><button id="remSave" class="btn">Enregistrer</button></div>
+</dialog>
+<dialog id="aboutDlg" class="dlg" aria-labelledby="aboutTitle">
+  <h3 id="aboutTitle">À propos et confidentialité</h3>
+  <p class="sub">Letterboxd Stats est un projet personnel, gratuit et open source. <b>Il n'est ni affilié à Letterboxd, ni approuvé par Letterboxd.</b> « Letterboxd » est une marque de Letterboxd Limited.</p>
+  <div class="about">
+    <h4>Tes données</h4>
+    <p>Ton journal, tes notes, ton export ZIP et les données de tes amis restent <b>sur cet appareil</b>. Ils ne sont envoyés à aucun serveur du projet, et l'appli n'a ni compte ni publicité ni mesure d'audience.</p>
+    <h4>Ce que l'appli demande sur Internet</h4>
+    <ul>
+      <li><b>Letterboxd</b> : les pages publiques des films, ton flux RSS (avec ton pseudo) et celui de tes amis, les listes Top 500 et populaires, les affiches. L'appli se présente sous le nom « LetterboxdStats » et limite le nombre de demandes.</li>
+      <li><b>Wikidata</b> : le nom d'un cinéaste ou d'un acteur, pour sa filmographie.</li>
+      <li id="aboutUpdate"><b>GitHub</b> : la recherche d'une nouvelle version, sans aucune donnée.</li>
+    </ul>
+    <div id="aboutWeb" hidden>
+      <h4>Le relais de la web app</h4>
+      <p>Un navigateur ne peut pas lire Letterboxd depuis un autre site : la web app passe par un relais hébergé chez Cloudflare. Il reçoit l'adresse de la page demandée (pour le flux RSS, elle contient ton pseudo) et, comme tout site, ton adresse IP. Il ne reçoit jamais ton journal, tes notes ni ton export, et ne garde rien de toi : il ne met en cache que les pages publiques de Letterboxd.</p>
+    </div>
+    <h4>Tout effacer</h4>
+    <p>Menu ⚙ → <i>Déconnecter / effacer mes données</i>. Ton compte Letterboxd n'est jamais modifié : l'appli ne fait que lire.</p>
+    <h4>Contact</h4>
+    <p>Une question, une demande ? Écris sur <a href="https://github.com/HugoatBike/letterboxd-stats/issues" target="_blank" rel="noopener">la page du projet sur GitHub</a>.</p>
+  </div>
+  <div class="row between"><span></span><button id="aboutClose" class="btn">Fermer</button></div>
 </dialog>
 <dialog id="backupDlg" class="dlg" aria-labelledby="backupTitle">
   <h3 id="backupTitle">Sauvegardes automatiques</h3>
@@ -133,6 +157,7 @@
     </div>
   </div>
   <p class="obtransfer muted">Déjà configurée sur ton PC ou ton téléphone ? <a href="#" id="obTransfer">Recevoir le fichier de transfert</a> (créé avec ⚙ → Envoyer mes données).</p>
+  <p class="obtransfer muted"><a href="#" id="obAbout">À propos et confidentialité</a> · Projet personnel, non affilié à Letterboxd.</p>
   <p id="obBackup" class="obtransfer muted" hidden>Des sauvegardes automatiques existent sur cet appareil. <a href="#">Restaurer une sauvegarde</a></p>
 </main>
 

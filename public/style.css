@@ -827,6 +827,12 @@ body.storyon { overflow: hidden; }
 .dlg { width: min(560px, calc(100vw - 28px)); max-height: calc(100vh - 40px); overflow: auto; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--line); border-radius: 16px; padding: 22px; }
 .dlg::backdrop { background: rgba(0,0,0,.6); }
 .dlg h3 { margin: 0 0 4px; }
+.about { margin: 6px 0 14px; font-size: 14px; line-height: 1.5; }
+.about h4 { margin: 14px 0 4px; font-size: 14px; }
+.about p, .about ul { margin: 0; color: var(--text-secondary); }
+.about ul { padding-left: 18px; }
+.about li + li { margin-top: 4px; }
+.about a { color: inherit; }
 .hrow { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); }
 .hrow > i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--lb-green); }
 .hrow.ko > i { background: var(--red); }
