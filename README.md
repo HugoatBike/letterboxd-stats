@@ -55,6 +55,7 @@
   - [Cinéastes & acteurs](#cinéastes--acteurs)
   - [Monde & époques](#monde--époques)
   - [Journal](#journal)
+  - [Fiche film](#fiche-film)
 - [Sauvegardes automatiques](#sauvegardes-automatiques)
 - [Comment ça marche](#comment-ça-marche)
 - [Confidentialité](#confidentialité)
@@ -439,7 +440,7 @@ Les genres et les thèmes Letterboxd que tu regardes le plus, ta note moyenne pa
 
 <img src="docs/captures/people.png" width="900" alt="Réalisateurs, acteurs et studios">
 
-Tes réalisateurs et acteurs les plus vus, les réalisateurs que tu notes le mieux, et les studios de production.
+Tes réalisateurs et acteurs les plus vus, les réalisateurs que tu notes le mieux, et les studios de production. **Tous les rôles comptent**, petits rôles, caméos et voix compris, comme sur Letterboxd : un acteur vu dans 7 de tes films compte 7, même s'il n'était pas en tête d'affiche.
 
 **Fiche cinéaste / acteur :** clique sur un nom dans les graphiques ou dans le classement, ou cherche n'importe quel réalisateur ou acteur, même absent de tes films (accents oubliés et petites fautes acceptés). La fiche montre sa filmographie (d'après Letterboxd, ou [Wikidata](https://www.wikidata.org/) quand Letterboxd n'ouvre pas ces pages aux applications) :
 - combien de ses films tu as vus, et ta note moyenne ;
@@ -455,6 +456,18 @@ La première ouverture d'une fiche prend quelques secondes, le temps de lire les
 **Carte du monde :** les pays se colorent selon le nombre de films vus. Clique sur un pays (ou choisis-le dans la liste) pour voir tes films et ceux qui devraient te plaire parmi tes recommandations et ta watchlist. **🎲 Un pays jamais vu** en tire un au hasard. La carte fonctionne hors ligne.
 
 Pays de production, langues, décennies de sortie, répartition par durée, et les extrêmes : film le plus long, le plus court, le plus ancien…
+
+### Fiche film
+
+Clique sur n'importe quel film dans l'appli (journal, classement, recommandations, roue, amis, fiches…) : sa fiche s'ouvre, avec tout ce que l'appli sait de toi et de ce film.
+
+- **Le film :** affiche, réalisateur, durée, pays, langue, genres, résumé, note du public et rang dans le Top 500.
+- **Toi :** ta note, ♥, watchlist, **chacun de tes visionnages** avec sa note, les revisionnages et ta critique, et sa **place dans *Mon classement***. Pour un film que tu n'as pas vu, la note que tu lui mettrais probablement.
+- **Tes amis :** la note de chacun de ceux qui l'ont vu.
+- **La distribution complète.** Les acteurs que tu as déjà vus dans d'autres films sont signalés, avec leur nombre de films. Un clic sur un nom ouvre sa fiche cinéaste / acteur.
+- **Des films similaires**, qui ouvrent leur propre fiche.
+
+Pour aller directement sur la page Letterboxd : **Voir sur Letterboxd** dans la fiche, ou Ctrl+clic (clic du milieu) sur le film.
 
 ### Journal
 
@@ -670,6 +683,7 @@ Variables d'environnement :
 ## Limites connues
 
 - **Android :** l'appli s'installe à partir du fichier APK, pas depuis le Play Store. Les requêtes vers Letterboxd partent du téléphone : si Letterboxd bloque un jour ce type d'accès, les fiches films ne se chargeront plus.
+- **Films marqués « vus » sans entrée de journal :** le flux RSS ne contient que le journal. Un film que tu marques comme vu sur Letterboxd sans le noter dans ton journal n'apparaît dans l'appli qu'à ton prochain export ZIP. Les compteurs (par exemple « 7 films avec cet acteur ») peuvent donc avoir un film de moins que sur Letterboxd d'ici là.
 - **Amis par pseudo :** Letterboxd ne laisse lire que le flux RSS public (les 50 dernières entrées du journal). Pour comparer tout l'historique d'un ami, il faut son export ZIP.
 - **Transfert PC ↔ téléphone :** il se fait par fichier, à la demande ; il n'y a pas de synchronisation automatique.
 - **Les résumés sont en anglais :** ce sont ceux de Letterboxd, qui n'a pas de version française.

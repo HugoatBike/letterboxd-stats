@@ -439,12 +439,15 @@ function genres({ films, entries }) {
 }
 
 /* ===== Personnes ===== */
+// tous les acteurs d'un film, petits rôles et voix compris (fiches v3), comme Letterboxd les compte ;
+// une personne qui a deux rôles dans le même film ne compte qu'une fois
+const castOf = m => m ? [...new Set(m.cast ? m.cast.map(c => c[0]) : m.actors || [])] : [];
 function people({ films }) {
   const withMeta = films.filter(f => f.m);
   const d = countBy(withMeta, f => f.m.directors).slice(0, 15);
-  const avgFor = (name, field) => { const rs = withMeta.filter(f => f.r && f.m[field].includes(name)).map(f => f.r); return rs.length ? ` · ${avg(rs).toFixed(1).replace('.', DEC)} ★ ${L('en moyenne', 'on average')}` : ''; };
+  const avgFor = (name, field) => { const rs = withMeta.filter(f => f.r && (field === 'actors' ? castOf(f.m) : f.m[field]).includes(name)).map(f => f.r); return rs.length ? ` · ${avg(rs).toFixed(1).replace('.', DEC)} ★ ${L('en moyenne', 'on average')}` : ''; };
   mount('cDirectors', d.length ? barCfg(d.map(x => x[0]), d.map(x => x[1]), { horizontal: true, color: SER(2), tip: c => `${c.raw} films${avgFor(d[c.dataIndex][0], 'directors')}` }) : null, NEEDS_META);
-  const a = countBy(withMeta, f => f.m.actors).slice(0, 15);
+  const a = countBy(withMeta, f => castOf(f.m)).slice(0, 15);
   mount('cActors', a.length ? barCfg(a.map(x => x[0]), a.map(x => x[1]), { horizontal: true, color: SER(7), tip: c => `${c.raw} films${avgFor(a[c.dataIndex][0], 'actors')}` }) : null, NEEDS_META);
   const s = countBy(withMeta, f => f.m.studios).slice(0, 12);
   mount('cStudios', s.length ? barCfg(s.map(x => x[0].length > 22 ? x[0].slice(0, 20) + '…' : x[0]), s.map(x => x[1]), { color: SER(3), tip: c => [s[c.dataIndex][0], `${c.raw} films`] }) : null, NEEDS_META);
@@ -453,13 +456,13 @@ function people({ films }) {
   const best = countBy(withMeta, f => f.m.directors).map(([n]) => { const fs = withMeta.filter(f => f.r && f.m.directors.includes(n)); return { n, c: fs.length, a: avg(fs.map(f => f.r)) }; }).filter(x => x.c >= 3).sort((x, y) => y.a - x.a || y.c - x.c).slice(0, 10);
   $('#topDirectors').innerHTML = best.length ? best.map((x, i) => `<div class="rk"><span class="i">${i + 1}</span><div><div>${esc(x.n)}</div><div class="d">${x.c} ${L('films notés', 'films rated')}</div></div><span class="v">${x.a.toFixed(2).replace('.', DEC)} ★</span></div>`).join('') : `<div class="empty">${withMeta.length ? L('Aucun réalisateur avec 3 films notés.', 'No director with 3 rated films.') : NEEDS_META}</div>`;
 
-  const dirs = countBy(withMeta, f => f.m.directors), acts = countBy(withMeta, f => f.m.actors);
+  const dirs = countBy(withMeta, f => f.m.directors), acts = countBy(withMeta, f => castOf(f.m));
   const st = (a, b) => `<div class="st"><span>${a}</span><span>${b}</span></div>`;
   $('#peopleStats').innerHTML = withMeta.length ? [
     st(L('Réalisateurs différents', 'Different directors'), fmt(dirs.length)),
     st(L('Vus une seule fois', 'Seen only once'), `${Math.round(100 * dirs.filter(x => x[1] === 1).length / (dirs.length || 1))} %`),
     st(L('Réalisateur fétiche', 'Favourite director'), dirs[0] ? `${esc(dirs[0][0])} (${dirs[0][1]})` : '–'),
-    st(L('Acteurs différents (têtes d’affiche)', 'Different actors (top billed)'), fmt(acts.length)),
+    st(L('Acteurs différents (tous les rôles)', 'Different actors (all roles)'), fmt(acts.length)),
     st(L('Acteur le plus croisé', 'Most seen actor'), acts[0] ? `${esc(acts[0][0])} (${acts[0][1]})` : '–'),
   ].join('') : `<div class="empty">${NEEDS_META}</div>`;
 
@@ -493,7 +496,8 @@ function peopleIndex() {
       o.n++; o.slug ||= links?.find(x => x.name === name)?.slug || null;
     };
     for (const n of m.directors || []) add('director', n, m.directorLinks);
-    for (const n of m.actors || []) add('actor', n, m.actorLinks);
+    const links = m.cast ? m.cast.map(([name, slug]) => ({ name, slug })) : m.actorLinks;
+    for (const n of castOf(m)) add('actor', n, links);
   }
   return idx;
 }
@@ -596,9 +600,9 @@ function diary({ entries }) {
   $('#diaryBody').innerHTML = list.slice(0, 500).map(e => {
     const m = e.f.m;
     return `<tr>
-      <td>${poster(m)}</td>
+      <td data-film-key="${esc(e.f.key)}" class="pick">${poster(m)}</td>
       <td class="when">${dFR(e.watchedDate)}</td>
-      <td><a href="https://letterboxd.com/film/${esc(e.f.slug || '')}/" target="_blank" rel="noopener" style="color:inherit;text-decoration:none"><b>${esc(e.f.name)}</b></a><span class="y">${e.f.year || ''}</span>${e.review ? `<div class="rev" title="${esc(e.review)}">“${esc(e.review)}”</div>` : ''}</td>
+      <td><a href="https://letterboxd.com/film/${esc(e.f.slug || '')}/" data-film-key="${esc(e.f.key)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none"><b>${esc(e.f.name)}</b></a><span class="y">${e.f.year || ''}</span>${e.review ? `<div class="rev" title="${esc(e.review)}">“${esc(e.review)}”</div>` : ''}</td>
       <td class="muted">${esc((m?.directors || []).join(', '))}</td>
       <td class="stars">${stars(e.rating)}</td>
       <td class="muted">${m?.avgRating ? m.avgRating.toFixed(1).replace('.', DEC) : ''}</td>
@@ -1527,7 +1531,7 @@ function renderRanking() {
     ? `${never ? L(`${never} film${never > 1 ? 's' : ''} pas encore comparé${never > 1 ? 's' : ''} : leur place vient de ta note.`, `${never} film${never > 1 ? 's' : ''} not compared yet: their place comes from your rating.`) : L('Tous tes films ont été comparés au moins une fois.', 'All your films have been compared at least once.')}`
     : L('Pour l’instant, l’ordre vient de tes notes. Fais quelques duels pour le préciser.', 'For now the order comes from your ratings. Play a few duels to refine it.');
   const shown = DU.showAll ? list : list.slice(0, 20);
-  $('#duelRank').innerHTML = shown.map((x, i) => `<div class="dr ${st.n[x.f.key] ? '' : 'new'}">
+  $('#duelRank').innerHTML = shown.map((x, i) => `<div class="dr ${st.n[x.f.key] ? '' : 'new'}" data-film-key="${esc(x.f.key)}">
     <span class="i">${i + 1}</span>${poster(x.m)}
     <span class="n">${esc(x.m?.title || x.f.name)} <span class="y">${x.f.year || ''}</span></span>
     <span class="s">${x.r ? stars(x.r) : ''}</span>
@@ -1535,6 +1539,140 @@ function renderRanking() {
   </div>`).join('');
   $('#duelAll').hidden = DU.showAll || list.length <= 20;
   $('#duelReset').hidden = !st.total;
+}
+
+/* ===== Fiche film ===== */
+// Un clic sur un film, n'importe où dans l'appli, ouvre sa fiche : ce que l'appli sait de toi et de ce film.
+// Ctrl+clic (ou clic du milieu) garde l'ancien comportement : ouvrir la page Letterboxd.
+const FS = { cur: null, castAll: false };
+
+function libFilm({ slug, key }) {
+  return Object.values(S.lib?.films || {}).find(f => (slug && f.slug === slug) || (key && f.key === key)) || null;
+}
+
+async function openFilm(ref) {
+  const f = libFilm(ref), slug = ref.slug || f?.slug || null;
+  FS.cur = slug || f?.key; FS.castAll = false; FS.ref = { slug, key: f?.key };
+  let m = slug ? S.meta[slug] || FR.meta?.[slug] || null : null;
+  renderFilm(f, slug, m, !!slug && !m);
+  const dlg = $('#filmDlg');
+  if (!dlg.open) dlg.showModal();
+  dlg.scrollTop = 0;
+  // fiche absente, ou d'avant la distribution complète : on la (re)lit sur Letterboxd
+  if (slug && (!m || (m.v || 0) < 3)) {
+    try { m = await api('film?full&slug=' + encodeURIComponent(slug)); S.meta[slug] = m; }
+    catch (e) { if (!m) { if (FS.cur === slug) $('#filmBody').innerHTML = filmShell(f, null, `<div class="empty">${esc(e.message)}</div>`); return; } }
+    if (FS.cur === slug && dlg.open) renderFilm(f, slug, m);
+  }
+  if (!FR.data) loadFriends().then(() => { if (FS.cur === (slug || f?.key) && dlg.open) renderFilm(f, slug, S.meta[slug] || m); }).catch(() => { });
+}
+
+const filmShell = (f, m, inner) => `<div class="fhead">
+    <h3 id="filmTitle">${esc(m?.title || f?.name || '')} <span class="y">${m?.year || f?.year || ''}</span></h3>
+    <button class="btn ghost icon" data-film-close title="${L('Fermer', 'Close')}" aria-label="${L('Fermer', 'Close')}">✕</button>
+  </div>${inner}`;
+
+function renderFilm(f, slug, m, loading) {
+  const out = $('#filmBody');
+  if (!f && !m) { out.innerHTML = filmShell(f, m, `<div class="empty">${loading ? L('Lecture de la fiche sur Letterboxd…', 'Reading the film page on Letterboxd…') : L('Film introuvable.', 'Film not found.')}</div>`); return; }
+  const key = f?.key;
+  const entries = key ? S.lib.diary.filter(e => e.key === key).sort((a, b) => b.watchedDate.localeCompare(a.watchedDate)) : [];
+  const lastR = entries.find(e => e.rating)?.rating ?? null;
+  const myR = f?.watched ? (f.rating ?? lastR) : null;
+  const inWl = S.lib.watchlist.some(w => (slug && w.slug === slug) || (key && w.key === key));
+  const top = slug && W.top?.films.find(x => x.slug === slug);
+
+  // tes chiffres
+  const chips = [];
+  if (f?.watched) chips.push(`<span class="chip seen">✓ ${L('Vu', 'Seen')}${entries.length > 1 ? ` · ${entries.length} ${L('fois', 'times')}` : ''}</span>`);
+  if (myR) chips.push(`<span class="chip"><b class="stars">${stars(myR)}</b> ${L('ta note', 'your rating')}</span>`);
+  if (f?.liked) chips.push(`<span class="chip"><i style="color:var(--lb-orange);font-style:normal">♥</i> ${L('aimé', 'liked')}</span>`);
+  if (inWl) chips.push(`<span class="chip wl">${L('Dans ta watchlist', 'In your watchlist')}</span>`);
+  if (m?.avgRating) chips.push(`<span class="chip">${L('Public', 'Public')} ${comma(m.avgRating, 2)} ★${m.ratingCount ? ` · ${fmt(m.ratingCount)} ${L('notes', 'ratings')}` : ''}</span>`);
+  if (top) chips.push(`<span class="chip">Top 500 · n° ${top.rank}</span>`);
+  if (m && !f?.watched) {
+    RS.model ||= fitModel();
+    if (RS.model) chips.push(`<span class="chip" style="color:var(--lb-green)" data-tip="${L("Prédiction d'après tes notes", 'Prediction from your ratings')}">${L('Pour toi', 'For you')} ≈ ${comma(predict(RS.model, m).p, 1)} ★</span>`);
+  }
+
+  // place dans « Mon classement »
+  let rank = '';
+  if (f?.watched) {
+    const { pool, mean } = duelPoolBuild(); DU.mean = mean;
+    const list = pool.sort((a, b) => eloOf(b) - eloOf(a) || (b.r || 0) - (a.r || 0));
+    const i = list.findIndex(x => x.f.key === key), n = duelState().n[key] || 0;
+    if (i >= 0) rank = `<div class="fstat"><b>${i + 1}<small> / ${list.length}</small></b><span>${L('dans ton classement', 'in your ranking')}${n ? ` · ${n} duel${n > 1 ? 's' : ''}` : ''}</span></div>`;
+  }
+
+  // tes amis
+  const friendsHtml = Object.values(FR.data || {}).map(fr => {
+    const ff = (key && fr.films[key]) || Object.values(fr.films).find(x => slug && x.slug === slug);
+    if (!ff) return '';
+    return `<div class="ffr"><span>@${esc(fr.username)}</span><span class="stars">${ff.rating ? stars(ff.rating) : L('vu', 'seen')}</span>${ff.liked ? '<i>♥</i>' : ''}</div>`;
+  }).join('');
+
+  // distribution : les acteurs que tu as déjà croisés ailleurs sont signalés
+  const idx = PS.index.size ? PS.index : (PS.index = peopleIndex());
+  const cast = castOf(m), CAST_SHOWN = 24;
+  const person = (type, n) => { const c = idx.get(type + '|' + n)?.n || 0; return `<button class="fperson${c > 1 ? ' known' : ''}" data-fperson="${type}" data-name="${esc(n)}">${esc(n)}${c > 1 ? `<small>${c} ${L('vus', 'seen')}</small>` : ''}</button>`; };
+  const castHtml = (FS.castAll ? cast : cast.slice(0, CAST_SHOWN)).map(n => person('actor', n)).join('')
+    + (!FS.castAll && cast.length > CAST_SHOWN ? `<button class="fperson more" data-fcast-all>+ ${cast.length - CAST_SHOWN} ${L('autres', 'more')}</button>` : '');
+
+  // films similaires (Letterboxd) : titre tiré de l'adresse quand l'appli n'a pas encore leur fiche
+  const slugTitle = s => s.replace(/-(19|20)\d\d$/, '').split('-').map(w => w ? w[0].toUpperCase() + w.slice(1) : w).join(' ');
+  const similar = (m?.similar || []).slice(0, 8).map(s => S.meta[s] || FR.meta?.[s] || { slug: s, title: slugTitle(s) });
+  const info = [m?.runtime ? `${Math.floor(m.runtime / 60)} h ${String(m.runtime % 60).padStart(2, '0')}` : '', ...(m?.countries || []).slice(0, 3), m?.language || ''].filter(Boolean).join(' · ');
+
+  out.innerHTML = filmShell(f, m, `
+  <div class="fmain">
+    ${poster(m, 'fposter')}
+    <div class="finfo">
+      ${m?.directors?.length ? `<p class="fdir">${L('Réalisé par', 'Directed by')} ${m.directors.map(n => person('director', n)).join(' ')}</p>` : ''}
+      ${info ? `<p class="muted">${esc(info)}</p>` : ''}
+      ${m?.genres?.length ? `<p class="fgenres">${m.genres.slice(0, 5).map(g => `<span>${esc(g)}</span>`).join('')}</p>` : ''}
+      <div class="chips">${chips.join('')}</div>
+      ${m?.description ? `<p class="fdesc">${esc(m.description)}</p>` : loading ? `<p class="muted">${L('Lecture de la fiche sur Letterboxd…', 'Reading the film page on Letterboxd…')}</p>` : ''}
+    </div>
+  </div>
+  ${entries.length || rank ? `<h4>${L('Tes visionnages', 'Your viewings')}</h4>
+  <div class="fviews">${rank}${entries.map(e => `<div class="fview">
+      <span class="when">${dFR(e.watchedDate)}</span>
+      <span class="stars">${e.rating ? stars(e.rating) : ''}</span>
+      <span class="flags">${e.rewatch ? `<span title="${L('Revisionnage', 'Rewatch')}">↻</span>` : ''}${e.liked ? '<i>♥</i>' : ''}</span>
+      ${e.review ? `<p class="rev">“${esc(e.review)}”</p>` : ''}
+    </div>`).join('')}
+    ${f?.watched && !entries.length ? `<p class="muted">${L('Vu, mais sans date dans ton journal.', 'Seen, but not dated in your diary.')}</p>` : ''}
+  </div>` : ''}
+  ${friendsHtml ? `<h4>${L('Tes amis', 'Your friends')}</h4><div class="ffriends">${friendsHtml}</div>` : ''}
+  ${cast.length ? `<h4>${L('Distribution', 'Cast')} <span class="muted">· ${cast.length}</span></h4><div class="fcast">${castHtml}</div>` : ''}
+  ${similar.length ? `<h4>${L('Films similaires', 'Similar films')}</h4><div class="fsimilar">${similar.map(s => `<button data-film-slug="${esc(s.slug)}" title="${esc(s.title)}">${poster(s)}<span>${esc(s.title)}</span></button>`).join('')}</div>` : ''}
+  <div class="row between fbtns">
+    ${slug ? `<a class="btn ghost" data-ext href="https://letterboxd.com/film/${esc(slug)}/" target="_blank" rel="noopener">${L('Voir sur Letterboxd', 'Open on Letterboxd')} ↗</a>` : '<span></span>'}
+    <button class="btn" data-film-close>${L('Fermer', 'Close')}</button>
+  </div>`);
+}
+
+// clics : interceptés avant l'ouverture des liens (links.js, native.mjs), d'où la phase de capture sur window
+window.addEventListener('click', e => {
+  if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || !S.lib) return;
+  const el = e.target.closest?.('[data-film-slug], [data-film-key], a[href^="https://letterboxd.com/film/"]');
+  if (!el || el.closest('[data-ext]')) return;
+  let slug = el.dataset.filmSlug || null;
+  const key = el.dataset.filmKey || null;
+  if (!slug && !key) slug = (el.getAttribute('href').match(/^https:\/\/letterboxd\.com\/film\/([a-z0-9-]+)\/?$/) || [])[1];
+  if (!slug && !key) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  openFilm({ slug, key });
+}, true);
+
+function wireFilmSheet() {
+  const dlg = $('#filmDlg');
+  dlg.addEventListener('click', e => {
+    if (e.target === dlg || e.target.closest('[data-film-close]')) return dlg.close();
+    if (e.target.closest('[data-fcast-all]')) { FS.castAll = true; const s = FS.ref.slug; return renderFilm(libFilm(FS.ref), s, S.meta[s] || FR.meta?.[s]); }
+    const p = e.target.closest('[data-fperson]');
+    if (p) { dlg.close(); showTab('people'); openPerson(p.dataset.fperson, p.dataset.name); }
+  });
 }
 
 /* ===== Entre amis : comparaison ===== */
@@ -2069,6 +2207,7 @@ function wire() {
   $('#obBackup a').onclick = e => { e.preventDefault(); openBackups(); };
   $('#healthRun').onclick = runHealth;
   $('#healthClose').onclick = () => $('#healthDlg').close();
+  wireFilmSheet();
   $('#aboutClose').onclick = () => $('#aboutDlg').close();
   $('#aboutDlg').onclick = e => { if (e.target === $('#aboutDlg')) $('#aboutDlg').close(); };
   $('#obAbout').onclick = e => { e.preventDefault(); openAbout(); };
