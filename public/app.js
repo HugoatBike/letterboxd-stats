@@ -2407,7 +2407,15 @@ function wire() {
   document.addEventListener('mouseover', e => { const el = e.target.closest('[data-tip]'); if (!el) return tip.hidden = true; tip.textContent = el.dataset.tip; tip.hidden = false; });
   document.addEventListener('mousemove', e => { if (!tip.hidden) { tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + 'px'; tip.style.top = (e.clientY + 16) + 'px'; } });
 
-  if (!window.lbxReady) setInterval(() => fetch('/api/ping').catch(() => { }), 15000); // PC : garde le serveur en vie tant que la fenêtre est ouverte
+  if (!window.lbxReady) keepAlive(); // PC : l'appli tourne tant que la fenêtre est ouverte, et s'arrête quand on la ferme
+}
+
+// PC : la page se signale au serveur à l'ouverture puis toutes les 15 s, et lui dit au revoir en se fermant
+function keepAlive() {
+  const id = crypto.randomUUID(), ping = () => fetch('/api/ping?c=' + id).catch(() => { });
+  ping(); setInterval(ping, 15000);
+  addEventListener('pagehide', () => navigator.sendBeacon('/api/bye?c=' + id));
+  addEventListener('pageshow', e => { if (e.persisted) ping(); }); // page revenue du cache du navigateur
 }
 
 /* ===== Aujourd'hui : film du jour, série de jours, badges ===== */

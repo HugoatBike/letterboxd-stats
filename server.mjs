@@ -6,7 +6,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { spawn } from 'node:child_process';
+import { spawn, execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import sea from 'node:sea';
 import { createCore, HttpError, UA } from './lib/core.mjs';
@@ -74,6 +74,10 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 const json = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); };
 const body = req => new Promise((ok, ko) => { const c = []; req.on('data', d => c.push(d)); req.on('end', () => ok(Buffer.concat(c))); req.on('error', ko); });
 let lastPing = Date.now();
+// Pages ouvertes (fenêtre, widget) : chacune se signale à l'ouverture puis toutes les 15 s (/api/ping?c=<id>)
+// et dit au revoir en se fermant (/api/bye). Sans page ouverte, l'appli s'arrête aussitôt (voir la fin du fichier).
+const clients = new Map(); // id de la page → dernier signe de vie
+let seenClient = false, lastBye = 0;
 
 // noms acceptés pour le serveur : une page piégée qui ferait pointer son propre domaine vers ce PC
 // (« DNS rebinding ») arrive avec son nom à elle, et ne peut donc rien lire
@@ -85,10 +89,13 @@ const server = http.createServer(async (req, res) => {
   try {
     if (u.pathname.startsWith('/api/')) {
       lastPing = Date.now();
+      const cid = (u.searchParams.get('c') || '').slice(0, 64);
+      if (cid && u.pathname === '/api/ping') { clients.set(cid, Date.now()); seenClient = true; }
       // n'accepte les requêtes que depuis l'appli elle-même
       const origin = req.headers.origin;
       if (req.method === 'POST' && origin && origin !== URL_APP.slice(0, -1)) return json(res, 403, { error: L('origine refusée', 'origin refused') });
       if (u.pathname === '/api/version') return json(res, 200, { version: VERSION, app: 'letterboxd-stats' });
+      if (req.method === 'POST' && u.pathname === '/api/bye') { if (cid) clients.delete(cid); lastBye = Date.now(); return json(res, 200, { ok: true }); }
       if (req.method === 'POST' && u.pathname === '/api/shutdown') {
         json(res, 200, { ok: true });
         await core.flush();
@@ -199,6 +206,25 @@ function openLink(link) {
   if (!/^https?:$/.test(url.protocol)) throw new HttpError(400, 'lien invalide');
   spawn('rundll32', ['url.dll,FileProtocolHandler', url.href], { detached: true, stdio: 'ignore' }).on('error', e => console.error(e.message)).unref();
 }
+// À l'arrêt : les fenêtres de l'appli sont des navigateurs à part (profils window-profile et widget-profile).
+// Edge peut en laisser tourner des processus en arrière-plan : on arrête ceux-là, et seulement ceux-là
+// (jamais le navigateur personnel, qui n'utilise pas ces profils).
+function closeAppBrowsers() {
+  if (process.platform !== 'win32') return Promise.resolve();
+  const dirs = ['window-profile', 'widget-profile'].map(p => path.join(DATA, p).replace(/'/g, "''"));
+  const match = dirs.map(d => `$_.CommandLine.Contains('${d}')`).join(' -or ');
+  const ps = `Get-CimInstance Win32_Process -Filter "Name='msedge.exe' or Name='chrome.exe'" | Where-Object { $_.CommandLine -and (${match}) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`;
+  return new Promise(ok => execFile('powershell', ['-NoProfile', '-NonInteractive', '-Command', ps], { timeout: 10000, windowsHide: true }, () => ok()));
+}
+let quitting = false;
+async function quitApp() {
+  if (quitting) return;
+  quitting = true;
+  try { await core.flush(); } catch { } // ce qui a été récupéré est gardé ; une synchro interrompue reprend au prochain lancement
+  await sleep(1500); // laisse le navigateur se fermer de lui-même
+  await closeAppBrowsers();
+  process.exit(0);
+}
 const openWindow = () => openApp(URL_APP, '1480,940', 'window-profile');
 // widget : profil séparé, pour que la petite taille de fenêtre soit respectée
 const openWidget = () => openApp(URL_APP + 'widget.html', '400,290', 'widget-profile');
@@ -235,8 +261,15 @@ server.on('listening', () => {
   console.log(`Letterboxd Stats → ${URL_APP}`);
   if (APP_MODE) {
     if (!NO_WINDOW) openStart();
-    // s'arrête tout seul quand la fenêtre est fermée (plus de ping) et qu'aucun travail n'est en cours
-    setInterval(async () => { if (!core.busy() && Date.now() - lastPing > 60000) { await core.flush(); process.exit(0); } }, 10000);
+    // s'arrête dès que plus aucune fenêtre n'est ouverte, même pendant une synchronisation
+    setInterval(() => {
+      const now = Date.now();
+      for (const [c, t] of clients) if (now - t > 45000) clients.delete(c); // page disparue sans dire au revoir (plantage)
+      // 4 s de calme après la dernière fermeture : un simple rechargement de la page ne ferme pas l'appli.
+      // Page d'une ancienne version (sans identifiant) : l'ancienne règle, une minute sans nouvelles.
+      const closed = seenClient ? !clients.size && now - lastPing > 4000 && now - lastBye > 4000 : now - lastPing > 60000;
+      if (closed) quitApp();
+    }, 1000);
   }
 });
 createCore({ http: nodeHttp, store, inflateRaw: async b => new Uint8Array(zlib.inflateRawSync(b)) })

@@ -97,7 +97,7 @@ Pour modifier le code, ou si tu préfères ne pas utiliser l'exe :
 
 Dans cette version, les données sont dans le dossier `data/` du projet. Pour passer à l'exe en les gardant, copie le contenu de `data/` dans `%LOCALAPPDATA%\Letterboxd Stats`.
 
-**Fermer l'application :** ferme simplement la fenêtre. Le serveur local s'arrête tout seul environ une minute après, sauf si un téléchargement de fiches films est en cours.
+**Fermer l'application :** ferme simplement la fenêtre. L'appli s'arrête complètement quelques secondes après, et ne reste pas dans le gestionnaire des tâches : ni son programme, ni les processus Edge de sa fenêtre (ton navigateur personnel n'est jamais touché). Si le widget est encore ouvert, elle attend qu'il soit fermé lui aussi. Un téléchargement de fiches films en cours s'interrompt : ce qui est déjà récupéré est gardé, et la suite reprend au prochain lancement.
 
 **Mettre à jour (version « dossier ») :** récupère la nouvelle version (`git pull`), puis relance le raccourci. Si l'ancienne version tourne encore, elle est arrêtée et remplacée automatiquement.
 

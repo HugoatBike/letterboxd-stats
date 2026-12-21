@@ -65,4 +65,8 @@ $('#reroll').onclick = () => reroll(true);
 $('#openApp').onclick = () => fetch('/api/open', { method: 'POST' });
 load();
 setInterval(load, 5 * 60 * 1000);
-setInterval(() => fetch('/api/ping').catch(() => { }), 15000); // garde le serveur en vie
+// garde l'appli ouverte tant que le widget l'est, et la laisse s'arrêter quand on le ferme
+const PAGE_ID = crypto.randomUUID(), ping = () => fetch('/api/ping?c=' + PAGE_ID).catch(() => { });
+ping(); setInterval(ping, 15000);
+addEventListener('pagehide', () => navigator.sendBeacon('/api/bye?c=' + PAGE_ID));
+addEventListener('pageshow', e => { if (e.persisted) ping(); });
