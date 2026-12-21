@@ -39,7 +39,7 @@ async function refresh() {
   S.lib = s.lib; S.meta = s.meta; S.status = s.status; S.reco = s.reco; S.recoStatus = s.recoStatus;
   if (s.recoStatus?.running) pollReco();
   const has = Object.keys(S.lib.films).length > 0;
-  $('#onboard').hidden = has; $('#dash').hidden = !has; $('#controls').hidden = !has; if (!has) BK.list().then(b => { $('#obBackup').hidden = !b.files.length; }).catch(() => { });
+  $('#onboard').hidden = has; $('#dash').hidden = !has; $('#controls').hidden = !has; $('#fsearch').hidden = !has; if (!has) BK.list().then(b => { $('#obBackup').hidden = !b.files.length; }).catch(() => { });
   if (has) { buildYearSel(); renderAll(); }
   if (has) pushWidget();
   if (has) { checkBadges(); checkGoals(); }
@@ -1675,6 +1675,109 @@ function wireFilmSheet() {
   });
 }
 
+/* ===== Recherche de film (en-tête) ===== */
+// D'abord sur l'appareil, à chaque lettre : tes films, ta watchlist et le catalogue de l'appli.
+// Puis, après une courte pause de frappe, tous les autres films via Wikidata (/api/search).
+// Un clic ouvre la fiche du film, avec la note prédite pour toi.
+const SR = { items: [], sel: -1, timer: 0, seq: 0, cat: null, q: '' };
+const srNorm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+// 0 : titre exact, 1 : début du titre, 2 : début d'un mot, 3 : n'importe où
+const srScore = (n, q) => !n ? -1 : n === q ? 0 : n.startsWith(q) ? 1 : (' ' + n).includes(' ' + q) ? 2 : n.includes(q) ? 3 : -1;
+function srLocal(raw) {
+  let q = srNorm(raw), year = null;
+  const y = q.match(/^(.+?) ((?:18|19|20)\d\d)$/); // « dune 2021 »
+  if (y) { q = y[1]; year = +y[2]; }
+  if (!q) return [];
+  const found = new Map(); // une seule ligne par film
+  const add = (id, o, names, src, rank) => {
+    if (year && o.year !== year) return;
+    const sc = Math.min(...names.map(n => { const v = srScore(srNorm(n), q); return v < 0 ? 9 : v; }));
+    if (sc === 9) return;
+    const old = found.get(id);
+    if (!old || sc < old.sc || (sc === old.sc && src < old.src)) found.set(id, { ...old, ...o, sc, src: Math.min(src, old?.src ?? 9), rank: Math.min(rank, old?.rank ?? 1e9) });
+  };
+  for (const f of Object.values(S.lib?.films || {})) {
+    if (!f.watched && !f.rating && !f.liked) continue;
+    add(f.slug || f.key, { slug: f.slug, key: f.key, title: S.meta[f.slug]?.title || f.name, year: f.year }, [f.name, S.meta[f.slug]?.title], 0, 0);
+  }
+  for (const w of S.lib?.watchlist || []) add(w.slug || w.key, { slug: w.slug, key: w.key, title: S.meta[w.slug]?.title || w.name, year: w.year }, [w.name, S.meta[w.slug]?.title], 1, 0);
+  for (const c of SR.cat || []) add(c.slug, { slug: c.slug, title: c.title, year: c.year }, [c.title], 2, c.rank);
+  return [...found.values()].sort((a, b) => a.sc - b.sc || a.src - b.src || a.rank - b.rank || (b.year || 0) - (a.year || 0)).slice(0, 8);
+}
+function srRow(it, i) {
+  const f = it.key ? S.lib.films[it.key] : libFilm({ slug: it.slug });
+  const m = it.slug ? S.meta[it.slug] : null;
+  const inWl = S.lib.watchlist.some(w => (it.slug && w.slug === it.slug) || (it.key && w.key === it.key));
+  let right = '';
+  if (f?.watched) right = `<span class="fsmine">${f.rating ? `<b class="stars">${stars(f.rating)}</b>` : `✓ ${L('vu', 'seen')}`}</span>`;
+  else if (m && RS.model) right = `<span class="fspred">${comma(predict(RS.model, m).p, 1)}<small>★ ${L('pour toi', 'for you')}</small></span>`;
+  const tag = f?.watched ? '' : inWl ? L('Dans ta watchlist', 'In your watchlist') : '';
+  return `<button type="button" class="fsrow${i === SR.sel ? ' on' : ''}" role="option" id="fsOpt${i}" aria-selected="${i === SR.sel}" data-sr="${i}">
+    ${poster(m)}<span class="fst"><b>${esc(it.title)}</b>${it.year ? ` <span class="y">${it.year}</span>` : ''}${tag ? `<small>${tag}</small>` : ''}</span>${right}</button>`;
+}
+function srRender(state) {
+  const list = $('#fsList'), input = $('#fsInput');
+  const open = SR.q.length > 0;
+  list.hidden = !open; input.setAttribute('aria-expanded', String(open));
+  if (!open) return;
+  const local = SR.items.filter(x => !x.online), online = SR.items.filter(x => x.online);
+  let html = local.map(srRow).join('');
+  if (online.length) html += `<div class="fshead">${L('Autres films', 'Other films')}</div>` + online.map(it => srRow(it, SR.items.indexOf(it))).join('');
+  if (state === 'busy') html += `<div class="fsnote">${L('Recherche en ligne…', 'Searching online…')}</div>`;
+  else if (state === 'error') html += `<div class="fsnote">${L('Recherche en ligne indisponible pour le moment.', 'Online search is unavailable right now.')}</div>`;
+  else if (!SR.items.length) html += `<div class="fsnote">${SR.q.length < 3 ? L('Continue à taper…', 'Keep typing…') : L('Aucun film trouvé.', 'No film found.')}</div>`;
+  list.innerHTML = html;
+  input.setAttribute('aria-activedescendant', SR.sel >= 0 ? 'fsOpt' + SR.sel : '');
+}
+async function srInput() {
+  const raw = $('#fsInput').value.trim();
+  SR.q = raw; SR.sel = -1; clearTimeout(SR.timer);
+  const seq = ++SR.seq;
+  if (!raw) { SR.items = []; return srRender(); }
+  if (!SR.cat) { const cat = await catalog(); SR.cat = (cat?.films || []).map((f, i) => ({ slug: f[0], title: f[1], year: f[2], rank: i })); if (seq !== SR.seq) return; }
+  RS.model ||= fitModel();
+  SR.items = srLocal(raw);
+  if (raw.length < 3) return srRender();
+  srRender('busy');
+  SR.timer = setTimeout(async () => {
+    try {
+      const y = raw.match(/^(.+?)\s+((?:18|19|20)\d\d)$/); // « dune 2021 » : on cherche le titre, puis on garde l'année
+      const res = (await api('search?q=' + encodeURIComponent(y ? y[1] : raw))).filter(x => !y || x.year === +y[2]);
+      if (seq !== SR.seq) return;
+      const have = new Set(SR.items.map(x => x.slug).filter(Boolean));
+      SR.items = [...SR.items, ...res.filter(x => !have.has(x.slug)).slice(0, Math.max(3, 10 - SR.items.length)).map(x => ({ ...x, online: true }))];
+      srRender();
+    } catch { if (seq === SR.seq) srRender('error'); }
+  }, 400);
+}
+function srClose() { SR.q = ''; SR.seq++; clearTimeout(SR.timer); srRender(); }
+function srOpen(i) {
+  const it = SR.items[i]; if (!it) return;
+  const input = $('#fsInput');
+  input.value = ''; input.blur(); srClose();
+  openFilm({ slug: it.slug || null, key: it.key || null });
+}
+function wireSearch() {
+  const input = $('#fsInput'), list = $('#fsList');
+  input.addEventListener('input', srInput);
+  input.addEventListener('focus', () => { if (input.value.trim()) srInput(); });
+  input.addEventListener('keydown', e => {
+    const n = SR.items.length;
+    if (e.key === 'ArrowDown' && n) { e.preventDefault(); SR.sel = (SR.sel + 1) % n; srRender(); }
+    else if (e.key === 'ArrowUp' && n) { e.preventDefault(); SR.sel = (SR.sel - 1 + n) % n; srRender(); }
+    else if (e.key === 'Enter') { e.preventDefault(); srOpen(SR.sel >= 0 ? SR.sel : 0); }
+    else if (e.key === 'Escape') { e.preventDefault(); input.value = ''; srClose(); input.blur(); }
+  });
+  list.addEventListener('mousedown', e => e.preventDefault()); // le champ garde la main pendant le clic
+  list.addEventListener('click', e => { const b = e.target.closest('[data-sr]'); if (b) srOpen(+b.dataset.sr); });
+  document.addEventListener('click', e => { if (!e.target.closest('#fsearch') && SR.q) srClose(); });
+  // « / » ou Ctrl+K : aller à la recherche depuis n'importe où
+  document.addEventListener('keydown', e => {
+    if ($('#fsearch').hidden || e.target.matches?.('input, select, textarea, [contenteditable]') || document.querySelector('dialog[open]')) return;
+    if (e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) { e.preventDefault(); input.focus(); input.select(); }
+  });
+}
+
 /* ===== Entre amis : comparaison ===== */
 const FR = { data: null, meta: {}, sel: localStorage.getItem('lbx-friend-sel'), busy: false, enriched: new Set() };
 
@@ -2208,6 +2311,7 @@ function wire() {
   $('#healthRun').onclick = runHealth;
   $('#healthClose').onclick = () => $('#healthDlg').close();
   wireFilmSheet();
+  wireSearch();
   $('#aboutClose').onclick = () => $('#aboutDlg').close();
   $('#aboutDlg').onclick = e => { if (e.target === $('#aboutDlg')) $('#aboutDlg').close(); };
   $('#obAbout').onclick = e => { e.preventDefault(); openAbout(); };

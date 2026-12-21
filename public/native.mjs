@@ -35,7 +35,7 @@ async function setup() {
   async function http(url, { binary = false, headers = UA } = {}) {
     if (WEB) {
       // Wikidata accepte les autres sites ; Letterboxd non : relais
-      const direct = url.startsWith('https://query.wikidata.org/');
+      const direct = url.startsWith('https://query.wikidata.org/') || url.startsWith('https://www.wikidata.org/w/api.php?');
       const r = await fetch(direct ? url : 'relay?u=' + encodeURIComponent(url), direct ? { headers: { Accept: headers.Accept || '*/*' } } : {});
       const status = direct ? r.status : +r.headers.get('x-status');
       if (!status) throw new Error(L('relais indisponible', 'relay unavailable')); // le relais lui-même a refusé ou ne répond pas

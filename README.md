@@ -461,6 +461,8 @@ Pays de production, langues, décennies de sortie, répartition par durée, et l
 
 Clique sur n'importe quel film dans l'appli (journal, classement, recommandations, roue, amis, fiches…) : sa fiche s'ouvre, avec tout ce que l'appli sait de toi et de ce film.
 
+**Chercher un film :** la barre de recherche en haut de l'appli trouve n'importe quel film, vu ou non, et ouvre sa fiche avec **la note que tu lui mettrais probablement**. Tes films, ta watchlist et les 8 800 films du catalogue de l'appli s'affichent dès la première lettre, avec ta note ou la note prédite. Après une courte pause de frappe, les autres films sont cherchés en ligne, en français comme en anglais (« le voyage de chihiro » trouve *Spirited Away*). Ajoute l'année pour départager les remakes (« dune 2021 »). Raccourcis : **/** ou **Ctrl+K** pour aller à la recherche, **↑ ↓** pour choisir, **Entrée** pour ouvrir, **Échap** pour fermer.
+
 - **Le film :** affiche, réalisateur, durée, pays, langue, genres, résumé, note du public et rang dans le Top 500.
 - **Toi :** ta note, ♥, watchlist, **chacun de tes visionnages** avec sa note, les revisionnages et ta critique, et sa **place dans *Mon classement***. Pour un film que tu n'as pas vu, la note que tu lui mettrais probablement.
 - **Tes amis :** la note de chacun de ceux qui l'ont vu.
@@ -578,7 +580,7 @@ Ces copies restent sur l'appareil. Pour te protéger d'une panne ou d'une perte,
   - `sauvegardes/` : les 10 dernières sauvegardes automatiques ;
   - `window-profile/` : le profil de la fenêtre de l'application.
 - **Le dossier `data/` est exclu de git** (version « dossier ») par le fichier `.gitignore` : il ne part jamais sur GitHub.
-- **L'application contacte Letterboxd**, pour lire des pages publiques (fiches films, flux RSS, listes), et son serveur d'images pour les affiches. Pour les filmographies, elle interroge aussi **Wikidata** (la base ouverte de Wikipédia) : elle n'envoie que le nom du cinéaste ou de l'acteur et quelques titres de ses films. L'exe et l'appli Android interrogent aussi GitHub pour savoir si une nouvelle version existe : ils n'y envoient aucune donnée.
+- **L'application contacte Letterboxd**, pour lire des pages publiques (fiches films, flux RSS, listes), et son serveur d'images pour les affiches. Pour les filmographies et la recherche de films, elle interroge aussi **Wikidata** (la base ouverte de Wikipédia) : elle n'envoie que le nom du cinéaste ou de l'acteur et quelques titres de ses films, ou le titre tapé dans la barre de recherche. L'exe et l'appli Android interrogent aussi GitHub pour savoir si une nouvelle version existe : ils n'y envoient aucune donnée.
 - **L'appli se présente pour ce qu'elle est** : ses demandes à Letterboxd et à Wikidata portent le nom `LetterboxdStats` et l'adresse de ce dépôt, et elle n'en envoie que deux à la fois.
 - **Dans l'appli**, le menu **⚙ → À propos et confidentialité** résume tout cela.
 - **Le serveur local n'écoute que sur `127.0.0.1`.** Il refuse les requêtes envoyées par d'autres sites.
