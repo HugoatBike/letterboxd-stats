@@ -379,7 +379,7 @@ function ratings({ entries, films }) {
 
   const five = films.filter(f => f.r === 5);
   $('#fiveSub').textContent = five.length ? `${five.length} film${five.length > 1 ? 's' : ''}` : L('Aucun 5 étoiles sur cette période', 'No 5-star films in this period');
-  $('#fiveList').innerHTML = five.slice(0, 24).map(f => `<a href="https://letterboxd.com/film/${esc(f.slug || '')}/" target="_blank" rel="noopener" data-tip="${esc(f.name)} (${f.year || ''})">${poster(f.m)}</a>`).join('');
+  $('#fiveList').innerHTML = five.slice(0, 24).map(f => `<a href="https://letterboxd.com/film/${esc(f.slug || '')}/" data-film-key="${esc(f.key)}" target="_blank" rel="noopener" data-tip="${esc(f.name)} (${f.year || ''})">${poster(f.m)}</a>`).join('');
 
   // moyenne dans le temps
   const byYear = S.year === 'all';
@@ -1191,10 +1191,7 @@ function quitGame(game) {
     record(HL.score, hiloBest(), () => localStorage.setItem('lbx-hilo-best', String(HL.score)));
     HL.on = false; HL.run++; hilo();
   }
-  if (game === 'guessyear') {
-    record(YR.score, yearBest(), () => localStorage.setItem('lbx-year-best', String(YR.score)));
-    YR.on = false; YR.run++; guessyear();
-  }
+  if (game === 'guessyear') { YR.on = false; YR.run++; guessyear(); } // partie en 10 films : seule une partie finie compte pour le record
   if (game === 'link') { LK.on = false; linkHome(); }
   if (game === 'duel') return showTab('overview'); // chaque duel est déjà enregistré
   const el = $(`[data-panel="${game}"]`); if (el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: 'start' });
@@ -1550,9 +1547,21 @@ function libFilm({ slug, key }) {
   return Object.values(S.lib?.films || {}).find(f => (slug && f.slug === slug) || (key && f.key === key)) || null;
 }
 
+// adresse Letterboxd d'un film encore sans fiche (watchlist pas encore lue…), d'après le catalogue de l'appli
+async function catalogSlug(f) {
+  if (!f?.name) return null;
+  const cat = await catalog(), n = srNorm(f.name);
+  return cat?.films.find(c => c[2] === f.year && srNorm(c[1]) === n)?.[0] || null;
+}
+
+// une fenêtre (fiche film, réglages…) est ouverte par-dessus : les raccourcis de la page attendent
+const dialogOpen = () => !!document.querySelector('dialog[open]');
+
 async function openFilm(ref) {
-  const f = libFilm(ref), slug = ref.slug || f?.slug || null;
-  FS.cur = slug || f?.key; FS.castAll = false; FS.ref = { slug, key: f?.key };
+  // un film seulement dans la watchlist n'est pas dans tes films : sa ligne de watchlist en tient lieu
+  const f = libFilm(ref) || (ref.key ? S.lib.watchlist.find(w => w.key === ref.key) : null) || null;
+  const slug = ref.slug || f?.slug || await catalogSlug(f);
+  FS.cur = slug || f?.key; FS.castAll = false; FS.ref = { slug, key: f?.key }; FS.f = f;
   let m = slug ? S.meta[slug] || FR.meta?.[slug] || null : null;
   renderFilm(f, slug, m, !!slug && !m);
   const dlg = $('#filmDlg');
@@ -1669,7 +1678,7 @@ function wireFilmSheet() {
   const dlg = $('#filmDlg');
   dlg.addEventListener('click', e => {
     if (e.target === dlg || e.target.closest('[data-film-close]')) return dlg.close();
-    if (e.target.closest('[data-fcast-all]')) { FS.castAll = true; const s = FS.ref.slug; return renderFilm(libFilm(FS.ref), s, S.meta[s] || FR.meta?.[s]); }
+    if (e.target.closest('[data-fcast-all]')) { FS.castAll = true; const s = FS.ref.slug; return renderFilm(FS.f, s, S.meta[s] || FR.meta?.[s]); }
     const p = e.target.closest('[data-fperson]');
     if (p) { dlg.close(); showTab('people'); openPerson(p.dataset.fperson, p.dataset.name); }
   });
@@ -1689,6 +1698,8 @@ function srLocal(raw) {
   if (y) { q = y[1]; year = +y[2]; }
   if (!q) return [];
   const found = new Map(); // une seule ligne par film
+  // un film sans adresse Letterboxd (watchlist pas encore lue…) prend celle du catalogue, pour ne pas apparaître deux fois
+  const idOf = f => f.slug || SR.catIdx?.get(srNorm(f.name) + '|' + f.year) || f.key;
   const add = (id, o, names, src, rank) => {
     if (year && o.year !== year) return;
     const sc = Math.min(...names.map(n => { const v = srScore(srNorm(n), q); return v < 0 ? 9 : v; }));
@@ -1698,9 +1709,9 @@ function srLocal(raw) {
   };
   for (const f of Object.values(S.lib?.films || {})) {
     if (!f.watched && !f.rating && !f.liked) continue;
-    add(f.slug || f.key, { slug: f.slug, key: f.key, title: S.meta[f.slug]?.title || f.name, year: f.year }, [f.name, S.meta[f.slug]?.title], 0, 0);
+    add(idOf(f), { slug: f.slug || (idOf(f) !== f.key ? idOf(f) : null), key: f.key, title: S.meta[f.slug]?.title || f.name, year: f.year }, [f.name, S.meta[f.slug]?.title], 0, 0);
   }
-  for (const w of S.lib?.watchlist || []) add(w.slug || w.key, { slug: w.slug, key: w.key, title: S.meta[w.slug]?.title || w.name, year: w.year }, [w.name, S.meta[w.slug]?.title], 1, 0);
+  for (const w of S.lib?.watchlist || []) add(idOf(w), { slug: w.slug || (idOf(w) !== w.key ? idOf(w) : null), key: w.key, title: S.meta[w.slug]?.title || w.name, year: w.year }, [w.name, S.meta[w.slug]?.title], 1, 0);
   for (const c of SR.cat || []) add(c.slug, { slug: c.slug, title: c.title, year: c.year }, [c.title], 2, c.rank);
   return [...found.values()].sort((a, b) => a.sc - b.sc || a.src - b.src || a.rank - b.rank || (b.year || 0) - (a.year || 0)).slice(0, 8);
 }
@@ -1709,7 +1720,8 @@ function srRow(it, i) {
   const m = it.slug ? S.meta[it.slug] : null;
   const inWl = S.lib.watchlist.some(w => (it.slug && w.slug === it.slug) || (it.key && w.key === it.key));
   let right = '';
-  if (f?.watched) right = `<span class="fsmine">${f.rating ? `<b class="stars">${stars(f.rating)}</b>` : `✓ ${L('vu', 'seen')}`}</span>`;
+  const myR = f?.watched ? (f.rating ?? S.lib.diary.filter(e => e.key === f.key && e.rating).sort((a, b) => b.watchedDate.localeCompare(a.watchedDate))[0]?.rating ?? null) : null;
+  if (f?.watched) right = `<span class="fsmine">${myR ? `<b class="stars">${stars(myR)}</b>` : `✓ ${L('vu', 'seen')}`}</span>`;
   else if (m && RS.model) right = `<span class="fspred">${comma(predict(RS.model, m).p, 1)}<small>★ ${L('pour toi', 'for you')}</small></span>`;
   const tag = f?.watched ? '' : inWl ? L('Dans ta watchlist', 'In your watchlist') : '';
   return `<button type="button" class="fsrow${i === SR.sel ? ' on' : ''}" role="option" id="fsOpt${i}" aria-selected="${i === SR.sel}" data-sr="${i}">
@@ -1734,7 +1746,12 @@ async function srInput() {
   SR.q = raw; SR.sel = -1; clearTimeout(SR.timer);
   const seq = ++SR.seq;
   if (!raw) { SR.items = []; return srRender(); }
-  if (!SR.cat) { const cat = await catalog(); SR.cat = (cat?.films || []).map((f, i) => ({ slug: f[0], title: f[1], year: f[2], rank: i })); if (seq !== SR.seq) return; }
+  if (!SR.cat) {
+    const cat = await catalog();
+    SR.cat = (cat?.films || []).map((f, i) => ({ slug: f[0], title: f[1], year: f[2], rank: i }));
+    SR.catIdx = new Map(SR.cat.map(c => [srNorm(c.title) + '|' + c.year, c.slug]));
+    if (seq !== SR.seq) return;
+  }
   RS.model ||= fitModel();
   SR.items = srLocal(raw);
   if (raw.length < 3) return srRender();
@@ -1773,7 +1790,7 @@ function wireSearch() {
   document.addEventListener('click', e => { if (!e.target.closest('#fsearch') && SR.q) srClose(); });
   // « / » ou Ctrl+K : aller à la recherche depuis n'importe où
   document.addEventListener('keydown', e => {
-    if ($('#fsearch').hidden || e.target.matches?.('input, select, textarea, [contenteditable]') || document.querySelector('dialog[open]')) return;
+    if ($('#fsearch').hidden || e.target.matches?.('input, select, textarea, [contenteditable]') || dialogOpen()) return;
     if (e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) { e.preventDefault(); input.focus(); input.select(); }
   });
 }
@@ -2231,7 +2248,7 @@ function wire() {
     if (a === 'setup') { $('#quizEnd').hidden = true; $('#quizSetup').hidden = false; quiz(); }
   };
   document.addEventListener('keydown', e => {
-    if (S.tab !== 'quiz' || $('#quizGame').hidden || e.target.matches?.('input, select, textarea')) return;
+    if (S.tab !== 'quiz' || $('#quizGame').hidden || e.target.matches?.('input, select, textarea') || dialogOpen()) return;
     if (/^[1-4]$/.test(e.key) && !Q.answered) answer(+e.key - 1);
     else if (e.key === 'Enter' && Q.answered) { e.preventDefault(); nextQ(); }
   });
@@ -2246,7 +2263,7 @@ function wire() {
     localStorage.removeItem(DUEL_KEY); DU.st = null; RS.model = null; S.rendered.reco = false; duel();
   };
   document.addEventListener('keydown', e => {
-    if (S.tab !== 'duel' || e.target.matches?.('input, select, textarea') || !DU.pair) return;
+    if (S.tab !== 'duel' || e.target.matches?.('input, select, textarea') || !DU.pair || dialogOpen()) return;
     if (e.key === 'ArrowLeft') { e.preventDefault(); vote(0); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); vote(1); }
     else if (e.key === 'ArrowDown') { e.preventDefault(); vote(-1); }
@@ -2324,11 +2341,12 @@ function wire() {
   };
   $('#yearBody').oninput = e => { if (e.target.id === 'yrRange') yearSet(+e.target.value); };
   document.addEventListener('keydown', e => {
-    if (S.tab !== 'guessyear' || !YR.on || e.key !== 'Enter' || e.target.matches?.('button, a, select, textarea')) return;
+    // Entrée valide l'année, sauf sur un bouton (il a déjà son clic) ou hors du jeu (la recherche de film, par exemple)
+    if (S.tab !== 'guessyear' || !YR.on || e.key !== 'Enter' || dialogOpen() || e.target.matches?.('button, a, select, textarea') || (e.target !== document.body && !e.target.closest?.('#yearBody'))) return;
     e.preventDefault(); YR.answered ? yearNext() : yearAnswer();
   });
   document.addEventListener('keydown', e => {
-    if (S.tab !== 'hilo' || !HL.on || e.target.matches?.('input, select, textarea')) return;
+    if (S.tab !== 'hilo' || !HL.on || e.target.matches?.('input, select, textarea') || dialogOpen()) return;
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); hiloAnswer(e.key === 'ArrowUp'); }
   });
   let t; $('#diarySearch').oninput = () => { clearTimeout(t); t = setTimeout(() => diary(dataset()), 150); };
