@@ -6,6 +6,11 @@ const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).
 const alpha = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = n => n.toLocaleString(LOCALE);
+// critique en texte simple : l'export Letterboxd garde la mise en forme (<i>, <b>, <br>, &amp;…)
+const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', hellip: '…', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“', ndash: '–', mdash: '—' };
+const revText = s => String(s || '').replace(/<[^>]*>/g, ' ')
+  .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, c) => c[0] === '#' ? String.fromCodePoint(parseInt(c.slice(c[1] === 'x' || c[1] === 'X' ? 2 : 1), c[1] === 'x' || c[1] === 'X' ? 16 : 10) || 32) : ENT[c.toLowerCase()] ?? m)
+  .replace(/\s+/g, ' ').replace(/ ([,.;:!?…)])/g, (m, p) => /[;:!?]/.test(p) && !EN ? m : p).trim();
 const avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
 const MONTHS = EN ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] : ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const MONTHS_L = EN ? ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] : ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -602,7 +607,7 @@ function diary({ entries }) {
     return `<tr>
       <td data-film-key="${esc(e.f.key)}" class="pick">${poster(m)}</td>
       <td class="when">${dFR(e.watchedDate)}</td>
-      <td><a href="https://letterboxd.com/film/${esc(e.f.slug || '')}/" data-film-key="${esc(e.f.key)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none"><b>${esc(e.f.name)}</b></a><span class="y">${e.f.year || ''}</span>${e.review ? `<div class="rev" title="${esc(e.review)}">“${esc(e.review)}”</div>` : ''}</td>
+      <td><a href="https://letterboxd.com/film/${esc(e.f.slug || '')}/" data-film-key="${esc(e.f.key)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none"><b>${esc(e.f.name)}</b></a><span class="y">${e.f.year || ''}</span>${e.review ? `<div class="rev" title="${esc(revText(e.review))}">“${esc(revText(e.review))}”</div>` : ''}</td>
       <td class="muted">${esc((m?.directors || []).join(', '))}</td>
       <td class="stars">${stars(e.rating)}</td>
       <td class="muted">${m?.avgRating ? m.avgRating.toFixed(1).replace('.', DEC) : ''}</td>
@@ -1893,7 +1898,7 @@ function renderFilm(f, slug, m, loading) {
       <span class="when">${dFR(e.watchedDate)}</span>
       <span class="stars">${e.rating ? stars(e.rating) : ''}</span>
       <span class="flags">${e.rewatch ? `<span title="${L('Revisionnage', 'Rewatch')}">↻</span>` : ''}${e.liked ? '<i>♥</i>' : ''}</span>
-      ${e.review ? `<p class="rev">“${esc(e.review)}”</p>` : ''}
+      ${e.review ? `<p class="rev">“${esc(revText(e.review))}”</p>` : ''}
     </div>`).join('')}
     ${f?.watched && !entries.length ? `<p class="muted">${L('Vu, mais sans date dans ton journal.', 'Seen, but not dated in your diary.')}</p>` : ''}
   </div>` : ''}
@@ -1975,7 +1980,7 @@ async function drawCard() {
   const sub = [year, m?.directors?.length ? L('de ', 'by ') + m.directors.slice(0, 2).join(L(' et ', ' & ')) : ''].filter(Boolean).join(' · ');
   const rating = e?.rating ?? f.rating ?? null, liked = e ? e.liked : f.liked;
   const when = e ? L(`${e.rewatch ? 'Revu' : 'Vu'} le ${dFR(e.watchedDate)}`, `${e.rewatch ? 'Rewatched' : 'Watched'} on ${dFR(e.watchedDate)}`) : '';
-  const review = CARD.rev && e?.review ? e.review.replace(/\s+/g, ' ').trim() : '';
+  const review = CARD.rev && e?.review ? revText(e.review) : '';
   const shadow = (on) => { g.shadowColor = on ? 'rgba(0,0,0,.55)' : 'transparent'; g.shadowBlur = on ? 40 : 0; g.shadowOffsetY = on ? 16 : 0; };
   const starsLine = (x, y, size, align) => {
     if (!rating && !liked) return;
