@@ -36,6 +36,7 @@
   - [Mon année](#mon-année)
   - [Mon palmarès](#mon-palmarès)
   - [Défi Top 500](#défi-top-500)
+  - [Sorties à venir](#sorties-à-venir)
   - [Mon classement](#mon-classement)
   - [Film du jour, série et badges](#film-du-jour-série-et-badges)
   - [Objectifs](#objectifs)
@@ -368,6 +369,17 @@ Combien de films du **Top 500 officiel de Letterboxd** as-tu vus ?
 - **La mosaïque des 500** : une case par film, du n° 1 au n° 500. Les films vus sont en vert, ceux de ta watchlist encadrés en bleu. Survole une case pour voir le titre ; clique pour ouvrir la fiche.
 - **Les films à voir pour ta prochaine médaille** (ta watchlist d'abord), les mieux classés que tu n'as pas encore vus, et un bouton pour laisser la roue choisir.
 
+### Sorties à venir
+
+Un **calendrier des prochaines sorties** (rubrique *Découvrir*), mois par mois, sur un an : les films dont la date de sortie est connue au jour près, avec leur affiche.
+
+- **Un clic sur un film l'ajoute à « Mes sorties attendues »**, avec sa date ; un second clic l'en retire. La liste, à côté du calendrier, est triée par date et dit combien de jours il reste (« demain », « dans 12 jours »…). Un clic sur un film de la liste ouvre sa [fiche](#fiche-film).
+- **France d'abord / Première sortie :** quand la date de sortie en France est connue, c'est elle qui est affichée ; sinon, la première sortie. Les autres dates apparaissent au survol.
+- Si la date d'un film attendu change, la liste se met à jour et le signale. Les films de ta watchlist sont repérés dans le calendrier.
+- Les sorties attendues suivent le [transfert PC ↔ téléphone](#passer-du-pc-au-téléphone) et les sauvegardes.
+
+Les dates viennent de [Wikidata](https://www.wikidata.org/) (gratuit, sans compte), relues une fois par jour ; **↻ actualiser** force la mise à jour. Wikidata est rempli par des bénévoles : un film peut manquer, surtout les petites sorties, et une date peut changer.
+
 ### Mon classement
 
 <p>
@@ -514,7 +526,7 @@ Les données du PC et du téléphone sont séparées. Pour les retrouver sur l'a
 2. Récupère ce fichier sur l'autre appareil.
 3. Ouvre l'appli : **⚙ → Recevoir des données d'un autre appareil…** et choisis le fichier. Sur une appli neuve, le lien **Recevoir le fichier de transfert** est en bas de l'écran de connexion.
 
-Le fichier contient ton journal, les fiches des films déjà récupérées, tes amis, tes duels, ton palmarès, tes records du quiz, tes parties de *Relie les acteurs* et tes films masqués. **Les données sont fusionnées, pas écrasées :** l'import le plus récent sert de base, et ce que l'autre appareil a en plus (synchros RSS, films, duels) est ajouté. Tu peux donc faire le transfert dans les deux sens.
+Le fichier contient ton journal, les fiches des films déjà récupérées, tes amis, tes duels, ton palmarès, tes records du quiz, tes parties de *Relie les acteurs*, tes sorties attendues et tes films masqués. **Les données sont fusionnées, pas écrasées :** l'import le plus récent sert de base, et ce que l'autre appareil a en plus (synchros RSS, films, duels) est ajouté. Tu peux donc faire le transfert dans les deux sens.
 
 ---
 

@@ -153,7 +153,7 @@ function renderTab(t) {
   if (S.rendered[t]) return;
   S.rendered[t] = true;
   const D = dataset();
-  ({ overview, goals: goalsTab, tonight, watchlist, reco, wheel, quiz, wrapped, awards, challenge, duel, hilo, guessyear, link, persona, badges: badgesTab, friends, habits, ratings, genres, people, world, diary })[t](D);
+  ({ overview, goals: goalsTab, tonight, watchlist, reco, wheel, quiz, wrapped, awards, challenge, upcoming, duel, hilo, guessyear, link, persona, badges: badgesTab, friends, habits, ratings, genres, people, world, diary })[t](D);
 }
 
 function renderHeader() {
@@ -1538,6 +1538,166 @@ function renderRanking() {
   $('#duelReset').hidden = !st.total;
 }
 
+/* ===== Sorties à venir ===== */
+// Calendrier des films dont la date de sortie est connue au jour près (Wikidata, via /api/upcoming).
+// Un clic sur un film l'ajoute à « Mes sorties attendues », avec sa date ; un second clic l'en retire.
+// Les sorties attendues sont gardées dans localStorage (lbx-awaited) : { slug: { title, date, fr, at } },
+// ou { removed: horodatage } pour un film retiré (pour que le transfert entre appareils ne le fasse pas revenir).
+const UPK = 'lbx-awaited';
+const UP = { data: null, month: null, mode: localStorage.getItem('lbx-up-mode') || 'fr', metaBusy: false, error: null };
+const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const upToday = () => isoDay(new Date());
+const awaitedAll = () => lsGet(UPK, {});
+const awaitedList = () => Object.entries(awaitedAll()).filter(([, v]) => v && !v.removed && v.date).map(([slug, v]) => ({ slug, ...v }));
+const upDays = iso => Math.round((new Date(iso + 'T12:00:00') - new Date(upToday() + 'T12:00:00')) / 864e5);
+const upDayLabel = iso => { const d = new Date(iso + 'T12:00:00'); return EN ? `${MONTHS_L[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}` : `${d.getDate() === 1 ? '1er' : d.getDate()} ${MONTHS_L[d.getMonth()]} ${d.getFullYear()}`; };
+
+// date affichée : la sortie française si Wikidata la connaît (mode « France d'abord »), sinon la première
+function upDate(f) {
+  const fr = UP.mode === 'fr' && f.dates.find(x => x.fr);
+  return fr || f.dates[0];
+}
+
+async function upcoming() {
+  const body = $('#upBody');
+  if (!UP.data) {
+    body.innerHTML = `<div class="card"><div class="empty">${L('Recherche des prochaines sorties sur Wikidata… (jusqu’à 30 secondes la première fois)', 'Looking up upcoming releases on Wikidata… (up to 30 seconds the first time)')}</div></div>`;
+    try { UP.data = await api('upcoming'); UP.error = null; }
+    catch (e) {
+      body.innerHTML = `<div class="card"><div class="empty">${esc(e.message)}<br><br><button class="btn ghost" data-up-retry>${L('Réessayer', 'Try again')}</button></div></div>`;
+      return;
+    }
+  }
+  syncAwaited();
+  UP.month ||= upToday().slice(0, 7);
+  renderUpcoming();
+}
+
+// une date qui a changé sur Wikidata est mise à jour dans tes sorties attendues
+function syncAwaited() {
+  const all = awaitedAll(); let changed = false;
+  for (const f of UP.data.films) {
+    const a = all[f.slug]; if (!a || a.removed) continue;
+    const d = upDate(f);
+    if (d.d !== a.date) { a.was = a.date; a.date = d.d; a.fr = d.fr; changed = true; }
+  }
+  if (changed) localStorage.setItem(UPK, JSON.stringify(all));
+}
+
+function toggleAwaited(slug) {
+  const f = UP.data?.films.find(x => x.slug === slug); if (!f) return;
+  const all = awaitedAll(), on = all[slug] && !all[slug].removed;
+  if (on) { all[slug] = { removed: Date.now() }; toast(L(`${f.title} retiré de tes sorties attendues.`, `${f.title} removed from your awaited releases.`)); }
+  else {
+    const d = upDate(f);
+    all[slug] = { title: S.meta[slug]?.title || f.title, date: d.d, fr: !!d.fr, at: Date.now() };
+    toast(L(`Ajouté à tes sorties attendues : ${f.title}, le ${upDayLabel(d.d)}.`, `Added to your awaited releases: ${f.title}, on ${upDayLabel(d.d)}.`));
+  }
+  localStorage.setItem(UPK, JSON.stringify(all));
+  renderUpcoming();
+}
+
+function renderUpcoming() {
+  const D = UP.data, aw = awaitedAll(), today = upToday();
+  const { seen, wl } = wheelLibrary();
+  const [y, mo] = UP.month.split('-').map(Number);
+  const first = D.from.slice(0, 7), last = (() => { const d = new Date(+D.from.slice(0, 4), +D.from.slice(5, 7) - 1 + 12, 1); return isoDay(d).slice(0, 7); })();
+  const inMonth = D.films.map(f => ({ f, d: upDate(f) })).filter(x => x.d.d.startsWith(UP.month));
+  const byDay = new Map();
+  for (const x of inMonth) (byDay.get(x.d.d) || byDay.set(x.d.d, []).get(x.d.d)).push(x);
+
+  // grille du mois, semaines du lundi au dimanche
+  const start = new Date(y, mo - 1, 1), end = new Date(y, mo, 0);
+  const d = new Date(start); d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  let cells = '';
+  while (d <= end || (d.getDay() + 6) % 7 !== 0) {
+    const iso = isoDay(d), out = d.getMonth() !== mo - 1, films = out ? [] : (byDay.get(iso) || []);
+    cells += `<div class="uday${out ? ' out' : ''}${films.length ? '' : ' none'}${iso === today ? ' today' : ''}${iso < today ? ' past' : ''}">
+      <span class="dn">${out ? '' : `<b>${d.getDate()}</b><small>${DAYS[(d.getDay() + 6) % 7]} ${d.getDate()} ${MONTHS[d.getMonth()]}</small>`}</span>
+      ${films.map(({ f, d: dd }) => {
+        const on = aw[f.slug] && !aw[f.slug].removed, m = S.meta[f.slug];
+        const other = f.dates.filter(x => x.d !== dd.d).map(x => upDayLabel(x.d) + (x.fr ? L(' (France)', ' (France)') : '')).join(', ');
+        const tip = `${m?.title || f.title}${dd.fr ? L(' · sortie en France', ' · release in France') : ''}${other ? L(' · autres dates : ', ' · other dates: ') + other : ''} · ${on ? L('clic pour retirer de tes sorties attendues', 'click to remove from your awaited releases') : L('clic pour ajouter à tes sorties attendues', 'click to add to your awaited releases')}`;
+        return `<button class="upf${on ? ' on' : ''}" data-up="${esc(f.slug)}" data-tip="${esc(tip)}">${m?.poster ? `<img loading="lazy" src="${esc(m.poster)}" alt="">` : '<i class="ph"></i>'}<span>${esc(m?.title || f.title)}${seen.has(f.slug) ? ' ✓' : ''}${wl.has(f.slug) ? `<em>${L('watchlist', 'watchlist')}</em>` : ''}</span>${on ? '<b class="star">★</b>' : ''}</button>`;
+      }).join('')}
+    </div>`;
+    d.setDate(d.getDate() + 1);
+  }
+
+  // mes sorties attendues
+  const mine = awaitedList().sort((a, b) => a.date.localeCompare(b.date));
+  const soon = mine.filter(a => a.date >= today), gone = mine.filter(a => a.date < today).reverse();
+  const when = a => { const n = upDays(a.date); return n === 0 ? L('aujourd’hui !', 'today!') : n === 1 ? L('demain', 'tomorrow') : n > 0 ? L(`dans ${n} jours`, `in ${n} days`) : L('sorti', 'out'); };
+  const row = a => { const m = S.meta[a.slug]; return `<div class="upm${upDays(a.date) <= 7 && upDays(a.date) >= 0 ? ' near' : ''}">
+      <button class="upm-film" data-film-slug="${esc(a.slug)}">${poster(m)}<span class="t">${esc(m?.title || a.title)}${seen.has(a.slug) ? ` <small>✓ ${L('vu', 'seen')}</small>` : ''}</span>
+      <span class="d">${upDayLabel(a.date)}${a.fr ? L(' · France', ' · France') : ''}${a.was ? ` · <em>${L('date changée', 'date changed')}</em>` : ''}</span></button>
+      <span class="w">${when(a)}</span>
+      <button class="btn ghost icon small" data-up-rm="${esc(a.slug)}" title="${L('Retirer', 'Remove')}" aria-label="${L('Retirer', 'Remove')}">✕</button>
+    </div>`; };
+
+  const monthName = `${MONTHS_L[mo - 1]} ${y}`;
+  $('#upBody').innerHTML = `<div class="upgrid">
+    <div class="card upcal">
+      <div class="uphead">
+        <button class="btn ghost icon" data-up-nav="-1" ${UP.month <= first ? 'disabled' : ''} aria-label="${L('Mois précédent', 'Previous month')}">‹</button>
+        <h3>${monthName[0].toUpperCase() + monthName.slice(1)}</h3>
+        <button class="btn ghost icon" data-up-nav="1" ${UP.month >= last ? 'disabled' : ''} aria-label="${L('Mois suivant', 'Next month')}">›</button>
+        <span class="sp"></span>
+        <div class="seg" id="upMode">
+          <button data-up-mode="fr" class="${UP.mode === 'fr' ? 'on' : ''}" data-tip="${L('La date de sortie en France quand elle est connue, sinon la première sortie', 'The release date in France when known, otherwise the first release')}">${L('France d’abord', 'France first')}</button>
+          <button data-up-mode="world" class="${UP.mode === 'world' ? 'on' : ''}">${L('Première sortie', 'First release')}</button>
+        </div>
+      </div>
+      <p class="sub">${inMonth.length ? L(`${inMonth.length} film${inMonth.length > 1 ? 's' : ''} ce mois-ci. Clique sur un film pour l’ajouter à tes sorties attendues.`, `${inMonth.length} film${inMonth.length > 1 ? 's' : ''} this month. Click a film to add it to your awaited releases.`) : L('Aucune date connue ce mois-ci pour l’instant.', 'No known dates this month yet.')}</p>
+      <div class="ucal">${DAYS.map(x => `<div class="uwd">${x}</div>`).join('')}${cells}</div>
+      <p class="upsrc muted">${L('Dates connues au jour près, d’après', 'Dates known to the day, from')} <a href="https://www.wikidata.org/" target="_blank" rel="noopener">Wikidata</a> · ${L('mis à jour', 'updated')} ${new Date(D.fetchedAt).toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' })} · <a href="#" data-up-refresh>${L('actualiser', 'refresh')}</a>. ${L('Un film peut manquer ou changer de date.', 'A film may be missing or change date.')}</p>
+    </div>
+    <div class="card upmine">
+      <h3>${L('Mes sorties attendues', 'My awaited releases')}</h3>
+      <p class="sub">${mine.length ? L('Un clic sur un film ouvre sa fiche.', 'Click a film to open its page.') : L('Clique sur un film du calendrier pour le garder ici, avec sa date de sortie.', 'Click a film in the calendar to keep it here, with its release date.')}</p>
+      ${soon.map(row).join('')}
+      ${gone.length ? `<h4>${L('Déjà sortis', 'Already out')}</h4>${gone.map(row).join('')}` : ''}
+    </div>
+  </div>`;
+  upLoadPosters(inMonth.map(x => x.f.slug).concat(mine.map(a => a.slug)));
+}
+
+// affiches : lues sur Letterboxd, quelques-unes à la fois, puis la page est redessinée
+async function upLoadPosters(slugs) {
+  if (UP.metaBusy) return;
+  const todo = [...new Set(slugs)].filter(s => !S.meta[s] && !UP.tried?.has(s)).slice(0, 30);
+  if (!todo.length) return;
+  UP.metaBusy = true; UP.tried ||= new Set();
+  let n = 0;
+  await Promise.all(Array.from({ length: 3 }, async () => {
+    while (todo.length) {
+      const s = todo.shift(); UP.tried.add(s);
+      try { S.meta[s] = await api('film?slug=' + encodeURIComponent(s)); n++; } catch { }
+    }
+  }));
+  UP.metaBusy = false;
+  if (n && S.tab === 'upcoming') renderUpcoming();
+}
+
+function wireUpcoming() {
+  $('#upBody').addEventListener('click', async e => {
+    const t = e.target;
+    const f = t.closest('[data-up]'); if (f) return toggleAwaited(f.dataset.up);
+    const rm = t.closest('[data-up-rm]');
+    if (rm) { const all = awaitedAll(); all[rm.dataset.upRm] = { removed: Date.now() }; localStorage.setItem(UPK, JSON.stringify(all)); return renderUpcoming(); }
+    const nav = t.closest('[data-up-nav]');
+    if (nav) { const [y, m] = UP.month.split('-').map(Number); UP.month = isoDay(new Date(y, m - 1 + +nav.dataset.upNav, 1)).slice(0, 7); return renderUpcoming(); }
+    const md = t.closest('[data-up-mode]');
+    if (md) { UP.mode = md.dataset.upMode; localStorage.setItem('lbx-up-mode', UP.mode); return renderUpcoming(); }
+    if (t.closest('[data-up-retry]')) return upcoming();
+    if (t.closest('[data-up-refresh]')) {
+      e.preventDefault();
+      $('#upBody .upsrc').textContent = L('Actualisation…', 'Refreshing…');
+      try { UP.data = await api('upcoming?refresh'); syncAwaited(); renderUpcoming(); } catch (err) { toast(err.message, true); renderUpcoming(); }
+    }
+  });
+}
+
 /* ===== Fiche film ===== */
 // Un clic sur un film, n'importe où dans l'appli, ouvre sa fiche : ce que l'appli sait de toi et de ce film.
 // Ctrl+clic (ou clic du milieu) garde l'ancien comportement : ouvrir la page Letterboxd.
@@ -1969,7 +2129,7 @@ async function addFriendZip(file) {
 }
 
 /* ===== Transfert entre appareils (PC ↔ téléphone) ===== */
-const LOCAL_KEYS = ['lbx-duel', 'lbx-quiz-best', 'lbx-hidden', 'lbx-wheel-hist', 'lbx-activity', 'lbx-daily', 'lbx-badges', 'lbx-hilo-best', 'lbx-year-best', 'lbx-awards', 'lbx-link', 'lbx-goals'];
+const LOCAL_KEYS = ['lbx-duel', 'lbx-quiz-best', 'lbx-hidden', 'lbx-wheel-hist', 'lbx-activity', 'lbx-daily', 'lbx-badges', 'lbx-hilo-best', 'lbx-year-best', 'lbx-awards', 'lbx-link', 'lbx-goals', 'lbx-awaited'];
 
 // toutes les données de l'appli, dans un fichier compressé (transfert et sauvegardes)
 async function packData() {
@@ -2079,6 +2239,10 @@ function mergeLocal(local) {
   localStorage.setItem('lbx-year-best', String(Math.max(get('lbx-year-best') || 0, parse(local['lbx-year-best']) || 0)));
   const l1 = get('lbx-link') || {}, l2 = parse(local['lbx-link']) || {};
   localStorage.setItem('lbx-link', JSON.stringify({ won: Math.max(l1.won || 0, l2.won || 0), perfect: Math.max(l1.perfect || 0, l2.perfect || 0) }));
+  // sorties attendues : pour chaque film, le choix le plus récent (ajout ou retrait) l'emporte
+  const u1 = get('lbx-awaited') || {}, u2 = parse(local['lbx-awaited']) || {};
+  for (const [s, v] of Object.entries(u2)) if (!u1[s] || (v.at || v.removed || 0) > (u1[s].at || u1[s].removed || 0)) u1[s] = v;
+  localStorage.setItem('lbx-awaited', JSON.stringify(u1));
   const g1 = get('lbx-goals') || [], g2 = parse(local['lbx-goals']) || [];
   for (const g of g2) if (!g1.some(x => goalId(x) === goalId(g))) g1.push(g); // objectifs : ceux de cet appareil priment
   if (g1.length) localStorage.setItem('lbx-goals', JSON.stringify(g1));
@@ -2328,6 +2492,7 @@ function wire() {
   $('#healthRun').onclick = runHealth;
   $('#healthClose').onclick = () => $('#healthDlg').close();
   wireFilmSheet();
+  wireUpcoming();
   wireSearch();
   $('#aboutClose').onclick = () => $('#aboutDlg').close();
   $('#aboutDlg').onclick = e => { if (e.target === $('#aboutDlg')) $('#aboutDlg').close(); };

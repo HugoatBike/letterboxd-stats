@@ -96,7 +96,7 @@
     <h4 data-en="What the app requests on the Internet">Ce que l'appli demande sur Internet</h4>
     <ul>
       <li data-en="<b>Letterboxd</b>: public film pages, your RSS feed (with your username) and your friends’ feeds, the Top 500 and popular lists, posters. The app identifies itself as “LetterboxdStats” and limits the number of requests."><b>Letterboxd</b> : les pages publiques des films, ton flux RSS (avec ton pseudo) et celui de tes amis, les listes Top 500 et populaires, les affiches. L'appli se présente sous le nom « LetterboxdStats » et limite le nombre de demandes.</li>
-      <li data-en="<b>Wikidata</b>: the name of a director or actor, for their filmography, and the title typed in the film search."><b>Wikidata</b> : le nom d'un cinéaste ou d'un acteur, pour sa filmographie, et le titre tapé dans la recherche de film.</li>
+      <li data-en="<b>Wikidata</b>: the name of a director or actor, for their filmography, the title typed in the film search, and the list of upcoming releases (the same for everyone)."><b>Wikidata</b> : le nom d'un cinéaste ou d'un acteur, pour sa filmographie, le titre tapé dans la recherche de film, et la liste des prochaines sorties (la même pour tout le monde).</li>
       <li id="aboutUpdate" data-en="<b>GitHub</b>: checking for a new version, with no data."><b>GitHub</b> : la recherche d'une nouvelle version, sans aucune donnée.</li>
     </ul>
     <div id="aboutWeb" hidden>
@@ -190,6 +190,7 @@
       <button data-tab="reco" data-in="find" hidden data-en="For you ✦">Pour toi ✦</button>
       <button data-tab="wheel" data-in="find" hidden data-en="Top 500 wheel">Roue du Top 500</button>
       <button data-tab="challenge" data-in="find" hidden data-en="Top 500 challenge">Défi Top 500</button>
+      <button data-tab="upcoming" data-in="find" hidden data-en="Coming soon">Sorties à venir</button>
       <button data-tab="quiz" data-in="play" hidden>Quiz</button>
       <button data-tab="hilo" data-in="play" hidden data-en="Higher or lower?">Plus ou moins ?</button>
       <button data-tab="guessyear" data-in="play" hidden data-en="Guess the year">Devine l'année</button>
@@ -441,6 +442,10 @@
 
   <section data-panel="challenge" hidden>
     <div id="chalBody"><div class="empty" data-en="Loading the Top 500…">Chargement du Top 500…</div></div>
+  </section>
+
+  <section data-panel="upcoming" hidden>
+    <div id="upBody"></div>
   </section>
 
   <section data-panel="duel" hidden>
