@@ -1561,7 +1561,7 @@ function upDate(f) {
 async function upcoming() {
   const body = $('#upBody');
   if (!UP.data) {
-    body.innerHTML = `<div class="card"><div class="empty">${L('Recherche des prochaines sorties sur Wikidata… (jusqu’à 30 secondes la première fois)', 'Looking up upcoming releases on Wikidata… (up to 30 seconds the first time)')}</div></div>`;
+    body.innerHTML = `<div class="card"><div class="empty">${L('Recherche des prochaines sorties sur Wikidata… (jusqu’à une minute la première fois de la journée)', 'Looking up upcoming releases on Wikidata… (up to a minute the first time each day)')}</div></div>`;
     try { UP.data = await api('upcoming'); UP.error = null; }
     catch (e) {
       body.innerHTML = `<div class="card"><div class="empty">${esc(e.message)}<br><br><button class="btn ghost" data-up-retry>${L('Réessayer', 'Try again')}</button></div></div>`;
@@ -1650,7 +1650,7 @@ function renderUpcoming() {
       </div>
       <p class="sub">${inMonth.length ? L(`${inMonth.length} film${inMonth.length > 1 ? 's' : ''} ce mois-ci. Clique sur un film pour l’ajouter à tes sorties attendues.`, `${inMonth.length} film${inMonth.length > 1 ? 's' : ''} this month. Click a film to add it to your awaited releases.`) : L('Aucune date connue ce mois-ci pour l’instant.', 'No known dates this month yet.')}</p>
       <div class="ucal">${DAYS.map(x => `<div class="uwd">${x}</div>`).join('')}${cells}</div>
-      <p class="upsrc muted">${L('Dates connues au jour près, d’après', 'Dates known to the day, from')} <a href="https://www.wikidata.org/" target="_blank" rel="noopener">Wikidata</a> · ${L('mis à jour', 'updated')} ${new Date(D.fetchedAt).toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' })} · <a href="#" data-up-refresh>${L('actualiser', 'refresh')}</a>. ${L('Un film peut manquer ou changer de date.', 'A film may be missing or change date.')}</p>
+      <p class="upsrc muted">${L('Films nouveaux seulement (aucune sortie avant ce mois-ci, festivals compris), dates connues au jour près, d’après', 'New films only (no release before this month, festivals included), dates known to the day, from')} <a href="https://www.wikidata.org/" target="_blank" rel="noopener">Wikidata</a> · ${L('mis à jour', 'updated')} ${new Date(D.fetchedAt).toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' })} · <a href="#" data-up-refresh>${L('actualiser', 'refresh')}</a>. ${L('Un film peut manquer ou changer de date.', 'A film may be missing or change date.')}</p>
     </div>
     <div class="card upmine">
       <h3>${L('Mes sorties attendues', 'My awaited releases')}</h3>

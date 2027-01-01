@@ -42,7 +42,7 @@ async function setup() {
       return { status, ok: status >= 200 && status < 300, url: r.headers.get('x-final-url') || r.url, location: null, type: r.headers.get('content-type'), body: binary ? new Uint8Array(await r.arrayBuffer()) : await r.text() };
     }
     if (P.CapacitorHttp) {
-      const r = await P.CapacitorHttp.request({ url, method: 'GET', headers, responseType: binary ? 'blob' : 'text', connectTimeout: 15000, readTimeout: 30000 });
+      const r = await P.CapacitorHttp.request({ url, method: 'GET', headers, responseType: binary ? 'blob' : 'text', connectTimeout: 15000, readTimeout: url.startsWith('https://query.wikidata.org/') ? 60000 : 30000 }); // Wikidata peut prendre jusqu'à une minute
       const body = binary ? b64ToBytes(r.data) : typeof r.data === 'string' ? r.data : JSON.stringify(r.data);
       // les redirections (liens courts boxd.it) sont suivies : r.url donne l'adresse finale
       return { status: r.status, ok: r.status >= 200 && r.status < 300, url: r.url || url, location: null, type: header(r.headers, 'content-type'), body };

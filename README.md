@@ -371,7 +371,7 @@ Combien de films du **Top 500 officiel de Letterboxd** as-tu vus ?
 
 ### Sorties à venir
 
-Un **calendrier des prochaines sorties** (rubrique *Découvrir*), mois par mois, sur un an : les films dont la date de sortie est connue au jour près, avec leur affiche.
+Un **calendrier des prochaines sorties** (rubrique *Découvrir*), mois par mois, sur un an : les films dont la date de sortie est connue au jour près, avec leur affiche. **Seulement des films nouveaux :** un film déjà sorti quelque part avant le mois en cours, même en festival, n'y figure pas, même s'il sort plus tard dans un autre pays.
 
 - **Un clic sur un film l'ajoute à « Mes sorties attendues »**, avec sa date ; un second clic l'en retire. La liste, à côté du calendrier, est triée par date et dit combien de jours il reste (« demain », « dans 12 jours »…). Un clic sur un film de la liste ouvre sa [fiche](#fiche-film).
 - **France d'abord / Première sortie :** quand la date de sortie en France est connue, c'est elle qui est affichée ; sinon, la première sortie. Les autres dates apparaissent au survol.
