@@ -643,7 +643,7 @@ function diaryCal({ entries }) {
   for (let k = 0; k < M.lead; k++) cells.push('<div class="dday out"></div>');
   for (let d = 1; d <= M.days; d++) {
     const iso = `${DC.month}-${String(d).padStart(2, '0')}`, list = M.byDay.get(d) || [];
-    const films = list.slice(0, 4).map(e => `<button class="dfilm" data-film-key="${esc(e.f.key)}" data-tip="${esc(`${e.f.m?.title || e.f.name}${e.rating ? ' · ' + stars(e.rating) : ''}${e.rewatch ? ' · ' + L('revu', 'rewatch') : ''}`)}">${e.f.m?.poster ? `<img loading="lazy" src="${esc(e.f.m.poster)}" alt="${esc(e.f.name)}">` : `<span class="ph"><small>${esc(e.f.name)}</small></span>`}${list.length === 1 && e.rating ? `<i class="dst">${stars(e.rating)}</i>` : ''}</button>`).join('');
+    const films = list.slice(0, 4).map(e => `<button class="jcf" data-film-key="${esc(e.f.key)}" data-tip="${esc(`${e.f.m?.title || e.f.name}${e.rating ? ' · ' + stars(e.rating) : ''}${e.rewatch ? ' · ' + L('revu', 'rewatch') : ''}`)}">${e.f.m?.poster ? `<img loading="lazy" src="${esc(e.f.m.poster)}" alt="${esc(e.f.name)}">` : `<span class="ph"><small>${esc(e.f.name)}</small></span>`}${list.length === 1 && e.rating ? `<i class="dst">${stars(e.rating)}</i>` : ''}</button>`).join('');
     cells.push(`<div class="dday${list.length ? ' has' : ''}${list.length > 1 ? ' multi' : ''}${iso === today ? ' today' : ''}"><span class="dn">${d}</span>${list.length ? `<div class="dfilms n${Math.min(list.length, 4)}">${films}</div>${list.length > 4 ? `<b class="dmore">+${list.length - 4}</b>` : ''}${list.length > 1 ? `<b class="dcount">+${list.length - 1}</b>` : ''}` : ''}</div>`);
   }
   el.innerHTML = `<div class="dchead">
@@ -2928,7 +2928,12 @@ function wire() {
     }
   };
 
-  $('#menuBtn').onclick = e => { e.stopPropagation(); $('#menu').hidden = !$('#menu').hidden; };
+  $('#menuBtn').onclick = e => {
+    e.stopPropagation();
+    const m = $('#menu');
+    m.style.setProperty('--menu-top', Math.round(e.currentTarget.getBoundingClientRect().bottom + 8) + 'px');
+    m.hidden = !m.hidden;
+  };
   document.addEventListener('click', () => $('#menu').hidden = true);
   $('#menu').onclick = async e => {
     const act = e.target.dataset.act;
