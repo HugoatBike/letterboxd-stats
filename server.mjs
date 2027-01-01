@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { spawn, execFile } from 'node:child_process';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import sea from 'node:sea';
 import { createCore, HttpError, UA } from './lib/core.mjs';
@@ -32,7 +33,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const APP_VERSION = typeof __LBX_VERSION__ === 'string' ? __LBX_VERSION__ : null;
 
 /* ---------- Branchement du cœur sur Node ---------- */
-const FILES = { library: 'library.json', films: 'films.json', reco: 'reco.json', top500: 'top500.json', popular: 'popular.json', upcoming: 'upcoming.json', friends: 'friends.json', prefs: 'prefs.json' };
+const FILES = { library: 'library.json', films: 'films.json', reco: 'reco.json', top500: 'top500.json', popular: 'popular.json', upcoming: 'upcoming.json', friends: 'friends.json', prefs: 'prefs.json', offline: 'offline.json' };
 const store = {
   load: (name, d) => { try { return JSON.parse(fs.readFileSync(path.join(DATA, FILES[name]), 'utf8')); } catch { return d; } },
   // écrit à côté puis remplace : une coupure en pleine écriture n'abîme pas les données
@@ -50,6 +51,28 @@ async function nodeHttp(url, { redirect = 'follow', binary = false, headers = UA
   const body = binary ? new Uint8Array(await r.arrayBuffer()) : await r.text();
   return { status: r.status, ok: r.ok, url: r.url, location: r.headers.get('location'), type: r.headers.get('content-type'), body };
 }
+// affiches gardées pour le hors ligne : un fichier par affiche (nom tiré de son adresse), avec l'adresse dans un index
+const POSTERS = path.join(DATA, 'affiches'), POSTER_INDEX = path.join(POSTERS, 'index.json');
+const EXT = { 'image/png': '.png', 'image/webp': '.webp' };
+let posterIndex = null; // adresse → nom du fichier
+const pIndex = () => posterIndex ||= (() => { try { return JSON.parse(fs.readFileSync(POSTER_INDEX, 'utf8')); } catch { return {}; } })();
+const pSave = () => fs.writeFileSync(POSTER_INDEX, JSON.stringify(posterIndex));
+const blobs = {
+  get: async url => {
+    const name = pIndex()[url]; if (!name) return null;
+    try { return { type: Object.keys(EXT).find(t => name.endsWith(EXT[t])) || 'image/jpeg', bytes: fs.readFileSync(path.join(POSTERS, name)) }; } catch { return null; }
+  },
+  put: async (url, { type, bytes }) => {
+    fs.mkdirSync(POSTERS, { recursive: true });
+    const name = crypto.createHash('sha1').update(url).digest('hex').slice(0, 20) + (EXT[String(type).split(';')[0]] || '.jpg');
+    fs.writeFileSync(path.join(POSTERS, name), bytes);
+    pIndex()[url] = name; pSave();
+  },
+  del: async url => { const name = pIndex()[url]; if (!name) return; fs.rmSync(path.join(POSTERS, name), { force: true }); delete posterIndex[url]; pSave(); },
+  keys: async () => Object.keys(pIndex()),
+  stats: async () => { let n = 0, bytes = 0; for (const name of Object.values(pIndex())) { try { bytes += fs.statSync(path.join(POSTERS, name)).size; n++; } catch { } } return { n, bytes }; },
+};
+
 /* ---------- Sauvegardes automatiques ---------- */
 // L'interface les prépare (journal, fiches, records des jeux…) ; ici on ne fait que les ranger.
 const BACKUPS = path.join(DATA, 'sauvegardes'), BACKUP_KEEP = 10;
@@ -106,7 +129,7 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'POST' && u.pathname === '/api/open-widget') { openWidget(); return json(res, 200, { ok: true }); }
       if (req.method === 'POST' && u.pathname === '/api/open-link') { openLink(JSON.parse((await body(req)).toString() || '{}').url); return json(res, 200, { ok: true }); }
       if (u.pathname === '/api/img') {
-        const img = await core.poster(u.searchParams.get('u') || '');
+        const img = await core.poster(u.searchParams.get('u') || '', { cached: u.searchParams.has('cached') });
         res.writeHead(200, { 'Content-Type': img.type, 'Cache-Control': 'max-age=86400' });
         return res.end(img.bytes);
       }
@@ -272,5 +295,5 @@ server.on('listening', () => {
     }, 1000);
   }
 });
-createCore({ http: nodeHttp, store, inflateRaw: async b => new Uint8Array(zlib.inflateRawSync(b)) })
+createCore({ http: nodeHttp, store, blobs, inflateRaw: async b => new Uint8Array(zlib.inflateRawSync(b)) })
   .then(c => { core = c; server.listen(PORT, '127.0.0.1'); });

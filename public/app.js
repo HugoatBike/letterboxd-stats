@@ -1698,6 +1698,89 @@ function wireUpcoming() {
   });
 }
 
+/* ===== Hors ligne ===== */
+// Sans réseau, ce qui est déjà sur l'appareil reste consultable : tes films, ton journal, tes stats, les fiches déjà
+// lues, et les affiches gardées (tes films vus, ta watchlist, tes sorties attendues), en petite taille.
+const isOffline = () => navigator.onLine === false;
+function offlineUI() {
+  const off = isOffline(), bar = $('#offBar');
+  document.documentElement.classList.toggle('offline', off);
+  bar.hidden = !off;
+  if (off) {
+    const at = S.lib?.rssSyncedAt ? new Date(S.lib.rssSyncedAt).toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' }) : null;
+    bar.innerHTML = `<span>📴 <b>${L('Hors ligne', 'Offline')}</b> · ${L('tes films, ton journal, tes stats et les fiches déjà lues restent consultables', 'your films, diary, stats and the film pages already read are still available')}${at ? L(` (dernière synchro le ${at})`, ` (last sync ${at})`) : ''}. ${L('La synchro reprendra au retour du réseau.', 'Syncing will resume when you are back online.')}</span>`;
+  }
+  const sb = $('#syncBtn');
+  sb.disabled = off; sb.title = off ? L('Pas de connexion', 'No connection') : L('Récupère tes dernières entrées via le flux RSS', 'Fetches your latest entries from the RSS feed');
+}
+window.addEventListener('offline', offlineUI);
+window.addEventListener('online', () => { offlineUI(); if (S.lib?.username) syncRSS(true); setTimeout(() => prepareOffline(), 20000); });
+
+// une affiche Letterboxd qui ne se charge pas (pas de réseau) : la copie gardée sur l'appareil prend le relais
+document.addEventListener('error', e => {
+  const im = e.target;
+  if (im?.tagName !== 'IMG' || !/^https:\/\/([a-z0-9-]+\.)*ltrbxd\.com\//.test(im.src)) return;
+  if (im.dataset.kept) { im.style.visibility = 'hidden'; return; } // ni réseau, ni copie
+  im.dataset.kept = '1';
+  const url = im.src;
+  if (window.LBX_IMG_CACHED) window.LBX_IMG_CACHED(url).then(s => { im.src = s; }, () => { im.style.visibility = 'hidden'; });
+  else if (!window.LOCAL_API) im.src = '/api/img?cached&u=' + encodeURIComponent(url);
+}, true);
+
+// affiches à garder : tes sorties attendues, ta watchlist, puis tes films vus, des plus récents aux plus anciens
+function offlineList() {
+  const out = [], add = slug => { const p = slug && S.meta[slug]?.poster; if (p) out.push(p); };
+  awaitedList().forEach(a => add(a.slug));
+  S.lib.watchlist.forEach(w => add(w.slug));
+  const films = Object.values(S.lib.films), byKey = new Map(films.map(f => [f.key, f])), last = new Map();
+  for (const e of S.lib.diary) if ((last.get(e.key) || '') < e.watchedDate) last.set(e.key, e.watchedDate);
+  films.filter(f => f.watched).sort((a, b) => (last.get(b.key) || '').localeCompare(last.get(a.key) || '')).forEach(f => add(byKey.get(f.key)?.slug));
+  return [...new Set(out)];
+}
+const strHash = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; };
+// discret, en arrière-plan : seulement quand la liste a changé (ou une fois par semaine)
+async function prepareOffline(force = false) {
+  if (isOffline() || !S.lib || (!force && S.status?.running)) return null;
+  const urls = offlineList();
+  if (!urls.length) return null;
+  const sig = urls.length + ':' + strHash(urls.join('|')), last = lsGet('lbx-offline', {});
+  if (!force && last.sig === sig && Date.now() - (last.at || 0) < 7 * 864e5) return null;
+  const r = await api('offline', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ urls }) }).catch(() => null);
+  if (r && !r.unsupported) lsSet('lbx-offline', { sig, at: Date.now() });
+  return r;
+}
+
+// Paramètres → Hors ligne…
+async function renderOffline() {
+  const s = await api('offline').catch(() => null), el = $('#offBody');
+  if (!s) { el.innerHTML = `<p class="muted">${L('État indisponible.', 'Status unavailable.')}</p>`; return s; }
+  const mb = n => comma(n / 1048576, n < 10485760 ? 1 : 0) + L(' Mo', ' MB');
+  el.innerHTML = `<div class="offstat"><b>${fmt(s.n || 0)}</b><span>${L('affiches gardées sur cet appareil', 'posters kept on this device')}${s.bytes ? ` · ${mb(s.bytes)}` : ''}</span></div>
+    ${s.running ? `<div class="cbar"><div style="width:${s.total ? 100 * s.done / s.total : 0}%"></div></div><p class="muted">${L('Téléchargement', 'Downloading')} ${fmt(s.done)} / ${fmt(s.total)}…</p>`
+      : s.at ? `<p class="muted">${L('Mises à jour le', 'Updated on')} ${new Date(s.at).toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' })}.</p>` : ''}
+    <p>${L('Sans réseau, tu peux toujours consulter tes stats, ton journal, ta watchlist, tes sorties attendues et les fiches des films déjà lues. Les affiches de tes films vus, de ta watchlist et de tes sorties attendues sont gardées en petite taille, et mises à jour toutes seules quand la liste change.', 'Without a connection, you can still browse your stats, diary, watchlist, awaited releases and the film pages already read. Posters of the films you have seen, your watchlist and your awaited releases are kept in a small size, and updated by themselves when the list changes.')}</p>
+    <p class="muted">${L('Il faut le réseau pour synchroniser, chercher un film inconnu de l’appli, et pour les jeux qui lisent Letterboxd.', 'You need a connection to sync, to search for a film the app does not know yet, and for the games that read Letterboxd.')}${window.LBX_WEB ? L(' La web app s’ouvre aussi sans réseau, une fois ouverte une première fois avec.', ' The web app also opens offline, once it has been opened online.') : ''}</p>`;
+  $('#offNow').disabled = !!s.running || isOffline();
+  return s;
+}
+async function openOffline() {
+  const dlg = $('#offDlg');
+  if (!dlg.open) dlg.showModal();
+  let s = await renderOffline();
+  while (s?.running && dlg.open) { await new Promise(r => setTimeout(r, 1000)); s = await renderOffline(); }
+}
+function wireOffline() {
+  $('#offClose').onclick = () => $('#offDlg').close();
+  $('#offDlg').onclick = e => { if (e.target === $('#offDlg')) $('#offDlg').close(); };
+  $('#offNow').onclick = async () => {
+    if (isOffline()) return toast(L('Pas de connexion.', 'No connection.'), true);
+    const r = await prepareOffline(true);
+    if (r?.unsupported) return toast(L('Pas disponible sur cet appareil.', 'Not available on this device.'), true);
+    openOffline();
+  };
+  offlineUI();
+}
+
 /* ===== Fiche film ===== */
 // Un clic sur un film, n'importe où dans l'appli, ouvre sa fiche : ce que l'appli sait de toi et de ce film.
 // Ctrl+clic (ou clic du milieu) garde l'ancien comportement : ouvrir la page Letterboxd.
@@ -1727,8 +1810,10 @@ async function openFilm(ref) {
   const dlg = $('#filmDlg');
   if (!dlg.open) dlg.showModal();
   dlg.scrollTop = 0;
+  // hors ligne : la fiche déjà lue suffit ; sans elle, rien à montrer
+  if (slug && !m && isOffline()) { $('#filmBody').innerHTML = filmShell(f, null, `<div class="empty">${L('Hors ligne : la fiche de ce film n’a pas encore été lue sur cet appareil.', 'Offline: this film page has not been read on this device yet.')}</div>`); return; }
   // fiche absente, ou d'avant la distribution complète : on la (re)lit sur Letterboxd
-  if (slug && (!m || (m.v || 0) < 3)) {
+  if (slug && (!m || (m.v || 0) < 3) && !isOffline()) {
     try { m = await api('film?full&slug=' + encodeURIComponent(slug)); S.meta[slug] = m; }
     catch (e) { if (!m) { if (FS.cur === slug) $('#filmBody').innerHTML = filmShell(f, null, `<div class="empty">${esc(e.message)}</div>`); return; } }
     if (FS.cur === slug && dlg.open) renderFilm(f, slug, m);
@@ -1816,6 +1901,7 @@ function renderFilm(f, slug, m, loading) {
   ${cast.length ? `<h4>${L('Distribution', 'Cast')} <span class="muted">· ${cast.length}</span></h4><div class="fcast">${castHtml}</div>` : ''}
   ${similar.length ? `<h4>${L('Films similaires', 'Similar films')}</h4><div class="fsimilar">${similar.map(s => `<button data-film-slug="${esc(s.slug)}" title="${esc(s.title)}">${poster(s)}<span>${esc(s.title)}</span></button>`).join('')}</div>` : ''}
   <div class="row between fbtns">
+    ${f?.watched ? `<button class="btn ghost" data-film-card>↗ ${L('Partager', 'Share')}</button>` : ''}
     ${slug ? `<a class="btn ghost" data-ext href="https://letterboxd.com/film/${esc(slug)}/" target="_blank" rel="noopener">${L('Voir sur Letterboxd', 'Open on Letterboxd')} ↗</a>` : '<span></span>'}
     <button class="btn" data-film-close>${L('Fermer', 'Close')}</button>
   </div>`);
@@ -1838,10 +1924,124 @@ function wireFilmSheet() {
   const dlg = $('#filmDlg');
   dlg.addEventListener('click', e => {
     if (e.target === dlg || e.target.closest('[data-film-close]')) return dlg.close();
+    if (e.target.closest('[data-film-card]')) return openCard();
     if (e.target.closest('[data-fcast-all]')) { FS.castAll = true; const s = FS.ref.slug; return renderFilm(FS.f, s, S.meta[s] || FR.meta?.[s]); }
     const p = e.target.closest('[data-fperson]');
     if (p) { dlg.close(); showTab('people'); openPerson(p.dataset.fperson, p.dataset.name); }
   });
+}
+
+/* ===== Carte d'un film à partager ===== */
+// Depuis la fiche d'un film vu : une image avec l'affiche, ta note, la date et ta critique, en story (9:16) ou en post (4:5).
+const CARD = { f: null, m: null, entries: [], fmt: localStorage.getItem('lbx-card-fmt') || 'story', i: 0, rev: true, token: null };
+function openCard() {
+  const f = FS.f, slug = FS.ref?.slug, m = slug ? S.meta[slug] || FR.meta?.[slug] : null;
+  if (!f?.watched) return;
+  const entries = S.lib.diary.filter(e => e.key === f.key).sort((a, b) => b.watchedDate.localeCompare(a.watchedDate));
+  Object.assign(CARD, { f, m, entries, i: Math.max(0, entries.findIndex(e => e.review)), rev: true });
+  const sel = $('#cardView');
+  sel.innerHTML = entries.map((e, i) => `<option value="${i}">${L('Vu le', 'Seen on')} ${dFR(e.watchedDate)}${e.rating ? ' · ' + stars(e.rating) : ''}${e.review ? ' · ' + L('critique', 'review') : ''}</option>`).join('');
+  sel.value = CARD.i; sel.hidden = entries.length < 2;
+  $('#filmDlg').close();
+  $('#cardDlg').showModal();
+  cardControls(); drawCard();
+}
+function cardControls() {
+  $$('#cardFmt button').forEach(b => b.classList.toggle('on', b.dataset.fmt === CARD.fmt));
+  const e = CARD.entries[CARD.i];
+  $('#cardRevRow').hidden = !e?.review;
+  $('#cardRev').checked = CARD.rev;
+}
+async function drawCard() {
+  const token = CARD.token = {}, { f, m } = CARD, e = CARD.entries[CARD.i] || null;
+  const story = CARD.fmt === 'story', W = 1080, H = story ? 1920 : 1350, cv = $('#cardCv');
+  const [im] = await Promise.all([loadImg(m?.poster), emojiReady()]);
+  if (CARD.token !== token) return;
+  cv.width = W; cv.height = H;
+  const k = canvasKit(cv.getContext('2d')), g = k.g;
+  // fond : l'affiche, très floue (dessinée minuscule puis agrandie), sous un voile sombre
+  g.fillStyle = INK.bg; g.fillRect(0, 0, W, H);
+  if (im) {
+    const t = document.createElement('canvas'); t.width = 18; t.height = 27;
+    t.getContext('2d').drawImage(im, 0, 0, 18, 27);
+    g.save(); g.globalAlpha = .9; g.imageSmoothingQuality = 'high';
+    const s = Math.max(W / 18, H / 27) * 1.15; g.drawImage(t, (W - 18 * s) / 2, (H - 27 * s) / 2, 18 * s, 27 * s); g.restore();
+  } else k.bg(W, H, [[120, 80, HALO.o], [W - 100, H * .45, HALO.b], [W / 2, H + 80, HALO.g]]);
+  const veil = g.createLinearGradient(0, 0, 0, H);
+  veil.addColorStop(0, 'rgba(20,24,28,.55)'); veil.addColorStop(.5, 'rgba(20,24,28,.78)'); veil.addColorStop(1, 'rgba(20,24,28,.94)');
+  g.fillStyle = veil; g.fillRect(0, 0, W, H);
+
+  const title = m?.title || f.name, year = m?.year || f.year || '';
+  const sub = [year, m?.directors?.length ? L('de ', 'by ') + m.directors.slice(0, 2).join(L(' et ', ' & ')) : ''].filter(Boolean).join(' · ');
+  const rating = e?.rating ?? f.rating ?? null, liked = e ? e.liked : f.liked;
+  const when = e ? L(`${e.rewatch ? 'Revu' : 'Vu'} le ${dFR(e.watchedDate)}`, `${e.rewatch ? 'Rewatched' : 'Watched'} on ${dFR(e.watchedDate)}`) : '';
+  const review = CARD.rev && e?.review ? e.review.replace(/\s+/g, ' ').trim() : '';
+  const shadow = (on) => { g.shadowColor = on ? 'rgba(0,0,0,.55)' : 'transparent'; g.shadowBlur = on ? 40 : 0; g.shadowOffsetY = on ? 16 : 0; };
+  const starsLine = (x, y, size, align) => {
+    if (!rating && !liked) return;
+    k.font(700, size); const st = rating ? stars(rating) : '', gap = rating && liked ? '  ' : '';
+    const wS = g.measureText(st + gap).width, wH = liked ? g.measureText('♥').width : 0, x0 = align === 'center' ? x - (wS + wH) / 2 : x;
+    k.txt(st + gap, x0, y, INK.g); if (liked) k.txt('♥', x0 + wS, y, INK.o);
+  };
+
+  if (story) {
+    const P = 90, TW = W - 2 * P;
+    k.font(800, 66); const tl = k.lines(title, TW, 3);
+    k.font(500, 38); const rl = review ? k.lines(`“${review}”`, TW - 80, 9) : [];
+    // hauteur totale, pour centrer le tout verticalement
+    const PW = review ? 540 : 640, PH = PW * 1.5;
+    const h = PH + 70 + tl.length * 76 + 50 + 110 + 50 + (rl.length ? 60 + rl.length * 54 + 60 : 0);
+    let y = Math.max(110, (H - 80 - h) / 2);
+    shadow(true); k.cover(im, (W - PW) / 2, y, PW, PH, 22, title); shadow(false);
+    y += PH + 70 + 56;
+    k.font(800, 66); tl.forEach((l, i) => k.txt(l, W / 2, y + i * 76, INK.text, 'center'));
+    y += (tl.length - 1) * 76 + 56;
+    k.font(500, 34); k.txt(k.cut(sub, TW), W / 2, y, INK.sub, 'center');
+    y += 100; starsLine(W / 2, y, 76, 'center');
+    y += (rating || liked ? 64 : 0); k.font(500, 30); if (when) k.txt(when, W / 2, y, INK.sub, 'center');
+    if (rl.length) {
+      y += 50;
+      const bh = rl.length * 54 + 58;
+      g.fillStyle = 'rgba(255,255,255,.07)'; g.beginPath(); g.roundRect(P, y, TW, bh, 24); g.fill();
+      k.font(500, 38); rl.forEach((l, i) => k.txt(l, P + 40, y + 66 + i * 54, INK.text));
+    }
+  } else {
+    const P = 70, PW = 420, PH = 630, X = P + PW + 50, TW = W - X - P, TW2 = W - 2 * P - 80;
+    // critique sous l'affiche : le tout centré verticalement
+    k.font(500, 34); const rl = review ? k.lines(`“${review}”`, TW2, 8) : [];
+    const bh = rl.length ? rl.length * 50 + 52 : 0, top = Math.max(80, (H - 90 - PH - (bh ? 50 + bh : 0)) / 2);
+    shadow(true); k.cover(im, P, top, PW, PH, 18, title); shadow(false);
+    k.font(800, 58); const tl = k.lines(title, TW, 4);
+    let y = top + 64; tl.forEach((l, i) => k.txt(l, X, y + i * 66));
+    y += (tl.length - 1) * 66 + 56;
+    k.font(500, 30); k.lines(sub, TW, 2).forEach((l, i, a) => { k.txt(l, X, y + i * 40, INK.sub); if (i === a.length - 1) y += i * 40; });
+    y += 110; starsLine(X, y, 64, 'left');
+    y += (rating || liked ? 60 : 0); k.font(500, 28); if (when) k.txt(k.cut(when, TW), X, y, INK.sub);
+    if (rl.length) {
+      const ry = top + PH + 50;
+      g.fillStyle = 'rgba(255,255,255,.07)'; g.beginPath(); g.roundRect(P, ry, W - 2 * P, bh, 22); g.fill();
+      k.font(500, 34); rl.forEach((l, i) => k.txt(l, P + 40, ry + 60 + i * 50, INK.text));
+    }
+  }
+  k.font(500, 24);
+  k.txt(`${S.lib.username ? '@' + S.lib.username + ' · ' : ''}${L('Fait avec Letterboxd Stats', 'Made with Letterboxd Stats')}`, W / 2, H - 50, INK.ter, 'center');
+}
+const cardName = () => `${slugify(CARD.m?.title || CARD.f?.name || 'film')}-${CARD.fmt}.png`;
+function wireCard() {
+  const dlg = $('#cardDlg');
+  dlg.addEventListener('click', e => {
+    if (e.target === dlg || e.target.closest('[data-card-close]')) return dlg.close();
+    const b = e.target.closest('#cardFmt button');
+    if (b) { CARD.fmt = b.dataset.fmt; localStorage.setItem('lbx-card-fmt', CARD.fmt); cardControls(); drawCard(); }
+  });
+  $('#cardView').onchange = e => { CARD.i = +e.target.value; cardControls(); drawCard(); };
+  $('#cardRev').onchange = e => { CARD.rev = e.target.checked; drawCard(); };
+  $('#cardSave').onclick = () => saveCanvas($('#cardCv'), cardName());
+  $('#cardCopy').onclick = () => copyCanvas($('#cardCv'));
+  if (window.LBX_NATIVE || window.LBX_WEB) {
+    $('#cardSave').textContent = L('↗ Partager / enregistrer', '↗ Share / save');
+    $('#cardCopy').hidden = !!window.LBX_NATIVE;
+  }
 }
 
 /* ===== Recherche de film (en-tête) ===== */
@@ -1896,6 +2096,7 @@ function srRender(state) {
   let html = local.map(srRow).join('');
   if (online.length) html += `<div class="fshead">${L('Autres films', 'Other films')}</div>` + online.map(it => srRow(it, SR.items.indexOf(it))).join('');
   if (state === 'busy') html += `<div class="fsnote">${L('Recherche en ligne…', 'Searching online…')}</div>`;
+  else if (state === 'offline') html += `<div class="fsnote">${L('Hors ligne : recherche dans tes films seulement.', 'Offline: searching your films only.')}</div>`;
   else if (state === 'error') html += `<div class="fsnote">${L('Recherche en ligne indisponible pour le moment.', 'Online search is unavailable right now.')}</div>`;
   else if (!SR.items.length) html += `<div class="fsnote">${SR.q.length < 3 ? L('Continue à taper…', 'Keep typing…') : L('Aucun film trouvé.', 'No film found.')}</div>`;
   list.innerHTML = html;
@@ -1915,6 +2116,7 @@ async function srInput() {
   RS.model ||= fitModel();
   SR.items = srLocal(raw);
   if (raw.length < 3) return srRender();
+  if (isOffline()) return srRender('offline');
   srRender('busy');
   SR.timer = setTimeout(async () => {
     try {
@@ -2306,6 +2508,7 @@ async function uploadZip(file) {
 }
 
 async function syncRSS(silent) {
+  if (isOffline()) { if (!silent) toast(L('Pas de connexion : la synchro reprendra au retour du réseau.', 'No connection: syncing will resume when you are back online.'), true); return; }
   const btn = $('#syncBtn'); btn.disabled = true;
   try {
     const r = await api('rss', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: S.lib?.username || $('#userInput').value }) });
@@ -2493,6 +2696,8 @@ function wire() {
   $('#healthClose').onclick = () => $('#healthDlg').close();
   wireFilmSheet();
   wireUpcoming();
+  wireOffline();
+  wireCard();
   wireSearch();
   $('#aboutClose').onclick = () => $('#aboutDlg').close();
   $('#aboutDlg').onclick = e => { if (e.target === $('#aboutDlg')) $('#aboutDlg').close(); };
@@ -2557,6 +2762,7 @@ function wire() {
     }
     if (act === 'health') { openHealth(); if (Date.now() - (lsGet('lbx-health', null)?.at || 0) > 60e3) runHealth(); }
     if (act === 'backups') openBackups();
+    if (act === 'offline') openOffline();
     if (act === 'about') openAbout();
     if (act === 'reminder') openReminder().catch(err => toast(err.message, true));
     if (act === 'retry') { await api('enrich?retry=1', { method: 'POST' }); startPolling(); toast(L('Enrichissement relancé.', 'Reloading film details.')); }
@@ -3925,6 +4131,7 @@ function openAbout() {
 function openHealth() { renderHealth(); if (!$('#healthDlg').open) $('#healthDlg').showModal(); }
 // une fois par jour, ou toutes les heures tant qu'un problème dure
 async function autoHealth() {
+  if (isOffline()) return;
   if (!S.lib || (!S.lib.username && !Object.keys(S.lib.films).length)) return;
   const h = lsGet('lbx-health', null), age = Date.now() - (h?.at || 0);
   if (age > (healthBad(h).length ? 1 : 20) * 3600e3) await runHealth(); else renderHealth();
@@ -3932,6 +4139,7 @@ async function autoHealth() {
 
 /* ---------- Mise à jour de l'exe Windows ---------- */
 async function checkUpdate() {
+  if (isOffline()) return;
   const u = await api('update').catch(() => null);
   renderVersion(u);
   if (!u?.available || (u.phone && !window.LBX_INSTALL_UPDATE) || localStorage.getItem('lbx-skip-update') === u.latest) return;
@@ -4001,5 +4209,8 @@ setInterval(autoBackup, 10 * 60e3); // appli laissée ouverte, ou fiches en cour
 setInterval(autoHealth, 15 * 60e3); // ne relance un test que si le dernier est trop vieux
 refresh().then(() => {
   if (S.lib?.username) syncRSS(true);
+  offlineUI();
+  setTimeout(prepareOffline, 45000); // affiches pour le hors ligne, une fois la synchro faite
+  setInterval(prepareOffline, 30 * 60e3);
   if (location.search.includes('autospin')) setTimeout(spin, 800); // lancement auto (tests)
 }).catch(e => toast(e.message, true));

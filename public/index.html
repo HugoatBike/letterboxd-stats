@@ -54,6 +54,7 @@
       <button data-act="send" data-en="Send my data to another device…">Envoyer mes données vers un autre appareil…</button>
       <button data-act="receive" data-en="Receive data from another device…">Recevoir des données d'un autre appareil…</button>
       <button data-act="backups" id="backupsBtn" data-en="Automatic backups…">Sauvegardes automatiques…</button>
+      <button data-act="offline" data-en="Offline…">Hors ligne…</button>
       <button data-act="import" data-en="Import a new export…">Importer un nouvel export…</button>
       <button data-act="widget" id="widgetBtn" data-en="Open the widget">Ouvrir le widget</button>
       <button data-act="reminder" id="remindBtn" hidden data-en="Streak reminder…">Rappel de la série…</button>
@@ -72,6 +73,7 @@
 </div>
 <div id="toast" class="toast" hidden></div>
 <div id="updateBar" class="updbar" hidden></div>
+<div id="offBar" class="updbar offbar" role="status" hidden></div>
 <div id="installBar" class="updbar" hidden></div>
 <dialog id="healthDlg" class="dlg" aria-labelledby="healthTitle">
   <h3 id="healthTitle" data-en="Source status">État des sources</h3>
@@ -111,6 +113,21 @@
   <div class="row between"><span></span><button id="aboutClose" class="btn" data-en="Close">Fermer</button></div>
 </dialog>
 <dialog id="filmDlg" class="dlg filmdlg" aria-labelledby="filmTitle"><div id="filmBody"></div></dialog>
+<dialog id="offDlg" class="dlg" aria-labelledby="offTitle">
+  <h3 id="offTitle" data-en="Offline">Hors ligne</h3>
+  <div id="offBody"></div>
+  <div class="row between"><button id="offNow" class="btn ghost" data-en="Update now">Mettre à jour maintenant</button><button id="offClose" class="btn" data-en="Close">Fermer</button></div>
+</dialog>
+<dialog id="cardDlg" class="dlg carddlg" aria-labelledby="cardTitle">
+  <div class="fhead"><h3 id="cardTitle" data-en="Share this film">Partager ce film</h3><button class="btn ghost icon" data-card-close title="Fermer" data-en-title="Close" aria-label="Fermer" data-en-aria-label="Close">✕</button></div>
+  <div class="cardopts">
+    <div class="seg" id="cardFmt"><button data-fmt="story" data-en="Story (9:16)">Story (9:16)</button><button data-fmt="post" data-en="Post (4:5)">Post (4:5)</button></div>
+    <select id="cardView" aria-label="Visionnage" data-en-aria-label="Viewing"></select>
+    <label class="check" id="cardRevRow"><input type="checkbox" id="cardRev" checked> <span data-en="With my review">Avec ma critique</span></label>
+  </div>
+  <div class="cardprev"><canvas id="cardCv" width="1080" height="1920" role="img" aria-label="Carte du film à partager" data-en-aria-label="Film card to share"></canvas></div>
+  <div class="row between"><button id="cardCopy" class="btn ghost" data-en="Copy the image">Copier l'image</button><button id="cardSave" class="btn" data-en="Save the image">Enregistrer l'image</button></div>
+</dialog>
 <dialog id="backupDlg" class="dlg" aria-labelledby="backupTitle">
   <h3 id="backupTitle" data-en="Automatic backups">Sauvegardes automatiques</h3>
   <p class="sub" data-en="A copy of your data is made every day it has changed. The last 10 are kept.">Une copie de tes données est faite chaque jour où elles ont changé. Les 10 dernières sont gardées.</p>

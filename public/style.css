@@ -998,3 +998,20 @@ body.storyon { overflow: hidden; }
   .uphead .sp { display: none; }
   .uphead .seg { width: 100%; }
 }
+
+/* Hors ligne */
+.offbar b { color: var(--lb-orange); }
+#offBody .offstat { display: flex; align-items: baseline; gap: 10px; margin: 10px 0 6px; }
+#offBody .offstat b { font-size: 30px; }
+#offBody .offstat span { color: var(--text-secondary); }
+#offBody .cbar div { background: var(--lb-green); transition: width .3s; }
+#offBody p { line-height: 1.5; }
+
+/* Carte d'un film à partager */
+.carddlg { width: min(620px, calc(100vw - 20px)); }
+.carddlg .fhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.cardopts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 14px; }
+.cardopts .check { margin-top: 0; }
+.cardopts select { max-width: 100%; }
+.cardprev { display: flex; justify-content: center; background: var(--surface-2); border-radius: 12px; padding: 12px; margin-bottom: 14px; }
+.cardprev canvas { display: block; max-width: 100%; max-height: min(62vh, 720px); width: auto; height: auto; border-radius: 8px; box-shadow: var(--shadow); }

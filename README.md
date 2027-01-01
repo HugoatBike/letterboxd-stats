@@ -57,6 +57,8 @@
   - [Monde & époques](#monde--époques)
   - [Journal](#journal)
   - [Fiche film](#fiche-film)
+  - [Carte à partager](#carte-à-partager)
+- [Hors ligne](#hors-ligne)
 - [Sauvegardes automatiques](#sauvegardes-automatiques)
 - [Comment ça marche](#comment-ça-marche)
 - [Confidentialité](#confidentialité)
@@ -483,6 +485,15 @@ Clique sur n'importe quel film dans l'appli (journal, classement, recommandation
 
 Pour aller directement sur la page Letterboxd : **Voir sur Letterboxd** dans la fiche, ou Ctrl+clic (clic du milieu) sur le film.
 
+### Carte à partager
+
+Dans la fiche d'un film que tu as vu, **↗ Partager** crée une image à poster : l'affiche en grand sur un fond tiré de l'affiche, le titre, le réalisateur, ta note en étoiles, ♥ si tu l'as aimé, la date du visionnage et ta critique.
+
+- **Deux formats :** story (9:16) ou post (4:5).
+- **Plusieurs visionnages :** choisis celui à montrer (sa date, sa note et sa critique).
+- **Avec ou sans ta critique**, au choix (pratique si elle dévoile la fin).
+- **Sur le PC :** Enregistrer ou Copier l'image, pour la coller directement. **Sur le téléphone :** le menu de partage (Instagram, WhatsApp, galerie…).
+
 ### Journal
 
 <img src="docs/captures/diary.png" width="900" alt="Journal avec recherche">
@@ -582,6 +593,17 @@ Ces copies restent sur l'appareil. Pour te protéger d'une panne ou d'une perte,
 
 ---
 
+## Hors ligne
+
+Sans réseau (au cinéma, dans le train…), l'appli reste utilisable : **tes stats, ton journal, ta watchlist, tes sorties attendues et les fiches des films déjà lues** sont sur ton appareil. Une barre en bas de l'écran le signale, et la synchro reprend toute seule au retour du réseau.
+
+- **Les affiches** de tes films vus, de ta watchlist et de tes sorties attendues sont gardées sur l'appareil, en petite taille (environ 30 Ko chacune, 1 500 au plus). L'appli les met à jour toute seule, en arrière-plan, quand la liste change. **⚙ → Hors ligne…** montre combien sont gardées et la place prise.
+- **La recherche** se limite à tes films et au catalogue de l'appli.
+- **Il faut le réseau** pour synchroniser, ouvrir la fiche d'un film jamais lu, et pour les jeux qui lisent Letterboxd.
+- **La web app** s'ouvre aussi sans réseau, une fois ouverte une première fois avec (iPhone : depuis l'icône de l'écran d'accueil).
+
+---
+
 ## Confidentialité
 
 - **Tout reste sur ton PC**, dans `%LOCALAPPDATA%\Letterboxd Stats` avec l'exe, ou dans le dossier `data/` du projet en version « dossier » :
@@ -590,6 +612,7 @@ Ces copies restent sur l'appareil. Pour te protéger d'une panne ou d'une perte,
   - `reco.json` : les recommandations ;
   - `top500.json` et `popular.json` : les listes du Top 500 et des films populaires ;
   - `sauvegardes/` : les 10 dernières sauvegardes automatiques ;
+  - `affiches/` : les affiches gardées pour le hors ligne ;
   - `window-profile/` : le profil de la fenêtre de l'application.
 - **Le dossier `data/` est exclu de git** (version « dossier ») par le fichier `.gitignore` : il ne part jamais sur GitHub.
 - **L'application contacte Letterboxd**, pour lire des pages publiques (fiches films, flux RSS, listes), et son serveur d'images pour les affiches. Pour les filmographies et la recherche de films, elle interroge aussi **Wikidata** (la base ouverte de Wikipédia) : elle n'envoie que le nom du cinéaste ou de l'acteur et quelques titres de ses films, ou le titre tapé dans la barre de recherche. L'exe et l'appli Android interrogent aussi GitHub pour savoir si une nouvelle version existe : ils n'y envoient aucune donnée.

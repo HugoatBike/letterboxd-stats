@@ -53,12 +53,15 @@ async function setup() {
 
   /* ---------- stockage ---------- */
   const db = await new Promise((ok, ko) => {
-    const r = indexedDB.open('letterboxd-stats', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    const r = indexedDB.open('letterboxd-stats', 2);
+    r.onupgradeneeded = () => { // v2 : affiches gardées pour le hors ligne
+      if (!r.result.objectStoreNames.contains('kv')) r.result.createObjectStore('kv');
+      if (!r.result.objectStoreNames.contains('img')) r.result.createObjectStore('img');
+    };
     r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error);
   });
-  const tx = (mode, fn) => new Promise((ok, ko) => {
-    const t = db.transaction('kv', mode), req = fn(t.objectStore('kv'));
+  const tx = (mode, fn, name = 'kv') => new Promise((ok, ko) => {
+    const t = db.transaction(name, mode), req = fn(t.objectStore(name));
     t.oncomplete = () => ok(req.result); t.onerror = () => ko(t.error);
   });
   const store = {
@@ -67,9 +70,17 @@ async function setup() {
     remove: k => tx('readwrite', s => s.delete(k)),
   };
   navigator.storage?.persist?.(); // demande à Android de ne pas vider ces données
+  // affiches gardées : { type, bytes } par adresse
+  const blobs = {
+    get: async k => (await tx('readonly', s => s.get(k), 'img')) || null,
+    put: (k, v) => tx('readwrite', s => s.put({ type: v.type, bytes: v.bytes }, k), 'img'),
+    del: k => tx('readwrite', s => s.delete(k), 'img'),
+    keys: () => tx('readonly', s => s.getAllKeys(), 'img'),
+    stats: async () => { const all = await tx('readonly', s => s.getAll(), 'img'); return { n: all.length, bytes: all.reduce((t, v) => t + (v?.bytes?.length || 0), 0) }; },
+  };
 
   const inflateRaw = async bytes => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
-  const core = await createCore({ http, store, inflateRaw });
+  const core = await createCore({ http, store, inflateRaw, blobs });
 
   /* ---------- nouvelle version ? ---------- */
   // l'appli compare son numéro à celui publié sur GitHub
@@ -139,6 +150,8 @@ async function setup() {
     if (!imgCache.has(url)) imgCache.set(url, core.poster(url).then(p => URL.createObjectURL(new Blob([p.bytes], { type: p.type }))));
     return imgCache.get(url);
   };
+  // hors ligne : seulement l'affiche gardée sur l'appareil
+  window.LBX_IMG_CACHED = async url => URL.createObjectURL(await core.poster(url, { cached: true }).then(p => new Blob([p.bytes], { type: p.type })));
 
   // enregistrer / partager un fichier : image « Mon année », fichier de transfert vers le PC
   window.LBX_SHARE_FILE = WEB ? async (blob, name, title) => {
