@@ -37,6 +37,7 @@
   - [Mon palmarès](#mon-palmarès)
   - [Défi Top 500](#défi-top-500)
   - [Sorties à venir](#sorties-à-venir)
+  - [Tes sagas](#tes-sagas)
   - [Mon classement](#mon-classement)
   - [Film du jour, série et badges](#film-du-jour-série-et-badges)
   - [Objectifs](#objectifs)
@@ -382,6 +383,17 @@ Un **calendrier des prochaines sorties** (rubrique *Découvrir*), mois par mois,
 
 Les dates viennent de [Wikidata](https://www.wikidata.org/) (gratuit, sans compte), relues une fois par jour ; **↻ actualiser** force la mise à jour. Wikidata est rempli par des bénévoles : un film peut manquer, surtout les petites sorties, et une date peut changer.
 
+### Tes sagas
+
+Les séries de films dont tu as vu au moins un film (Le Seigneur des anneaux, Dune, Fast and Furious, les phases Marvel…), dans l'ordre de sortie.
+
+- **Ta progression** : films vus sur films sortis, avec ta note pour chacun et ta moyenne sur la saga.
+- **Le prochain à voir**, mis en avant ; un clic ouvre sa fiche. Les films de ta watchlist sont signalés.
+- **Les suites annoncées**, avec leur date quand elle est connue.
+- **En cours / Terminées / Toutes** : les sagas presque finies passent devant.
+
+Les séries viennent de [Wikidata](https://www.wikidata.org/), relues quand tu as vu de nouveaux films (ou une fois par semaine). Sont laissés de côté les courts métrages, les versions longues et les très grandes collections (plus de 40 films).
+
 ### Mon classement
 
 <p>
@@ -499,6 +511,8 @@ Dans la fiche d'un film que tu as vu, **↗ Partager** crée une image à poster
 <img src="docs/captures/diary.png" width="900" alt="Journal avec recherche">
 
 Ton journal complet, avec une recherche par film, réalisateur ou tag, et pour chaque film ta note à côté de celle du public.
+
+**Vue calendrier** (bouton **Calendrier**) : chaque jour du mois montre l'affiche des films vus ce jour-là, avec ta note. Un clic ouvre la fiche du film. Passe d'un mois à l'autre avec les flèches ou la liste des mois (avec leur nombre de films). **Image du mois** crée une image à partager avec toutes les affiches du mois. L'appli retient la vue choisie.
 
 ---
 

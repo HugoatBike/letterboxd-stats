@@ -158,7 +158,7 @@ function renderTab(t) {
   if (S.rendered[t]) return;
   S.rendered[t] = true;
   const D = dataset();
-  ({ overview, goals: goalsTab, tonight, watchlist, reco, wheel, quiz, wrapped, awards, challenge, upcoming, duel, hilo, guessyear, link, persona, badges: badgesTab, friends, habits, ratings, genres, people, world, diary })[t](D);
+  ({ overview, goals: goalsTab, tonight, watchlist, reco, wheel, quiz, wrapped, awards, challenge, upcoming, sagas, duel, hilo, guessyear, link, persona, badges: badgesTab, friends, habits, ratings, genres, people, world, diary })[t](D);
 }
 
 function renderHeader() {
@@ -598,7 +598,12 @@ function world({ films }) {
 }
 
 /* ===== Journal ===== */
-function diary({ entries }) {
+function diary(D) {
+  const cal = DC.view === 'cal';
+  $$('#diaryView [data-dview]').forEach(b => b.classList.toggle('on', b.dataset.dview === DC.view));
+  $('#diaryTable').hidden = cal; $('#diaryCal').hidden = !cal; $('#diarySearch').hidden = cal;
+  if (cal) { $('#diaryCount').textContent = ''; return diaryCal(D); }
+  const { entries } = D;
   const q = $('#diarySearch').value.trim().toLowerCase();
   const list = entries.slice().reverse().filter(e => !q || [e.f.name, e.f.year, ...(e.f.m?.directors || []), ...e.tags, ...(e.f.m?.genres || [])].join(' ').toLowerCase().includes(q));
   $('#diaryCount').textContent = `· ${fmt(list.length)} ${L('entrée', 'entr')}${list.length > 1 ? L('s', 'ies') : L('', 'y')}`;
@@ -614,6 +619,91 @@ function diary({ entries }) {
       <td class="flags">${e.rewatch ? `<span title="${L('Revisionnage', 'Rewatch')}">↻</span> ` : ''}${e.liked || e.f.liked ? `<span title="${L('Aimé', 'Liked')}" style="color:var(--lb-orange)">♥</span>` : ''}</td>
     </tr>`;
   }).join('') + (list.length > 500 ? `<tr><td colspan="7" class="muted" style="text-align:center;padding:14px">… ${fmt(list.length - 500)} ${L('entrées de plus, affine ta recherche.', 'more entries, narrow your search.')}</td></tr>` : '');
+}
+
+/* ===== Journal en calendrier ===== */
+// Chaque jour du mois montre l'affiche des films vus ce jour-là ; un clic ouvre la fiche. Image du mois à partager.
+const DC = { view: localStorage.getItem('lbx-diary-view') === 'cal' ? 'cal' : 'list', month: null };
+const monthLabel = ym => { const [y, m] = ym.split('-').map(Number); const s = `${MONTHS_L[m - 1]} ${y}`; return s[0].toUpperCase() + s.slice(1); };
+function diaryMonth(entries, ym) {
+  const [y, m] = ym.split('-').map(Number);
+  const list = entries.filter(e => e.watchedDate.startsWith(ym));
+  const byDay = new Map();
+  for (const e of list) { const d = +e.watchedDate.slice(8, 10); (byDay.get(d) || byDay.set(d, []).get(d)).push(e); }
+  return { y, m, list, byDay, lead: (new Date(y, m - 1, 1).getDay() + 6) % 7, days: new Date(y, m, 0).getDate() };
+}
+function diaryCal({ entries }) {
+  const el = $('#diaryCal');
+  if (!entries.length) { el.innerHTML = `<div class="empty">${L('Aucune entrée dans ton journal pour cette période.', 'No diary entries for this period.')}</div>`; return; }
+  const months = [...new Set(entries.map(e => e.watchedDate.slice(0, 7)))].sort();
+  if (!DC.month || !months.includes(DC.month)) DC.month = months.at(-1);
+  const i = months.indexOf(DC.month), M = diaryMonth(entries, DC.month), today = upToday();
+  const rated = M.list.filter(e => e.rating), best = rated.slice().sort((a, b) => b.rating - a.rating)[0];
+  const cells = [];
+  for (let k = 0; k < M.lead; k++) cells.push('<div class="dday out"></div>');
+  for (let d = 1; d <= M.days; d++) {
+    const iso = `${DC.month}-${String(d).padStart(2, '0')}`, list = M.byDay.get(d) || [];
+    const films = list.slice(0, 4).map(e => `<button class="dfilm" data-film-key="${esc(e.f.key)}" data-tip="${esc(`${e.f.m?.title || e.f.name}${e.rating ? ' · ' + stars(e.rating) : ''}${e.rewatch ? ' · ' + L('revu', 'rewatch') : ''}`)}">${e.f.m?.poster ? `<img loading="lazy" src="${esc(e.f.m.poster)}" alt="${esc(e.f.name)}">` : `<span class="ph"><small>${esc(e.f.name)}</small></span>`}${list.length === 1 && e.rating ? `<i class="dst">${stars(e.rating)}</i>` : ''}</button>`).join('');
+    cells.push(`<div class="dday${list.length ? ' has' : ''}${list.length > 1 ? ' multi' : ''}${iso === today ? ' today' : ''}"><span class="dn">${d}</span>${list.length ? `<div class="dfilms n${Math.min(list.length, 4)}">${films}</div>${list.length > 4 ? `<b class="dmore">+${list.length - 4}</b>` : ''}${list.length > 1 ? `<b class="dcount">+${list.length - 1}</b>` : ''}` : ''}</div>`);
+  }
+  el.innerHTML = `<div class="dchead">
+      <button class="btn ghost icon" data-dc-nav="-1" ${i <= 0 ? 'disabled' : ''} aria-label="${L('Mois précédent', 'Previous month')}">‹</button>
+      <select id="dcMonth" aria-label="${L('Mois', 'Month')}">${months.slice().reverse().map(ym => `<option value="${ym}">${monthLabel(ym)} · ${entries.filter(e => e.watchedDate.startsWith(ym)).length}</option>`).join('')}</select>
+      <button class="btn ghost icon" data-dc-nav="1" ${i >= months.length - 1 ? 'disabled' : ''} aria-label="${L('Mois suivant', 'Next month')}">›</button>
+      <span class="sp"></span>
+      <button class="btn ghost" data-dc-img>↗ ${L('Image du mois', 'Month image')}</button>
+    </div>
+    <p class="sub">${fmt(M.list.length)} film${M.list.length > 1 ? 's' : ''}${rated.length ? ` · ${L('moyenne', 'average')} ${comma(avg(rated.map(e => e.rating)), 1)} ★` : ''}${best ? ` · ${L('le mieux noté : ', 'top rated: ')}<b>${esc(best.f.m?.title || best.f.name)}</b>` : ''}</p>
+    <div class="dcal">${DAYS.map(d => `<div class="dhd">${d}</div>`).join('')}${cells.join('')}</div>`;
+  $('#dcMonth').value = DC.month;
+}
+async function drawDiaryMonth(entries) {
+  const M = diaryMonth(entries, DC.month), rows = Math.ceil((M.lead + M.days) / 7);
+  const W = 1080, H = 1350, P = 56, G = 10, cw = (W - 2 * P - 6 * G) / 7, top = 250;
+  const ch = Math.min(cw * 1.5, (H - top - 70 - (rows - 1) * G) / rows);
+  const firsts = [...M.byDay.values()].map(l => l[0]);
+  const [imgs] = await Promise.all([Promise.all(firsts.map(e => loadImg(e.f.m?.poster))), emojiReady()]);
+  const im = new Map(firsts.map((e, i) => [e, imgs[i]]));
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const k = canvasKit(cv.getContext('2d')), g = k.g;
+  k.bg(W, H, [[140, 60, HALO.o], [W - 120, 260, HALO.b], [W / 2, H + 100, HALO.g]]);
+  k.font(800, 76); k.txt(monthLabel(DC.month), P, 130);
+  const rated = M.list.filter(e => e.rating);
+  k.font(500, 28); k.txt(`${S.lib.username ? '@' + S.lib.username + ' · ' : ''}${M.list.length} film${M.list.length > 1 ? 's' : ''}${rated.length ? ` · ${L('moyenne', 'average')} ${comma(avg(rated.map(e => e.rating)), 1)} ★` : ''}`, P, 178, INK.sub);
+  k.font(600, 20); DAYS.forEach((d, i) => k.txt(d.toUpperCase(), P + i * (cw + G) + 4, top - 16, INK.ter));
+  for (let d = 1; d <= M.days; d++) {
+    const c = M.lead + d - 1, x = P + (c % 7) * (cw + G), y = top + Math.floor(c / 7) * (ch + G), list = M.byDay.get(d);
+    if (list) {
+      k.cover(im.get(list[0]), x, y, cw, ch, 10, list[0].f.m?.title || list[0].f.name);
+      const gr = g.createLinearGradient(0, y + ch * .55, 0, y + ch); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.8)');
+      g.save(); g.beginPath(); g.roundRect(x, y, cw, ch, 10); g.clip(); g.fillStyle = gr; g.fillRect(x, y, cw, ch);
+      g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(x, y, 40, 32); g.restore();
+      if (list[0].rating) { k.font(700, 19); k.txt(stars(list[0].rating), x + cw / 2, y + ch - 12, INK.g, 'center'); }
+      if (list.length > 1) { k.font(700, 18); g.fillStyle = INK.o; g.beginPath(); g.roundRect(x + cw - 42, y + 6, 36, 26, 13); g.fill(); k.txt('+' + (list.length - 1), x + cw - 24, y + 25, '#111', 'center'); }
+      k.font(700, 20); k.txt(String(d), x + 8, y + 24, '#fff');
+    } else {
+      g.fillStyle = 'rgba(255,255,255,.05)'; g.beginPath(); g.roundRect(x, y, cw, ch, 10); g.fill();
+      k.font(600, 20); k.txt(String(d), x + 8, y + 26, INK.ter);
+    }
+  }
+  k.font(500, 20); k.txt(L('Fait avec Letterboxd Stats', 'Made with Letterboxd Stats'), W / 2, H - 28, INK.ter, 'center');
+  return cv;
+}
+function wireDiaryCal() {
+  $('#diaryView').onclick = e => {
+    const b = e.target.closest('[data-dview]'); if (!b) return;
+    DC.view = b.dataset.dview; localStorage.setItem('lbx-diary-view', DC.view); diary(dataset());
+  };
+  $('#diaryCal').addEventListener('click', async e => {
+    const nav = e.target.closest('[data-dc-nav]');
+    if (nav) {
+      const months = [...new Set(dataset().entries.map(x => x.watchedDate.slice(0, 7)))].sort();
+      DC.month = months[months.indexOf(DC.month) + +nav.dataset.dcNav] || DC.month; return diaryCal(dataset());
+    }
+    const img = e.target.closest('[data-dc-img]');
+    if (img) { img.disabled = true; try { await saveCanvas(await drawDiaryMonth(dataset().entries), L(`journal-${DC.month}.png`, `diary-${DC.month}.png`)); } finally { img.disabled = false; } }
+  });
+  $('#diaryCal').addEventListener('change', e => { if (e.target.id === 'dcMonth') { DC.month = e.target.value; diaryCal(dataset()); } });
 }
 
 /* ===== Pour toi : modèle de goût & recommandations ===== */
@@ -1703,6 +1793,88 @@ function wireUpcoming() {
   });
 }
 
+/* ===== Tes sagas ===== */
+// Les séries de films dont tu as vu au moins un film (d'après Wikidata) : ta progression, le prochain à voir, les suites à venir.
+const SG = { data: null, filter: localStorage.getItem('lbx-saga-filter') || 'open', tried: new Set(), metaBusy: false };
+async function sagas() {
+  const el = $('#sagaBody');
+  if (!SG.data) {
+    el.innerHTML = `<div class="card"><div class="empty">${isOffline() ? L('Hors ligne : les sagas se chargent avec le réseau.', 'Offline: sagas load when you are online.') : L('Recherche de tes sagas sur Wikidata… (jusqu’à une minute)', 'Looking up your sagas on Wikidata… (up to a minute)')}</div></div>`;
+    try { SG.data = await api('sagas'); }
+    catch (e) { el.innerHTML = `<div class="card"><div class="empty">${esc(e.message)}</div></div>`; S.rendered.sagas = false; return; }
+  }
+  renderSagas();
+}
+const capFirst = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+function sagaList() {
+  const today = upToday();
+  const seen = new Map(Object.values(S.lib.films).filter(f => f.watched && f.slug).map(f => [f.slug, f]));
+  const wl = new Set(S.lib.watchlist.map(w => w.slug).filter(Boolean));
+  return (SG.data?.series || []).map(s => {
+    const films = s.films.map(x => ({ ...x, f: seen.get(x.slug) || null, out: !!x.date && x.date <= today, wl: wl.has(x.slug) }));
+    const seenN = films.filter(x => x.f).length, outN = films.filter(x => x.out || x.f).length;
+    const next = films.find(x => !x.f && x.out) || null, soon = films.filter(x => !x.f && !x.out);
+    const r = films.map(x => x.f?.rating).filter(Boolean);
+    return { ...s, title: capFirst(EN ? s.name.en : s.name.fr), films, seenN, outN, next, soon, avg: r.length ? avg(r) : null, done: !next && seenN > 0 };
+  }).filter(s => s.seenN > 0);
+}
+function renderSagas() {
+  const all = sagaList(), open = all.filter(s => !s.done), done = all.filter(s => s.done);
+  open.sort((a, b) => b.seenN / b.outN - a.seenN / a.outN || (a.outN - a.seenN) - (b.outN - b.seenN));
+  done.sort((a, b) => b.outN - a.outN);
+  const list = SG.filter === 'done' ? done : SG.filter === 'all' ? [...open, ...done] : open;
+  const yr = x => x.date ? x.date.slice(0, 4) : '?';
+  const film = (s, x) => {
+    const m = S.meta[x.slug], title = m?.title || x.title;
+    return `<button class="sgf${x.f ? ' seen' : ''}${x.out || x.f ? '' : ' soon'}${x === s.next ? ' next' : ''}" data-film-slug="${esc(x.slug)}" data-tip="${esc(`${title} (${yr(x)})${x.f ? ' · ' + L('vu', 'seen') + (x.f.rating ? ' ' + stars(x.f.rating) : '') : x.out || x.f ? '' : ' · ' + L('à venir', 'coming')}${x.wl ? ' · watchlist' : ''}`)}">
+      ${m?.poster ? `<img loading="lazy" src="${esc(m.poster)}" alt="">` : `<span class="ph"><small>${esc(title)}</small></span>`}
+      ${x.f ? `<i class="sgok">${x.f.rating ? stars(x.f.rating) : '✓'}</i>` : ''}${x.wl && !x.f ? `<em>${L('watchlist', 'watchlist')}</em>` : ''}
+      <span class="sgy">${x.out || x.f ? yr(x) : x.date && x.date.slice(5) !== '01-01' ? dFR(x.date) : yr(x)}</span></button>`;
+  };
+  const at = SG.data?.fetchedAt ? new Date(SG.data.fetchedAt).toLocaleDateString(LOCALE) : '';
+  $('#sagaBody').innerHTML = `<div class="card sghead">
+      <div><h3>${L('Tes sagas', 'Your sagas')}</h3><p class="sub">${L(`${open.length} en cours · ${done.length} terminée${done.length > 1 ? 's' : ''}`, `${open.length} in progress · ${done.length} finished`)}</p></div>
+      <div class="seg" id="sgFilter">${[['open', L('En cours', 'In progress')], ['done', L('Terminées', 'Finished')], ['all', L('Toutes', 'All')]].map(([k, t]) => `<button data-sg-filter="${k}" class="${SG.filter === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+    </div>
+    ${list.length ? `<div class="sggrid">${list.map(s => `<div class="card saga">
+      <div class="sgtop"><h4>${esc(s.title)}</h4><span class="sgcount"><b>${s.seenN}</b> / ${s.outN}</span></div>
+      <div class="cbar"><div style="width:${100 * s.seenN / s.outN}%"></div></div>
+      <p class="sgnext">${s.next ? `${L('Prochain :', 'Next:')} <a href="https://letterboxd.com/film/${esc(s.next.slug)}/" data-film-slug="${esc(s.next.slug)}">${esc(S.meta[s.next.slug]?.title || s.next.title)}</a> <span class="muted">${yr(s.next)}</span>` : `<span class="sgdone">✓ ${L('Tout vu', 'All seen')}</span>`}${s.soon.length ? ` <span class="muted">· ${s.soon.length} ${L('à venir', 'coming')}</span>` : ''}${s.avg ? ` <span class="muted">· ${L('ta moyenne', 'your average')} ${comma(s.avg, 1)} ★</span>` : ''}</p>
+      <div class="sgfilms">${s.films.map(x => film(s, x)).join('')}</div>
+    </div>`).join('')}</div>`
+      : `<div class="card"><div class="empty">${SG.filter === 'done' ? L('Aucune saga terminée pour l’instant.', 'No finished saga yet.') : all.length ? L('Tu as fini toutes tes sagas !', 'You have finished all your sagas!') : L('Aucune saga trouvée parmi tes films vus.', 'No saga found among the films you have seen.')}</div></div>`}
+    <p class="muted upsrc">${L('Séries de films d’après', 'Film series from')} <a href="https://www.wikidata.org/" target="_blank" rel="noopener" data-ext>Wikidata</a>, ${L('dans l’ordre de sortie', 'in release order')}${at ? ` · ${L('mis à jour le', 'updated')} ${at}` : ''} · <a href="#" data-sg-refresh>${L('actualiser', 'refresh')}</a>. ${L('Sans les courts métrages ni les collections de plus de 40 films.', 'Without short films or collections of more than 40 films.')}</p>`;
+  sagaPosters(list);
+}
+// affiches des films pas encore vus : lues sur Letterboxd, le prochain à voir d'abord, quelques-unes par visite
+async function sagaPosters(list) {
+  if (SG.metaBusy || isOffline()) return;
+  const todo = [...new Set([...list.map(s => s.next?.slug), ...list.flatMap(s => s.films.filter(x => !x.f).map(x => x.slug))].filter(s => s && !S.meta[s] && !SG.tried.has(s)))];
+  if (!todo.length || SG.tried.size >= 80) return;
+  SG.metaBusy = true;
+  let n = 0;
+  await Promise.all(Array.from({ length: 2 }, async () => {
+    while (todo.length && SG.tried.size < 80) {
+      const s = todo.shift(); SG.tried.add(s);
+      try { S.meta[s] = await api('film?slug=' + encodeURIComponent(s)); n++; } catch { }
+    }
+  }));
+  SG.metaBusy = false;
+  if (n && S.tab === 'sagas') renderSagas();
+}
+function wireSagas() {
+  $('#sagaBody').addEventListener('click', async e => {
+    const f = e.target.closest('[data-sg-filter]');
+    if (f) { SG.filter = f.dataset.sgFilter; localStorage.setItem('lbx-saga-filter', SG.filter); return renderSagas(); }
+    if (e.target.closest('[data-sg-refresh]')) {
+      e.preventDefault();
+      $('#sagaBody').querySelector('.upsrc').textContent = L('Actualisation…', 'Refreshing…');
+      try { SG.data = await api('sagas?refresh'); } catch (err) { toast(err.message, true); }
+      renderSagas();
+    }
+  });
+}
+
 /* ===== Hors ligne ===== */
 // Sans réseau, ce qui est déjà sur l'appareil reste consultable : tes films, ton journal, tes stats, les fiches déjà
 // lues, et les affiches gardées (tes films vus, ta watchlist, tes sorties attendues), en petite taille.
@@ -2703,6 +2875,8 @@ function wire() {
   wireUpcoming();
   wireOffline();
   wireCard();
+  wireSagas();
+  wireDiaryCal();
   wireSearch();
   $('#aboutClose').onclick = () => $('#aboutDlg').close();
   $('#aboutDlg').onclick = e => { if (e.target === $('#aboutDlg')) $('#aboutDlg').close(); };

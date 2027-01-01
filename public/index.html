@@ -208,6 +208,7 @@
       <button data-tab="wheel" data-in="find" hidden data-en="Top 500 wheel">Roue du Top 500</button>
       <button data-tab="challenge" data-in="find" hidden data-en="Top 500 challenge">Défi Top 500</button>
       <button data-tab="upcoming" data-in="find" hidden data-en="Coming soon">Sorties à venir</button>
+      <button data-tab="sagas" data-in="find" hidden data-en="Sagas">Sagas</button>
       <button data-tab="quiz" data-in="play" hidden>Quiz</button>
       <button data-tab="hilo" data-in="play" hidden data-en="Higher or lower?">Plus ou moins ?</button>
       <button data-tab="guessyear" data-in="play" hidden data-en="Guess the year">Devine l'année</button>
@@ -465,6 +466,10 @@
     <div id="upBody"></div>
   </section>
 
+  <section data-panel="sagas" hidden>
+    <div id="sagaBody"></div>
+  </section>
+
   <section data-panel="duel" hidden>
     <div class="duelwrap">
       <div class="card">
@@ -570,9 +575,13 @@
     <div class="card">
       <div class="row between">
         <h3><span data-en="Diary">Journal</span> <span id="diaryCount" class="muted"></span></h3>
-        <input id="diarySearch" class="search" placeholder="Rechercher un film, un réalisateur, un tag…" data-en-placeholder="Search a film, a director, a tag…">
+        <div class="row dtools">
+          <input id="diarySearch" class="search" placeholder="Rechercher un film, un réalisateur, un tag…" data-en-placeholder="Search a film, a director, a tag…">
+          <div class="seg" id="diaryView"><button data-dview="list" data-en="List">Liste</button><button data-dview="cal" data-en="Calendar">Calendrier</button></div>
+        </div>
       </div>
-      <div class="tablewrap"><table class="diary"><thead><tr><th></th><th data-en="Watched">Vu le</th><th>Film</th><th data-en="Director">Réalisation</th><th data-en="Rating">Note</th><th>Public</th><th></th></tr></thead><tbody id="diaryBody"></tbody></table></div>
+      <div id="diaryCal" hidden></div>
+      <div class="tablewrap" id="diaryTable"><table class="diary"><thead><tr><th></th><th data-en="Watched">Vu le</th><th>Film</th><th data-en="Director">Réalisation</th><th data-en="Rating">Note</th><th>Public</th><th></th></tr></thead><tbody id="diaryBody"></tbody></table></div>
     </div>
   </section>
 
